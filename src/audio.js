@@ -2,9 +2,20 @@
 const soundClips=/*CLIPS*/{};
 let mixer,output;
 const sounds={};
+// On iOS the default ambient session can silence Web Audio with the ringer.
+// Release playback priority when the game is hidden or both channels are off.
+function syncSession(){
+  const audible=!document.hidden&&!save.muted&&(!save.musicOff||!save.effectsOff);
+  try{
+    const session=navigator.audioSession;
+    const type=audible?'playback':'auto';
+    if(session&&session.type!==type)session.type=type;
+  }catch{} // Some embedded browsers expose a read-only session.
+}
 function enableAudio(){
+  syncSession();
   const AudioEngine=window.AudioContext||window.webkitAudioContext;
-  if(!AudioEngine||save.muted)return;
+  if(!AudioEngine||save.muted||document.hidden)return;
   if(!mixer){
     try{mixer=new AudioEngine({latencyHint:'interactive'})}catch{return}
     output=mixer.createGain();
@@ -18,7 +29,7 @@ function enableAudio(){
   if(mixer.state==='suspended'||mixer.state==='interrupted')mixer.resume().catch(()=>{});
 }
 // Browsers unlock playback during a click, key press, or touch.
-for(const type of ['click','keydown','pointerdown','touchend']){
+for(const type of ['click','keydown','pointerdown','pointerup','touchend']){
   window.addEventListener(type,enableAudio,{capture:true,passive:true});
 }
 async function effect(name){
@@ -165,7 +176,17 @@ function wakeMusic(){
 }
 window.addEventListener('click',wakeMusic);
 window.addEventListener('keydown',wakeMusic);
-document.addEventListener('visibilitychange',()=>{
-  if(musicLevel())enableAudio();
+function restoreAudio(){
+  enableAudio();
   selectMusic();
+}
+document.addEventListener('visibilitychange',restoreAudio);
+window.addEventListener('pageshow',event=>{
+  if(event.persisted)restoreAudio();
+});
+window.addEventListener('focus',()=>{
+  if(mixer&&mixer.state!=='running')restoreAudio();
+});
+navigator.audioSession?.addEventListener?.('statechange',()=>{
+  if(navigator.audioSession.state==='active'&&mixer?.state==='interrupted')restoreAudio();
 });

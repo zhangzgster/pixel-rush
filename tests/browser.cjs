@@ -36,6 +36,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      assert.deepEqual(result.slice(0,2),[id,'won']);
    };
    await p.addInitScript(()=>{
+     // Exercise Safari's audio session selection on Chromium as well.
+     Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}});
      window.played=[];
      const start=AudioBufferSourceNode.prototype.start;
      AudioBufferSourceNode.prototype.start=function(...args){
@@ -68,6 +70,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      path:require('path').join('music',require('path').basename(route.request().url())),contentType:'audio/mpeg'
    }));
    await p.goto(testURL);
+   assert.equal(await p.evaluate(()=>navigator.audioSession.type),'playback');
    await p.waitForFunction(()=>window.gameTest.music?.source.loop && window.gameTest.mixer.currentTime>0);
    assert.equal(await p.evaluate(()=>window.gameTest.music.id),0);
    // Simulate upgrading a six-level save before visiting any new courses.
@@ -115,12 +118,19 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.waitForFunction(()=>hasSignal());
    assert.equal((await getSave()).volume,70);
    await p.keyboard.press('m');await click('#done');await p.reload();
+   assert.equal(await p.evaluate(()=>navigator.audioSession.type),'auto');
    assert.equal(await p.evaluate(()=>window.gameTest.music),null);
    await click('#settings');
    assert.equal(await p.innerText('#volumeText'),'Off');
    await click('#done');await click('#next');await click('#prev');
    assert.deepEqual(await p.evaluate(()=>played),[]);
    await p.keyboard.press('m');
+   assert.equal(await p.evaluate(()=>navigator.audioSession.type),'playback');
+   await p.evaluate(async()=>{
+     await window.gameTest.mixer.suspend();
+     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+   });
+   await p.waitForFunction(()=>window.gameTest.mixer.state==='running');
    await p.waitForFunction(()=>played.includes(82));
    assert.equal((await getSave()).volume,70);
    for(let i=1;i<=12;i++){await click('#next');await waitTrack(i%12)}
