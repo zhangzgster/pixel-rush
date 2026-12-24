@@ -6,6 +6,10 @@ Jump over spikes, clear gaps, and land on platforms through 11 increasingly diff
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
+## Soundtrack
+
+Each level has its own original instrumental cyberpunk loop created with Sound. Playback begins after your first interaction. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
+
 ## Trails
 
 Open **Shop → Trails** to preview 10 trails with your current character. Prices range from 30 coins for Blaze to 1,000 for Rainbow. Buying a trail equips it immediately. Switch between owned trails or return to Classic for free. Character and trail selections save independently. Reduced effects hides trails during a run.
@@ -30,7 +34,7 @@ Keep the yellow charge meter above zero for 30 seconds to earn 250 coins. Each p
 
 ## Run and build
 
-Open `index.html` in a browser to play offline. The game includes its artwork and sound effects in that single file.
+Open `index.html` in a browser to play offline. Keep the `music/` folder beside it for the soundtrack, or use `node build.js --offline` to create a self-contained `Bloc City.html` with all 12 tracks embedded.
 
 Edit the files in `src/`, then run the following commands with Node.js.
 

@@ -39,7 +39,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      window.played=[];
      const start=AudioBufferSourceNode.prototype.start;
      AudioBufferSourceNode.prototype.start=function(...args){
-       played.push(Math.round((args[2]??this.buffer.duration)*1000));
+       if(!this.loop)played.push(Math.round((args[2]??this.buffer.duration)*1000));
        return start.apply(this,args);
      };
    });
@@ -59,11 +59,14 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const fixture=require('node:fs').readFileSync('index.html','utf8').replace('})();\n</script>',`
      window.gameTest={update,render,modal,save,sounds,
        get run(){return run},get mode(){return mode},
-       get mixer(){return mixer},get output(){return output}};
+       get music(){return song},get mixer(){return mixer},get output(){return output}};
      })();
      </script>`);
    const testURL='http://localhost/pixel-rush/';
    await p.route(testURL,route=>route.fulfill({contentType:'text/html',body:fixture}));
+   await p.route('**/music/*.mp3',route=>route.fulfill({
+     path:require('path').join('music',require('path').basename(route.request().url())),contentType:'audio/mpeg'
+   }));
    await p.goto(testURL);
    // Simulate upgrading a six-level save before visiting any new courses.
    await p.evaluate(()=>{
@@ -89,11 +92,27 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        return samples.some(value=>Math.abs(value)>.001);
      };
    });
+   const waitTrack=id=>p.waitForFunction(id=>window.gameTest.music?.id===id&&window.gameTest.music.source.loop,id);
+   await waitTrack(0);
+   await p.evaluate(()=>{
+     const ctx=window.gameTest.mixer,meter=ctx.createAnalyser();
+     window.gameTest.music.gain.connect(meter);
+     window.musicPeak=()=>{
+       const data=new Float32Array(meter.fftSize);
+       meter.getFloatTimeDomainData(data);
+       return data.reduce((m,s)=>Math.max(m,Math.abs(s)),0);
+     };
+   });
+   await p.waitForFunction(()=>musicPeak()>.001);
+   await click('#musicMute');
+   await p.waitForFunction(()=>musicPeak()<.0001);
+   await click('#musicMute');
+   await p.waitForFunction(()=>musicPeak()>.001);
    await snap('audio');
    await p.focus('#volume');await p.keyboard.press('ArrowLeft');
    await p.waitForFunction(()=>hasSignal());
    assert.equal((await getSave()).volume,70);
-   await click('#mute');await click('#done');await p.reload();
+   await p.keyboard.press('m');await click('#done');await p.reload();
    await click('#settings');
    assert.equal(await p.innerText('#volumeText'),'Off');
    await click('#done');await click('#next');await click('#prev');
@@ -101,6 +120,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.keyboard.press('m');
    await p.waitForFunction(()=>played.includes(82));
    assert.equal((await getSave()).volume,70);
+   for(let i=1;i<=12;i++){await click('#next');await waitTrack(i%12)}
    await click('#shop');await snap('shop2');await checkStore();
    await click('#trails');await checkStore();await snap('trails');
    await click('.item:nth-child(2)');

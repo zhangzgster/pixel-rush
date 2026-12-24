@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),world=$('#world'),ctx=world.getContext('2d'),skyCtx=$('#sky').getContext('2d'),modal=$('#modal');
 const key='pixel-rush-save-1';
-let save={trailId:0,ownedTrails:[0],volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+let save={musicVolume:35,musicOff:false,effectsOff:false,trailId:0,ownedTrails:[0],volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
 try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
@@ -41,7 +41,7 @@ function resize(){
 }
 function lobby(id=level){
   if(id!==level)effect('tap');
-  closeModal();mode='lobby';level=save.level=(id+courses.length)%courses.length;persist();
+  closeModal();mode='lobby';level=save.level=(id+courses.length)%courses.length;persist();selectMusic();
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
@@ -67,7 +67,7 @@ function start(id=level){
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
   level=save.level=id;save.attempts[level]++;persist();
-  mode='play';run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
+  mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
@@ -109,13 +109,13 @@ function title(text){return '<h2 id="modalTitle">'+letters(text)+'</h2>'}
 function btn(text,id,major=false){return '<button class="'+(major?'primary':'secondary')+'" id="'+id+'">'+text+'</button>'}
 function pause(){
   if(mode!=='play')return;
-  release();mode='pause';
+  release();mode='pause';adjustMusic();
   show('pause',title('Paused')+'<p>'+run.course.name+' · '+progress()+'%</p>'+btn('Resume','resume',true)+'<div class="row">'+btn('Restart','restart')+btn('Levels','levels')+'</div>'+audioControls());
   bindAudio();
   $('#resume').onclick=resume;$('#restart').onclick=()=>start();$('#levels').onclick=()=>lobby();
 }
 function resume(){
-  closeModal();mode='play';last=performance.now();accum=0;
+  closeModal();mode='play';adjustMusic();last=performance.now();accum=0;
 }
 function result(){
   const won=mode==='won',next=level<courses.length-1;
@@ -212,7 +212,7 @@ function update(){
       if(trail.length>(save.trailId?19:10))trail.shift();
     }
     if(run.status!=='running'){
-      release();mode=run.status;
+      release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
       save.best[level]=Math.max(save.best[level],progress());
       if(mode==='won'){

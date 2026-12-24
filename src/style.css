@@ -137,9 +137,9 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
  .wallet,.navBtn{font-size:3.65vw}
 }
 .audioRow{display:flex;gap:12px;align-items:center;margin:18px 0 4px;font-size:17px}
-#mute{gap:8px;color:var(--mint);min-height:36px}
-#volume{flex:1;min-width:0;width:100%;height:30px;cursor:pointer;accent-color:#5dffae}
-#volumeText{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.audioRow button{min-width:6em;justify-content:flex-start;gap:8px;color:var(--mint);min-height:36px}
+.audioRow input{flex:1;min-width:0;width:100%;height:30px;cursor:pointer;accent-color:#5dffae}
+.audioRow span{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
 #soundStatus{position:absolute;top:11%;left:50%;transform:translateX(-50%);pointer-events:none}
 #soundStatus:not(:empty){border-radius:10px;background:#16103eef;padding:9px 18px;color:var(--mint)}
 @media(max-height:520px){.audioRow,.option{margin:6px 0}}

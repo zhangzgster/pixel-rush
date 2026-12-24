@@ -144,9 +144,9 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
  .wallet,.navBtn{font-size:3.65vw}
 }
 .audioRow{display:flex;gap:12px;align-items:center;margin:18px 0 4px;font-size:17px}
-#mute{gap:8px;color:var(--mint);min-height:36px}
-#volume{flex:1;min-width:0;width:100%;height:30px;cursor:pointer;accent-color:#5dffae}
-#volumeText{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.audioRow button{min-width:6em;justify-content:flex-start;gap:8px;color:var(--mint);min-height:36px}
+.audioRow input{flex:1;min-width:0;width:100%;height:30px;cursor:pointer;accent-color:#5dffae}
+.audioRow span{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
 #soundStatus{position:absolute;top:11%;left:50%;transform:translateX(-50%);pointer-events:none}
 #soundStatus:not(:empty){border-radius:10px;background:#16103eef;padding:9px 18px;color:var(--mint)}
 @media(max-height:520px){.audioRow,.option{margin:6px 0}}
@@ -844,7 +844,7 @@ function enableAudio(){
   if(!mixer){
     try{mixer=new AudioEngine({latencyHint:'interactive'})}catch{return}
     output=mixer.createGain();
-    output.gain.value=save.volume/100;
+    output.gain.value=save.effectsOff?0:save.volume/100;
     output.connect(mixer.destination);
     for(const [name,data] of Object.entries(soundClips)){
       const bytes=Uint8Array.from(atob(data),ch=>ch.charCodeAt(0));
@@ -858,10 +858,10 @@ for(const type of ['click','keydown','pointerdown','touchend']){
   window.addEventListener(type,enableAudio,{capture:true,passive:true});
 }
 async function effect(name){
-  if(!mixer||save.muted||document.hidden)return;
+  if(!mixer||save.muted||save.effectsOff||document.hidden)return;
   const tap=name==='tap';
   const buffer=await sounds[tap?'jump':name];
-  if(!buffer||save.muted||document.hidden)return;
+  if(!buffer||save.muted||save.effectsOff||document.hidden)return;
   const source=mixer.createBufferSource(),level=mixer.createGain();
   source.buffer=buffer;
   level.gain.value=tap?.46:name==='jump'?.74:1;
@@ -872,19 +872,27 @@ async function effect(name){
   if(tap)source.start(0,0,.082);
   else source.start();
 }
+const channels=[
+  ['Effects','mute','volume','volume','effectsOff'],
+  ['Music','musicMute','musicVolume','musicVolume','musicOff']
+];
 function audioControls(){
-  return '<div class="audioRow"><button id="mute" type="button" title="Toggle sound (M)"></button>'+
-    '<input type="range" id="volume" min="0" max="100" step="5" aria-label="Sound effects volume">'+
-    '<span id="volumeText"></span></div>';
+  return channels.map(([label,button,slider])=>
+    '<div class="audioRow"><button id="'+button+'" type="button"></button>'+
+    '<input type="range" id="'+slider+'" min="0" max="100" step="5" aria-label="'+label+' volume">'+
+    '<span id="'+slider+'Text"></span></div>').join('');
 }
 function syncAudio(){
-  if(output)output.gain.setTargetAtTime(save.muted?0:save.volume/100,mixer.currentTime,.006);
+  if(output)output.gain.setTargetAtTime(save.muted||save.effectsOff?0:save.volume/100,mixer.currentTime,.006);
+  selectMusic();
   if(!modal.open||!$('#mute'))return;
-  const button=$('#mute');
-  button.setAttribute('aria-label',save.muted?'Unmute sound':'Mute sound');
-  button.innerHTML=icon(save.muted?'muted':'speaker')+'Sound';
-  $('#volume').value=save.muted?0:save.volume;
-  $('#volumeText').textContent=save.muted?'Off':save.volume+'%';
+  for(const [label,id,slider,value,off] of channels){
+    const button=$('#'+id),silent=save.muted||save[off];
+    button.setAttribute('aria-label',(silent?'Unmute ':'Mute ')+label);
+    button.innerHTML=icon(silent?'muted':'speaker')+label;
+    $('#'+slider).value=silent?0:save[value];
+    $('#'+slider+'Text').textContent=silent?'Off':save[value]+'%';
+  }
 }
 let audioToast;
 function toggleSound(){
@@ -900,22 +908,104 @@ function toggleSound(){
 }
 function bindAudio(){
   syncAudio();
-  $('#mute').onclick=toggleSound;
-  $('#volume').oninput=e=>{
-    const value=Number(e.target.value);
-    save.muted=value===0;
-    if(value)save.volume=value;
-    enableAudio();syncAudio();
-  };
-  $('#volume').onchange=()=>{persist();effect('tap')};
+  for(const [,id,slider,value,off] of channels){
+    const apply=()=>{
+      if(save.muted){save.effectsOff=save.musicOff=true;save.muted=false}
+      save[off]=false;
+    };
+    $('#'+id).onclick=()=>{
+      if(save.muted||save[off])apply();else save[off]=true;
+      enableAudio();syncAudio();persist();
+      if(id==='mute')effect('tap');
+    };
+    $('#'+slider).oninput=e=>{
+      const amount=Number(e.target.value);
+      if(amount){apply();save[value]=amount}else save[off]=true;
+      enableAudio();syncAudio();persist();
+    };
+    if(id==='mute')$('#'+slider).onchange=()=>effect('tap');
+  }
 }
 window.addEventListener('keydown',e=>{
   if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey)toggleSound();
 });
 
+// Only decode the selected level. A generation counter discards late downloads
+// when players flick through the selector or switch music off mid-load.
+const bundledMusic=/*MUSIC*/null;
+let song=null,requestId=0,loadingLevel=-1,download;
+function musicLevel(){
+  if(save.muted||save.musicOff||document.hidden)return 0;
+  return save.musicVolume/100*(mode==='play'?1:mode==='pause'?.22:.55);
+}
+function adjustMusic(){
+  if(!song)return;
+  const gain=musicLevel();
+  if(song.element){
+    song.element.volume=gain;
+    if(!gain)song.element.pause();
+    else if(song.element.paused)song.element.play().catch(()=>{});
+  }else song.gain.gain.setTargetAtTime(gain,mixer.currentTime,.045);
+}
+function stopTrack(){
+  if(!song)return;
+  if(song.element)song.element.pause();
+  else{
+    song.gain.gain.setTargetAtTime(0,mixer.currentTime,.035);
+    song.source.stop(mixer.currentTime+.18);
+  }
+  song=null;
+}
+async function selectMusic(){
+  if(!mixer)return;
+  if(song?.id===level){adjustMusic();return}
+  if(loadingLevel===level)return;
+  const id=level,token=++requestId;
+  download?.abort();
+  stopTrack();
+  loadingLevel=-1;
+  if(!musicLevel())return;
+  const path='music/'+String(id+1).padStart(2,'0')+'.mp3';
+  // Local file URLs cannot use fetch. The optional offline build embeds all tracks.
+  if(location.protocol==='file:'&&!bundledMusic){
+    const element=new Audio(path);
+    element.loop=true;
+    song={id,element};adjustMusic();return;
+  }
+  loadingLevel=id;
+  try{
+    let bytes;
+    if(bundledMusic)bytes=Uint8Array.from(atob(bundledMusic[id]),ch=>ch.charCodeAt(0)).buffer;
+    else{
+      download=new AbortController();
+      const response=await fetch(path,{signal:download.signal});
+      if(!response.ok)throw Error('Track unavailable');
+      bytes=await response.arrayBuffer();
+    }
+    const buffer=await mixer.decodeAudioData(bytes);
+    if(token!==requestId)return;
+    const source=mixer.createBufferSource(),gain=mixer.createGain();
+    source.buffer=buffer;source.loop=true;
+    gain.gain.value=0;source.connect(gain);gain.connect(mixer.destination);
+    source.onended=()=>gain.disconnect();
+    song={id,source,gain};
+    source.start();adjustMusic();
+  }catch(error){
+    if(error.name!=='AbortError')console.warn('Unable to play level music',error);
+  }finally{if(token===requestId)loadingLevel=-1}
+}
+function wakeMusic(){
+  if(!mixer||save.muted||save.musicOff)return;
+  if(!song&&loadingLevel!==level)selectMusic();
+  else if(song?.element?.paused)adjustMusic();
+}
+window.addEventListener('click',wakeMusic);
+window.addEventListener('keydown',wakeMusic);
+document.addEventListener('visibilitychange',selectMusic);
+
 const $=s=>document.querySelector(s),world=$('#world'),ctx=world.getContext('2d'),skyCtx=$('#sky').getContext('2d'),modal=$('#modal');
 const key='pixel-rush-save-1';
-let save={trailId:0,ownedTrails:[0],volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+let save={musicVolume:35,musicOff:false,effectsOff:false,trailId:0,ownedTrails:[0],volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
 try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
@@ -956,7 +1046,7 @@ function resize(){
 }
 function lobby(id=level){
   if(id!==level)effect('tap');
-  closeModal();mode='lobby';level=save.level=(id+courses.length)%courses.length;persist();
+  closeModal();mode='lobby';level=save.level=(id+courses.length)%courses.length;persist();selectMusic();
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
@@ -982,7 +1072,7 @@ function start(id=level){
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
   level=save.level=id;save.attempts[level]++;persist();
-  mode='play';run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
+  mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
@@ -1024,13 +1114,13 @@ function title(text){return '<h2 id="modalTitle">'+letters(text)+'</h2>'}
 function btn(text,id,major=false){return '<button class="'+(major?'primary':'secondary')+'" id="'+id+'">'+text+'</button>'}
 function pause(){
   if(mode!=='play')return;
-  release();mode='pause';
+  release();mode='pause';adjustMusic();
   show('pause',title('Paused')+'<p>'+run.course.name+' · '+progress()+'%</p>'+btn('Resume','resume',true)+'<div class="row">'+btn('Restart','restart')+btn('Levels','levels')+'</div>'+audioControls());
   bindAudio();
   $('#resume').onclick=resume;$('#restart').onclick=()=>start();$('#levels').onclick=()=>lobby();
 }
 function resume(){
-  closeModal();mode='play';last=performance.now();accum=0;
+  closeModal();mode='play';adjustMusic();last=performance.now();accum=0;
 }
 function result(){
   const won=mode==='won',next=level<courses.length-1;
@@ -1127,7 +1217,7 @@ function update(){
       if(trail.length>(save.trailId?19:10))trail.shift();
     }
     if(run.status!=='running'){
-      release();mode=run.status;
+      release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
       save.best[level]=Math.max(save.best[level],progress());
       if(mode==='won'){

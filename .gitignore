@@ -5,3 +5,4 @@ playwright-report/
 src/sound/originals/
 .env
 .env.*
+/Bloc City.html
