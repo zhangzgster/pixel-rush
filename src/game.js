@@ -365,4 +365,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);
 $('#play').onclick=()=>start();$('#prev').onclick=()=>lobby(level-1);$('#next').onclick=()=>lobby(level+1);
 $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=settings;
+// Queue the saved level's loop on entry. The input listeners resume blocked audio.
+if(musicLevel())enableAudio();
 lobby();requestAnimationFrame(frame);

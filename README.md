@@ -8,7 +8,7 @@ Jump over spikes, clear gaps, and land on platforms through 11 increasingly diff
 
 ## Soundtrack
 
-Each level has its own original instrumental cyberpunk loop created with Sound. Playback begins after your first interaction. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
+Each level has its own original instrumental cyberpunk loop created with Sound. Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
 
 ## Trails
 

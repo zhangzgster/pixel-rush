@@ -165,4 +165,7 @@ function wakeMusic(){
 }
 window.addEventListener('click',wakeMusic);
 window.addEventListener('keydown',wakeMusic);
-document.addEventListener('visibilitychange',selectMusic);
+document.addEventListener('visibilitychange',()=>{
+  if(musicLevel())enableAudio();
+  selectMusic();
+});

@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const url=require('node:url').pathToFileURL(require('path').resolve('index.html')).href;
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',headless:true});
+ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--autoplay-policy=no-user-gesture-required']});
  try{
    const p=await browser.newPage({viewport:{width:1366,height:768}});
    const errors=[];
@@ -68,6 +68,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      path:require('path').join('music',require('path').basename(route.request().url())),contentType:'audio/mpeg'
    }));
    await p.goto(testURL);
+   await p.waitForFunction(()=>window.gameTest.music?.source.loop && window.gameTest.mixer.currentTime>0);
+   assert.equal(await p.evaluate(()=>window.gameTest.music.id),0);
    // Simulate upgrading a six-level save before visiting any new courses.
    await p.evaluate(()=>{
      const key='pixel-rush-save-1',old=JSON.parse(localStorage.getItem(key));
@@ -113,6 +115,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.waitForFunction(()=>hasSignal());
    assert.equal((await getSave()).volume,70);
    await p.keyboard.press('m');await click('#done');await p.reload();
+   assert.equal(await p.evaluate(()=>window.gameTest.music),null);
    await click('#settings');
    assert.equal(await p.innerText('#volumeText'),'Off');
    await click('#done');await click('#next');await click('#prev');
