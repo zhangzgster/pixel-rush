@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c092e">
+<title>Pixel Rush</title>
+<style>/*STYLES*/</style>
+</head>
+<body>
+<main id="stage">
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="world" aria-label="Jump over spikes and gaps and onto raised blocks"></canvas>
+<section id="lobby" aria-label="Choose a level">
+  <header>
+    <div class="brand" aria-label="Pixel Rush"></div>
+    <div class="wallet" aria-label="Coins"></div>
+    <button class="navBtn" id="shop">Shop</button>
+    <button class="navBtn square" id="settings" aria-label="Settings"></button>
+  </header>
+  <div id="heading" aria-live="polite">
+    <div class="eyebrow"><b></b><span id="number"></span><b></b></div>
+    <h1 id="title"></h1>
+    <div id="info"></div>
+  </div>
+  <button id="prev" aria-label="Previous level" class="arrow"></button>
+  <button id="next" aria-label="Next level" class="arrow"></button>
+  <div id="bottom">
+    <button id="play" class="primary" aria-label="Play"></button>
+    <nav id="dots" aria-label="Levels"></nav>
+  </div>
+</section>
+<section id="hud" hidden>
+  <div id="runInfo"></div>
+  <div class="progress"><div id="fill"></div></div><span id="pct"></span>
+  <button class="navBtn square" id="pause" aria-label="Pause"></button>
+  <div id="hint"></div>
+</section>
+<dialog id="modal" aria-labelledby="modalTitle"></dialog>
+<div id="soundStatus" role="status"></div>
+<div id="notice" role="status"></div>
+</main>
+<script>
+'use strict';
+/*CODE*/
+</script>
+</body></html>

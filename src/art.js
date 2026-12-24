@@ -1,0 +1,85 @@
+// Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
+const alphabet={
+ A:[30,63,51,51,63,51,51],B:[62,63,51,62,51,63,62],C:[31,63,48,48,48,63,31],
+ D:[62,63,51,51,51,63,62],E:[63,63,48,62,48,63,63],F:[63,63,48,62,48,48,48],
+ G:[31,63,48,55,51,63,31],H:[51,51,51,63,51,51,51],I:[15,15,6,6,6,15,15],
+ J:[15,15,3,3,51,63,30],K:[51,51,54,60,54,51,51],L:[48,48,48,48,48,63,63],
+ M:[99,119,127,107,99,99,99],N:[51,51,59,63,55,51,51],O:[30,63,51,51,51,63,30],
+ P:[62,63,51,63,62,48,48],Q:[30,63,51,51,55,62,29],R:[62,63,51,62,60,54,51],
+ S:[31,63,48,30,3,63,62],T:[63,63,12,12,12,12,12],U:[51,51,51,51,51,63,30],
+ V:[51,51,51,51,51,30,12],W:[99,99,99,107,127,119,99],X:[51,51,30,12,30,51,51],
+ Y:[51,51,51,30,12,12,12],Z:[63,63,6,12,24,63,63],
+ '0':[30,63,51,51,51,63,30],'1':[4,12,28,12,12,30,30],'2':[62,63,3,30,48,63,63],
+ '3':[62,63,3,30,3,63,62],'4':[51,51,51,63,31,3,3],'5':[63,63,48,62,3,63,62],
+ '6':[31,63,48,62,51,63,30]
+};
+let svgIndex=0;
+function letters(str,color='white'){
+  let x=0,d='';
+  for(let ch of str.toUpperCase()){
+    if(ch===' '){x+=3;continue}
+    const w=ch==='I'?4:'MW'.includes(ch)?7:6;
+    alphabet[ch].forEach((row,y)=>{
+      for(let i=0;i<w;i++)if(row&(1<<(w-1-i)))d+='M'+(x+i)+' '+y+'h1v1h-1z';
+    });
+    x+=w+1;
+  }
+  const id='px'+(++svgIndex), mint=color==='mint',ink=color==='ink';
+  const front=mint?'#51fff1':ink?'#111335':'#ffffff',bottom=mint?'#14d8de':ink?'#111335':'#e4edff';
+  return `<svg aria-label="${str}" role="img" class="word" viewBox="-.8 -.8 ${x+.6} 9.6" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+  <linearGradient id="${id}g" x2="0%" y2="100%"><stop offset=".68" stop-color="${front}"/><stop offset=".69" stop-color="${bottom}"/></linearGradient>
+  <path id="${id}p" d="${d}"/></defs>
+  ${ink?'':`<g stroke="#0e0a31" stroke-width="1.45"><use href="#${id}p"/><use href="#${id}p" y="1"/></g><use href="#${id}p" y=".92" stroke-width=".08" stroke="${mint?'#08768f':'#7860cd'}" fill="${mint?'#08768f':'#7860cd'}"/>`}
+  <use href="#${id}p" stroke="url(#${id}g)" stroke-width=".09" fill="url(#${id}g)"/></svg>`;
+}
+const icons={
+ coin:'<path fill="#c36617" d="M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2z"/><path fill="#ffdb28" d="M5 0h6v1h2v2h1v2h1v5h-1v2h-2v1h-2v1H5v-1H3v-2H2V9H1V5h1V3h2V1h1z"/><path fill="#fffba2" d="M5 1h6v1H5v2H3v4H2V4h1V3h2z"/><path fill="#e98d12" d="M6 3h4v1h2v6h-2v2H6v-1H4V5h2z"/><path fill="#ffe540" d="M7 4h2v7H7z"/><path fill="#fffac0" d="M7 4h2v4H7z"/>',
+ shop:'<path fill="#ece9ff" d="M1 7h14v8H1z"/><path fill="#36245d" d="M3 9h5v4H3zm7 0h3v6h-3z"/><path fill="#bc96ff" d="M2 1h12l2 4v2h-1v1h-2V7h-2v1H9V7H7v1H5V7H3v1H1V7H0V5z"/><path fill="white" d="M5 1h2v6H4V5zm4 0h2l1 4v2H9z"/>',
+ left:'<path d="M10 1h3v3h-2v2H9v2H7v1h2v2h2v2h2v3h-3v-1H8v-2H6v-2H4v-1H3V7h1V6h2V4h2V2h2z"/>',
+ play:'<path d="M2 1h2v1h2v1h2v1h2v1h2v1h2v1h1v2h-1v1h-2v1h-2v1h-2v1H6v1H4v1H2z"/>',
+ pause:'<path d="M2 2h4v12H2zm8 0h4v12h-4z"/>',
+ cross:'<path d="M2 2l12 12M2 14 14 2" stroke="currentColor" stroke-width="3"/>',
+ check:'<path fill="none" stroke="currentColor" stroke-width="3" d="m1 8 4 4L15 2"/>'
+};
+function icon(id){return '<svg aria-hidden="true" class="icon '+id+'" fill="currentColor" viewBox="0 0 16 16">'+icons[id]+'</svg>'}
+const cast=[
+ ['Bolt',0,'#31f6f6','#009bbe','#beffff'],
+ ['Mochi',30,'#ff90cc','#d24da3','#ffdeed'],
+ ['Ember',50,'#ff8641','#d43530','#ffde82'],
+ ['Sprout',60,'#98f34c','#29984e','#ecff98'],
+ ['Glitch',80,'#b587ff','#6122c2','#fed0ff'],
+ ['Bee Byte',90,'#ffda23','#ec8724','#fff6ad'],
+ ['Ghost',100,'#edf1ff','#88a4ed','#ffffff'],
+ ['Ninja',120,'#424365','#22213c','#7573aa'],
+ ['King',150,'#ffe042','#e88718','#ffffba']
+];
+function sprite(c,id,x,y,size,angle=0){
+  const [,,main,low,hi]=cast[id],dark='#090b27',white='#fff';
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(size/20,size/20);c.translate(-10,-10);
+  const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w+.018,h+.018)};
+  r(1,0,18,20,dark);r(0,1,20,18,dark);r(1.3,1.3,17.4,17.4,low);r(1.3,1.3,16,15.4,main);
+  r(2,1.4,15,1.3,hi);r(1.4,2,1.3,12,hi);r(3,3,3,1,white);r(3,4,1,1,white);
+  const eyes=(y=7,clr=dark)=>{for(let a of [6,14]){r(a,y,2.8,4.5,clr);r(a+.3,y+.4,1,1,white)}};
+  if(!id){
+    eyes();r(10,12,5,1.4,dark);r(14,11,1,1,dark);r(4.5,12,3,1,low);
+  }else if(id===1){
+    for(let a of [2,13]){r(a,-3,5,5,dark);r(a+1,-2,3,5,main);r(a+2,-1,1,3,hi)}
+    eyes(8);r(4,13,3,1,'#ff4488');r(16,13,2,1,'#ff4488');r(10,13,3,1,dark);r(11,12,1,1,dark);
+  }else if(id===2){
+    r(4,11,14,5,hi);eyes(7);r(10,11,3,2,dark);r(3,1,3,3,dark);r(15,1,3,3,dark);
+  }else if(id===3){
+    r(9,-3,2,5,dark);r(10,-5,6,4,dark);r(11,-4,4,2,main);eyes(8);r(10,13,3,2,dark);
+  }else if(id===4){
+    r(3,6,16,7,dark);r(5,8,12,3,'#fc54e3');r(6,8,5,2,hi);r(13,8,3,2,white);r(10,14,4,1,dark);
+  }else if(id===5){
+    r(2,3,2,13,dark);r(5,3,2,13,dark);r(3,-2,3,4,dark);r(13,-2,3,4,dark);eyes(7);r(10,12,3,1,dark);
+  }else if(id===6){
+    eyes(6);r(10,11,3,4,dark);for(let a=3;a<18;a+=5)r(a,17,2,3,dark);
+  }else if(id===7){
+    r(0,4,20,3,'#fa3657');r(4,8,14,5,dark);r(6,9,3,2,white);r(14,9,3,2,white);r(-4,5,6,2,'#fa3657');
+  }else{
+    r(2,-5,16,7,dark);r(3,-4,14,5,main);r(5,-5,4,3,dark);r(11,-5,4,3,dark);r(9,-2,2,2,'#ff4164');eyes();r(9,13,5,1,dark);
+  }
+  c.restore();
+}
