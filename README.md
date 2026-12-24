@@ -2,7 +2,7 @@
 
 **[Play Bloc City](https://zhangzgster.github.io/pixel-rush/)**
 
-Jump over spikes, clear gaps, and land on platforms through 11 increasingly difficult courses. Level 12, **Tap Frenzy**, swaps jumps for a jetpack flight above a field of spikes. Finish Neon City to earn your first 30 coins and unlock Mochi in the shop. Every finish pays out, including replays.
+Jump over spikes, clear gaps, and land on platforms through 11 increasingly difficult courses. Level 12, **Tap Frenzy**, swaps jumps for a jetpack flight above a field of spikes. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 12 characters, including ALIEN (500 coins), MONSTER (1,000), and KNIGHT (10,000). Every finish pays out, including replays.
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 

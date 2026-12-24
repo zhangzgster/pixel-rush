@@ -45,14 +45,17 @@ const icons={
 function icon(id){return '<svg aria-hidden="true" class="icon '+id+'" fill="currentColor" viewBox="0 0 16 16">'+icons[id]+'</svg>'}
 const cast=[
  ['Bolt',0,'#31f6f6','#009bbe','#beffff'],
- ['Mochi',30,'#ff90cc','#d24da3','#ffdeed'],
- ['Ember',50,'#ff8641','#d43530','#ffde82'],
- ['Sprout',60,'#98f34c','#29984e','#ecff98'],
- ['Glitch',80,'#b587ff','#6122c2','#fed0ff'],
- ['Bee Byte',90,'#ffda23','#ec8724','#fff6ad'],
- ['Ghost',100,'#edf1ff','#88a4ed','#ffffff'],
- ['Ninja',120,'#424365','#22213c','#7573aa'],
- ['King',150,'#ffe042','#e88718','#ffffba']
+ ['Mochi',50,'#ff90cc','#d24da3','#ffdeed'],
+ ['Ember',70,'#ff8641','#d43530','#ffde82'],
+ ['Sprout',80,'#98f34c','#29984e','#ecff98'],
+ ['Glitch',100,'#b587ff','#6122c2','#fed0ff'],
+ ['Bee Byte',110,'#ffda23','#ec8724','#fff6ad'],
+ ['Ghost',120,'#edf1ff','#88a4ed','#ffffff'],
+ ['Ninja',140,'#424365','#22213c','#7573aa'],
+ ['King',170,'#ffe042','#e88718','#ffffba'],
+ ['ALIEN',500,'#56ffa4','#099574','#d3ff94'],
+ ['MONSTER',1000,'#ff4565','#a81b59','#ff9888'],
+ ['KNIGHT',10000,'#a9c7ef','#455e9a','#f4fcff']
 ];
 function sprite(c,id,x,y,size,angle=0){
   const [,,main,low,hi]=cast[id],dark='#090b27',white='#fff';
@@ -78,8 +81,39 @@ function sprite(c,id,x,y,size,angle=0){
     eyes(6);r(10,11,3,4,dark);for(let a=3;a<18;a+=5)r(a,17,2,3,dark);
   }else if(id===7){
     r(0,4,20,3,'#fa3657');r(4,8,14,5,dark);r(6,9,3,2,white);r(14,9,3,2,white);r(-4,5,6,2,'#fa3657');
-  }else{
+  }else if(id===8){
     r(2,-5,16,7,dark);r(3,-4,14,5,main);r(5,-5,4,3,dark);r(11,-5,4,3,dark);r(9,-2,2,2,'#ff4164');eyes();r(9,13,5,1,dark);
+  }else if(id===9){
+    // Twin antennae and large angled eyes.
+    for(const x of [4,14]){
+      r(x,-3,2,5,dark);r(x-1,-5,4,4,dark);r(x,-4,2,2,'#fb89ff');
+    }
+    for(let i=0;i<2;i++){
+      const x=4+i*8;
+      r(x,7,5,5,dark);r(x+i,6,4,1,dark);r(x+2-i*2,12,3,1,dark);
+      r(x+1,7,2,2,white);r(x+3,10,1,1,low);
+    }
+    r(9,14,3,1,dark);r(9,3,3,2,low);
+  }else if(id===10){
+    // A horned cyclops with a pair of fangs.
+    for(const x of [1,14]){
+      r(x,-2,5,5,dark);r(x+1,-4,3,3,dark);
+      r(x+1,-1,3,3,'#ffcb55');r(x+2,-3,1,4,'#fff9ba');
+    }
+    r(6,3,9,9,dark);r(5,5,11,5,dark);r(7,4,7,7,white);r(6,5,9,5,white);
+    r(9,5,5,5,'#ffad22');r(10,5,3,5,dark);r(10,5,1,2,white);
+    r(4,13,13,4,dark);r(8,16,5,1,'#ff6986');
+    for(const x of [5,13]){r(x,13,3,2,white);r(x+1,15,1,1,white)}
+  }else if(id===11){
+    // Silver helm, gold trim, and swept crimson plume.
+    r(3,-5,10,5,dark);r(1,-4,5,4,dark);r(4,-4,8,2,'#ff3157');r(2,-3,4,2,'#ff3157');
+    r(5,-4,5,1,'#ff94a6');r(9,-2,3,4,'#ffba35');
+    r(8,1,4,5,low);r(9,1,2,5,hi);
+    r(1,5,18,7,dark);r(1,5,18,2,'#ffbd24');r(2,5,14,1,'#fff1a0');
+    r(5,8,5,2,'#5efaff');r(13,8,5,2,'#5efaff');
+    r(10,6,3,10,main);r(10,6,1,10,white);
+    r(1,8,3,3,'#ffc236');r(2,8,1,1,white);
+    for(const a of [5,8,14,17])r(a,13,1,4,dark);
   }
   c.restore();
 }

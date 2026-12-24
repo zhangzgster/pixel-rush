@@ -64,7 +64,7 @@ dialog p{font-weight:700;color:#d0c8fb;margin:1em 0}
 dialog .earned{color:#ffe360;display:flex;align-items:center;justify-content:center;font-size:32px;gap:10px}
 dialog .row{display:flex;gap:12px}
 dialog .close{--h:40px;border-radius:10px;font-size:16px}
-dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
+dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
 .storeHead{display:flex;gap:12px;align-items:center;margin-bottom:2vh}
 .storeHead #modalTitle{height:clamp(28px,4.8vh,42px);margin:0 auto 0 0}
 .storeHead .wallet{--h:44px;font-size:18px}
@@ -162,4 +162,19 @@ dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
  #flight{top:72%;width:55vh}
  #flight:not([hidden]) + #hint{bottom:4%}
  .flightStats{font-size:clamp(10px,3vh,14px)}
+}
+
+@media(min-width:700px){
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:699px) and (min-height:521px){
+ .item{padding:.7vh 0;gap:.4vh;font-size:min(3.7vw,1.95vh)}
+ .item canvas{width:min(7.6vh,15vw)}
+ .item span{font-size:min(3.1vw,1.7vh)}
+ .grid{gap:min(2.1vw,1.25vh)}
+}
+@media(max-height:520px){
+ .item{font-size:clamp(10px,1.5vw,14px);gap:4px}
+ .item canvas{width:min(9vh,6vw)}
+ .item.selected .icon{display:none}
 }

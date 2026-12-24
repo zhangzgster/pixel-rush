@@ -103,7 +103,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).volume,70);
    await click('#shop');await snap('shop2');await checkStore();
    await click('.item:nth-child(2)');
-   assert.match(await p.innerText('#storeNote'),/30 more/);
+   assert.match(await p.innerText('#storeNote'),/50 more/);
    await click('#close');await click('#play');await click('#pause');
    await snap('pauseAudio');
    await p.keyboard.press('Escape');await p.waitForFunction(()=>window.gameTest.mode==='play');
@@ -116,17 +116,20 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.evaluate(()=>played.at(-1)),633);
    assert.equal((await getSave()).coins,30);
    await click('#openStore');await click('.item:nth-child(2)');
+   assert.match(await p.innerText('#storeNote'),/20 more/);
+   await click('#close');await click('#levels');await click('#play');await finish(0);
+   await click('#openStore');await click('.item:nth-child(2)');
    assert.equal(await p.evaluate(()=>played.at(-1)),633);
-   assert.equal((await getSave()).selected,1);assert.equal((await getSave()).coins,0);
+   assert.equal((await getSave()).selected,1);assert.equal((await getSave()).coins,10);
    await click('#close');await p.reload();await click('#shop');
    assert.equal(await p.locator('.selected').getAttribute('aria-label'),'Mochi equipped');
    await click('.item:first-child');await click('.item:nth-child(2)');
-   assert.equal((await getSave()).coins,0);await click('#close');
+   assert.equal((await getSave()).coins,10);await click('#close');
    await click('#play');await finish(0);
    for(let i=1;i<6;i++){await click('#retry');await finish(i)}
-   assert.equal((await getSave()).coins,360);
+   assert.equal((await getSave()).coins,370);
    for(let i=6;i<11;i++){await click('#retry');await finish(i)}
-   assert.equal((await getSave()).coins,1090);
+   assert.equal((await getSave()).coins,1100);
    await click('#levels');
    for(let i=7;i<=12;i++){
      await click('#dots button:nth-child('+i+')');
@@ -146,9 +149,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    await p.keyboard.up('Space');
    assert.equal(await p.evaluate(()=>window.gameTest.run.taps),2);
-   assert.equal((await getSave()).coins,1090);
+   assert.equal((await getSave()).coins,1100);
    await click('#retry');await finish(11);
-   assert.equal((await getSave()).coins,1340);
+   assert.equal((await getSave()).coins,1350);
    assert.equal((await getSave()).best[11],100);
    assert.equal(await p.innerText('#flightTime'),'0s');
    assert.equal(await p.innerText('#tapTarget'),'8 taps/sec');
@@ -177,6 +180,22 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    if(process.env.PREVIEW)await phone.screenshot({path:'/tmp/pixel-touch.png'});
    await phone.locator('#pause').tap();
    await phone.close();
+   await p.setViewportSize({width:390,height:844});
+   await p.evaluate(()=>{
+     const key='pixel-rush-save-1',profile=JSON.parse(localStorage.getItem(key));
+     profile.coins=11500;
+     localStorage.setItem(key,JSON.stringify(profile));
+   });
+   await p.reload();await click('#shop');
+   assert.deepEqual(await p.locator('.item span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000']);
+   for(const [id,balance] of [[9,11000],[10,10000],[11,0]]){
+     await click('.item:nth-child('+(id+1)+')');
+     assert.equal((await getSave()).coins,balance);
+     assert.equal((await getSave()).selected,id);
+     await click('#close');await p.reload();await click('#shop');
+     assert.equal(await p.locator('.item.selected').getAttribute('aria-label'),['ALIEN','MONSTER','KNIGHT'][id-9]+' equipped');
+   }
+   await click('.item:nth-child(10)');assert.equal((await getSave()).coins,0);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
