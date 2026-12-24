@@ -2,7 +2,7 @@
 
 **[Play Bloc City](https://zhangzgster.github.io/pixel-rush/)**
 
-Jump over spikes, clear gaps, and land on platforms across six increasingly difficult courses. Finish Neon City to earn your first 30 coins and unlock Mochi in the shop. Every finish pays out, including replays.
+Jump over spikes, clear gaps, and land on platforms through 11 increasingly difficult courses. Level 12, **Tap Frenzy**, swaps jumps for a jetpack flight above a field of spikes. Finish Neon City to earn your first 30 coins and unlock Mochi in the shop. Every finish pays out, including replays.
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
@@ -12,12 +12,17 @@ Jump over spikes, clear gaps, and land on platforms across six increasingly diff
 | --- | --- |
 | Choose a level | Left and right arrows or the level dots |
 | Jump | Tap, click, Space, W, or Up Arrow |
-| Repeat jumps | Hold the jump control |
+| Repeat jumps in levels 1–11 | Hold the jump control |
+| Fly in level 12 | Tap, click, or press Space repeatedly. Holding gives just one boost. |
 | Pause or resume | P, Escape, or the on-screen controls |
 | Restart a run | R |
 | Mute or unmute | M or the sound controls in Settings and Pause |
 
 Your browser stores coins, characters, best scores, and settings locally. The hosted and downloaded games have separate saves.
+
+## Tap Frenzy
+
+Keep the yellow charge meter above zero for 15 seconds to earn 250 coins. Each press adds 10% charge. The target pace rises from 3 taps per second to 4 after five seconds, then to 5.5 for the final stretch. You can alternate fingers on a touchscreen.
 
 ## Run and build
 
@@ -30,7 +35,7 @@ node build.js
 node tests/courses.js
 ```
 
-The build uses only Node.js built-ins. The course tests check that every course gets faster-paced and remains beatable with small variations in jump timing.
+The build uses only Node.js built-ins. The course tests check jump timing and pacing on levels 1–11 and the charge and input rules on level 12.
 
 For browser tests, install Google Chrome and run these commands in the project folder.
 
@@ -39,7 +44,7 @@ npm install --no-save --package-lock=false playwright
 node tests/browser.cjs
 ```
 
-The browser tests cover keyboard and pointer input, audio, all six finishes, coin rewards, character purchases, saved progress, and screen layouts.
+The browser tests cover keyboard and pointer input, audio, all twelve finishes, coin rewards, character purchases, saved progress, and screen layouts.
 
 ## Project files
 

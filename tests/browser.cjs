@@ -24,7 +24,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        let j=0;
        for(let i=0;i<5000&&!modal.open;i++){
          const o=run.course.obstacles[j];
-         if(o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
+         if(run.course.flight?i%20===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
            for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
            j++;
          }
@@ -52,7 +52,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.title(),'Bloc City');
    assert.equal(await p.locator('.brand').getAttribute('aria-label'),'Bloc City');
    assert.deepEqual(await p.locator('.brand svg').evaluateAll(words=>words.map(word=>word.getAttribute('aria-label'))),['Bloc','City']);
-   assert.equal(await p.locator('#dots button').count(),6);
+   assert.equal(await p.locator('#dots button').count(),12);
    assert.equal(await p.evaluate(()=>window.t),123);
    await snap('home');
    // Expose simulation internals only in the in-memory browser test fixture.
@@ -65,6 +65,15 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const testURL='http://localhost/pixel-rush/';
    await p.route(testURL,route=>route.fulfill({contentType:'text/html',body:fixture}));
    await p.goto(testURL);
+   // Simulate upgrading a six-level save before visiting any new courses.
+   await p.evaluate(()=>{
+     const key='pixel-rush-save-1',old=JSON.parse(localStorage.getItem(key));
+     old.attempts=[0,1,2,3,4,5];old.best=[0,10,20,30,40,50];
+     localStorage.setItem(key,JSON.stringify(old));
+   });
+   await p.reload();
+   assert.deepEqual((await getSave()).best,[0,10,20,30,40,50,0,0,0,0,0,0]);
+   assert.equal((await getSave()).attempts[5],5);
    await click('#settings');
    await p.waitForFunction(()=>window.gameTest.mixer?.state==='running');
    await p.evaluate(async()=>{
@@ -116,7 +125,37 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#play');await finish(0);
    for(let i=1;i<6;i++){await click('#retry');await finish(i)}
    assert.equal((await getSave()).coins,360);
+   for(let i=6;i<11;i++){await click('#retry');await finish(i)}
+   assert.equal((await getSave()).coins,1090);
+   await click('#levels');
+   for(let i=7;i<=12;i++){
+     await click('#dots button:nth-child('+i+')');
+     assert.equal(await p.innerText('#number'),'LEVEL '+String(i).padStart(2,'0'));
+     await snap('level'+i);
+   }
+   await click('#play');
+   await p.mouse.click(480,500);
+   await p.keyboard.down('Space');
+   await p.keyboard.down('Space');
+   await snap('flight');
+   await p.evaluate(()=>{
+     const g=window.gameTest;
+     for(let i=0;i<600&&!g.modal.open;i++)g.update();
+   });
+   await p.keyboard.up('Space');
+   assert.equal(await p.evaluate(()=>window.gameTest.run.taps),2);
+   assert.equal((await getSave()).coins,1090);
+   await click('#retry');await finish(11);
+   assert.equal((await getSave()).coins,1340);
+   assert.equal((await getSave()).best[11],100);
+   await snap('flightwin');
    await click('#levels');await snap('final');
+   await p.setViewportSize({width:360,height:780});
+   await p.waitForFunction(()=>innerWidth===360);
+   await p.waitForTimeout(150);
+   await snap('mobile12');
+   await click('#play');await snap('mobileflight');
+   await click('#pause');await click('#levels');
    await p.setViewportSize({width:390,height:844});await click('#next');await snap('mob2');
    await click('#shop');await snap('shop3');await checkStore();await click('#close');
    await click('#next');await click('#next');await snap('ice');await click('#play');await p.waitForTimeout(340);await snap('iceplay');
@@ -124,6 +163,16 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#pause');await click('#levels');
    await p.setViewportSize({width:844,height:390});await p.waitForTimeout(150);
    await snap('land');await click('#shop');await snap('landshop');await checkStore();
+   const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+   phone.on('pageerror',e=>errors.push(e.message));
+   await phone.goto(url);
+   await phone.locator('#prev').tap();
+   await phone.locator('#play').tap();
+   for(let i=0;i<5;i++)await phone.touchscreen.tap(140,420);
+   await phone.getByText('5 taps',{exact:true}).waitFor({state:'visible'});
+   if(process.env.PREVIEW)await phone.screenshot({path:'/tmp/pixel-touch.png'});
+   await phone.locator('#pause').tap();
+   await phone.close();
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

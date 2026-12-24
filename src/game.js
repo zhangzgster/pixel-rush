@@ -5,13 +5,19 @@ try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
 }catch{}
+// Keep existing six-level profiles and initialize only the missing entries.
+for(const field of ['best','attempts']){
+  save[field]=courses.map((_,i)=>Number.isFinite(save[field]?.[i])?save[field][i]:0);
+}
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
 }
 let level=save.level,mode='lobby',run=null,W,H,scale,ground,px,dpr,accum=0,last=0,t=0;
 let held=false,pointer=null,retryTime=0,particles=[],trail=[],lastSky=-1,dialogMode='',returnMode='',returnFocus;
-const themes=['none','hue-rotate(42deg)','hue-rotate(-55deg)','hue-rotate(-9deg)','hue-rotate(81deg)','hue-rotate(-88deg)'];
+const themes=['none','hue-rotate(42deg)','hue-rotate(-55deg)','hue-rotate(-9deg)','hue-rotate(81deg)','hue-rotate(-88deg)',
+  'hue-rotate(-109deg)','hue-rotate(-27deg)','hue-rotate(85deg) saturate(1.35)',
+  'hue-rotate(-67deg)','saturate(.52) brightness(.65)','hue-rotate(20deg) saturate(1.3)'];
 icons.speaker='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" fill="none" stroke-width="1.7" d="M9 5q3 3 0 6m2-9q6 6 0 12"/>';
 icons.muted='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" stroke-width="2" d="m10 6 5 5m0-5-5 5"/>';
 icons.gear='<path fill-rule="evenodd" d="M6 0h4v2l1 .5 2-1 2 2-1.2 2 .5 1H16v3h-1.7l-.5 1 1.2 2-2 2-2-1-1 .5v2H6v-2l-1-.5-2 1-2-2 1.2-2-.5-1H0v-3h1.7l.5-1-1.2-2 2-2 2 1L6 2zM8 5a3 3 0 1 0 .001 0Z"/>';
@@ -39,11 +45,11 @@ function lobby(id=level){
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
-  $('#number').textContent='LEVEL 0'+(level+1);
+  $('#number').textContent='LEVEL '+String(level+1).padStart(2,'0');
   $('#title').innerHTML=letters(course.name);
   let bars='';
-  for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<([2,2,3,3,4,4][level])?1:.24)+'"></b>';
-  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff'][level]);
+  for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<(level<2?2:level<4?3:4)?1:.24)+'"></b>';
+  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][level]);
   $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+icon('coin')+'+'+course.reward+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
@@ -64,7 +70,12 @@ function start(id=level){
   mode='play';run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
-  $('#hint').textContent=matchMedia('(pointer:coarse)').matches?'Tap to jump · Hold to repeat':'Space or click to jump · Hold to repeat';
+  const touch=matchMedia('(pointer:coarse)').matches;
+  $('#flight').hidden=!run.course.flight;
+  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes':'Jump over spikes and gaps and onto raised blocks');
+  $('#hint').textContent=run.course.flight
+    ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
+    :(touch?'Tap to jump · Hold to repeat':'Space or click to jump · Hold to repeat');
   $('#hint').hidden=false;
   progress();
   if(change)resize();else render();
@@ -72,7 +83,14 @@ function start(id=level){
 function progress(){
   const pct=Math.min(100,Math.floor(run.x/run.course.end*100));
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
-  if(run.x/run.course.speed>3.3)$('#hint').hidden=true;
+  if(run.course.flight){
+    const amount=Math.ceil(run.charge);
+    $('#charge').style.width=amount+'%';
+    $('.battery').setAttribute('aria-valuenow',amount);
+    $('#flight').classList.toggle('low',amount<30);
+    $('#tapTarget').textContent=(amount<30?'LOW! ':'BOOST ')+tapRate(run)+' taps/sec';
+    $('#tapCount').textContent=run.taps+' taps';
+  }else if(run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
 function closeModal(){
@@ -100,10 +118,11 @@ function resume(){
 }
 function result(){
   const won=mode==='won',next=level<courses.length-1;
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+icon('coin')+'+'+run.course.reward+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
-    btn(won&&next?'Next level':won?'Play again':'Retry','retry',true)+
+    report+btn(won&&next?'Next level':won?'Play again':'Retry','retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(level+Number(won&&next));
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
@@ -190,7 +209,7 @@ function update(){
   particles=particles.filter(p=>p.life>0);
 }
 function preview(c){
-  const s=Math.min(H*.094,W*.119),x=.282*W,y=ground-s*(1.26+.084*Math.sin(save.reduced?0:t*2.9));
+  const s=Math.min(H*.094,W*.119),x=.282*W,y=ground-s*((courses[level].flight?1.9:1.26)+.084*Math.sin(save.reduced?0:t*2.9));
   const col=cast[save.selected][2],tick=save.reduced?0:t;
   // The idle character hovers in the arc of a jump.
   c.save();
@@ -207,6 +226,13 @@ function preview(c){
     rect(c,-s*(.35+a*1.8),b,sz*(j%5===1?3:1),sz,j%4?col:'#ffffff');
   }
   c.restore();
+  if(courses[level].flight){
+    thruster(c,x,y,s,.85);
+    sprite(c,save.selected,x,y,s,-.1);
+    for(let a=0;a<W;a+=s*.56)spike(c,a,ground,s*.56,s*.57);
+    floorStrip(c,0,ground,W,H-ground,Math.round(s*.93));
+    return;
+  }
   sprite(c,save.selected,x,y,s,-.20+Math.sin(tick*2.9)*.049);
   const count=level<3?2:3,sp=s*(count===2?.68:.62);
   for(let i=0;i<count;i++)spike(c,W*.542+i*sp-(count===3?sp*.5:0),ground,sp,sp*1.04);
@@ -231,6 +257,10 @@ function track(c){
     else for(let k=0;k<o.n;k++)spike(c,x+k*38,0,38,40);
   }
   if(right>start)floorStrip(c,start,0,right-start,depth,60,start+run.x);
+  if(run.course.flight){
+    const first=Math.floor((run.x+left)/40)*40;
+    for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40)spike(c,a-run.x,0,40,42);
+  }
   const finish=run.course.end-run.x;
   if(finish<right){
     glow(c,finish,-80,160,'#45ffd690');
@@ -242,6 +272,7 @@ function track(c){
       const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
       c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
     }
+    if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
@@ -265,11 +296,21 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-function jump(){if(mode==='play'){held=true;run.buffer=.12}}
+function jump(){
+  if(mode!=='play')return;
+  press(run);
+  if(run.course.flight){
+    effect('tap');
+    burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
+  }else held=true;
+}
 function release(){held=false;pointer=null}
 world.addEventListener('pointerdown',e=>{
-  if(e.button!==0||pointer!==null)return;
-  e.preventDefault();pointer=e.pointerId;world.setPointerCapture(pointer);jump();
+  if(e.button!==0||mode!=='play')return;
+  e.preventDefault();
+  if(run.course.flight){jump();return}
+  if(pointer!==null)return;
+  pointer=e.pointerId;world.setPointerCapture(pointer);jump();
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture'])world.addEventListener(name,e=>{if(e.pointerId===pointer)release()});
 const jumpKeys=['Space','ArrowUp','KeyW'];

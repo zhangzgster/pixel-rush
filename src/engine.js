@@ -1,33 +1,66 @@
 // Units are logical pixels and seconds. Each course is a list of timed
 // obstacles. Spacing is measured from the preceding obstacle's center.
-// s/d/t/q are 1–4 spikes, g/w are gaps, b/h are low and high blocks.
-// Keep speed and jump physics steady, tightening the rhythm in each closing run.
+// s/d/t/q/f/x/v = 1–7 spikes, g/w/r = increasingly wide pits, b/h/k = taller blocks.
+// Keep each layout deterministic so players can learn its rhythm on retries.
 const courses = [
-  ['Neon City','Easy',30,310,0,'s 1.80s 1.64d 1.85s 1.50s 1.48d 1.40s 1.32d 1.25d 1.18d'],
-  ['Coral Bay','Normal',40,335,1,'s 1.48d 1.52g 1.54s 1.25d 1.54g 1.28g 1.24s 1.15d 1.14g 1.10d 1.08w 1.05d'],
-  ['Ice Circuit','Tricky',50,365,2,'s 1.36b 1.50s 1.17d 1.24b 1.48g 1.18d 1.18b 1.35b 1.30s 1.08d 1.10g 1.12h 1.28d 1.04g 1.00d'],
-  ['Violet Volt','Hard',60,395,3,'d 1.25t 1.32b 1.35d 1.12g 1.07s 1.02t 1.25h 1.36g 1.10d 1.00d 1.12b 1.28t 1.05w .99d .97t 1.08h 1.24t .96t'],
-  ['Solar Flare','Expert',80,425,4,'d 1.08t 1.1w 1.12h 1.25d .96s .92t 1.12b 1.24g .97t 1.08w 1.08h 1.24t .96d .91d .94t 1.04b 1.19w .98t .92d 1.02h 1.18t .90t'],
-  ['Overdrive','Extreme',100,460,5,'t 1.0w .96t 1.0h 1.16d .87s .84d .95w .94t .92d .95h 1.18t .89d .90w .94t .95b 1.14w .92t .86d .83t .86q .97h 1.15w .89t .84t .85q .95h 1.14t .83q']
+  ['Neon City','Easy',30,315,0,'s 1.80s 1.62d 1.76s 1.47d 1.43d 1.34s 1.26d 1.18d 1.12t'],
+  ['Coral Bay','Normal',40,340,1,'s 1.48d 1.52g 1.50s 1.24d 1.43g 1.24g 1.20d 1.13d 1.10w 1.08d 1.04w 1.01t'],
+  ['Ice Circuit','Tricky',50,370,2,'s 1.36b 1.48s 1.16d 1.21b 1.42g 1.14t 1.16b 1.33b 1.29d 1.06t 1.07w 1.10h 1.26d 1.00g .97t'],
+  ['Violet Volt','Hard',60,400,3,'d 1.25t 1.30b 1.34d 1.11w 1.06d 1.01t 1.23h 1.34g 1.08d .98t 1.10b 1.25t 1.02w .97d .95t 1.05h 1.22t .94q'],
+  ['Solar Flare','Expert',80,430,4,'d 1.08t 1.10w 1.12h 1.25d .96d .92t 1.11b 1.23w .95q 1.06w 1.06h 1.22t .94d .89t .92q 1.02b 1.18w .96t .90t 1.00h 1.17t .88q'],
+  ['Overdrive','Extreme',100,465,5,'t 1.00w .96t 1.00h 1.16d .87d .84t .95w .94q .92d .95h 1.18t .88q .90w .92t .95b 1.13w .90q .85t .82t .85q .96h 1.14w .88q .83t .84q .94h 1.13t .82f'],
+  ['Jade Jungle','Extreme',115,475,6,'t .97w .94q 1.00h 1.17q .90t .91w .94f .90t .94b 1.14w .90q .86t .90f .94h 1.14q .86w .86q .85f .87t .90w .87q .84q .83f .91h 1.14t .82q .84w .83f .81q .81f'],
+  ['Moon Rise','Insane',130,485,7,'q .99r .94q .91t .98h 1.16w .91f .88q .91r .86t .91q .95h 1.14f .87r .86q .84q .86w .92b 1.14q .85t .86f .84r .84f .83q .91h 1.13w .83q .81f .82r .81q .80f .80f'],
+  ['Lava Run','Insane',145,495,8,'t .96k 1.16q .91r .88f .91q .96h 1.14w .88q .87x .88t .85r .93k 1.13f .86q .85x .84w .83f .92h 1.13q .84q .82f .84r .82x .81t .81f .91k 1.13w .82q .81x .80f .81r .79q .80x'],
+  ['Sky Surge','Savage',160,505,9,'f .94r .91t .96k 1.15q .89x .87w .87f .85x .94h 1.13t .85r .83q .84x .84f .91k 1.13f .84w .83x .82q .81x .82r .80q .91k 1.12r .81x .80f .80q .81r .79f .79x .80q .79x .78f .79x'],
+  ['Blackout','Savage',180,515,10,'q .92f .88r .95k 1.14x .85q .84x .89r .85v .91h 1.13q .83x .82f .82r .82v .81q .91k 1.12x .81w .80x .81f .81v .80r .80q .80x .90k 1.12f .80x .79r .79v .79q .78f .78x .78v .77r .78x .77v']
 ].map(([name,difficulty,reward,speed,id,pattern])=>{
   let time=1.95;
   const obstacles=pattern.split(' ').map((token,i)=>{
     const type=token.slice(-1);
     if(i) time+=parseFloat(token);
-    const n={s:1,d:2,t:3,q:4}[type], gap='gw'.includes(type);
-    const width=n?n*38:speed*({g:.32,w:.48,b:.48,h:.44}[type]);
-    return {x:time*speed-width/2,w:width,h:n?40:gap?0:type==='h'?84:56,
+    const n={s:1,d:2,t:3,q:4,f:5,x:6,v:7}[type], gap='gwr'.includes(type);
+    const width=n?n*38:speed*({g:.32,w:.48,r:.58,b:.48,h:.44,k:.39}[type]);
+    return {x:time*speed-width/2,w:width,h:n?40:gap?0:{b:56,h:84,k:102}[type],
       type:n?'spikes':gap?'gap':'block',n};
   });
   return {name,difficulty,reward,speed,id,obstacles,end:(time+1.5)*speed};
 });
 
+// The finale is a 15-second flight. Each new press adds ten charge points.
+// The three five-second stretches drain 3, 4, then 5.5 taps' worth per second.
+courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:520,
+  id:11,flight:true,obstacles:[],end:520*15});
+
+function tapRate(p){
+  const progress=p.x/p.course.end;
+  return progress<1/3?3:progress<2/3?4:5.5;
+}
+function press(p){
+  if(p.course.flight){
+    p.charge=Math.min(100,p.charge+10);
+    p.taps++;
+    p.boost=.13;
+  }else p.buffer=.12;
+}
+function fly(p){
+  p.charge=Math.max(0,p.charge-tapRate(p)*10*DT);
+  p.boost=Math.max(0,p.boost-DT);
+  p.x+=p.course.speed*DT;
+  // Charge controls clearance above the continuous row of spikes.
+  p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
+  p.angle=.14-p.boost*2;
+  if(p.charge<=0)p.status='dead';
+  else if(p.x>=p.course.end)p.status='won';
+}
+
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,x:0,y:0,vy:0,grounded:true,grace:0,buffer:0,angle:0,spinning:false,
-          startY:0,status:'running',jumped:false,landed:false,head:0};
+  return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+          charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
 }
 function step(p,held){
+  if(p.course.flight)return fly(p);
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
   if((held||p.buffer>0)&&(p.grounded||p.grace>0)){
@@ -69,4 +102,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,DT,step,freshRun};
+if(typeof module!=='undefined')module.exports={courses,DT,step,freshRun,press,tapRate};
