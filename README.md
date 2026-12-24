@@ -6,6 +6,18 @@ Jump over spikes, clear gaps, and land on platforms through 11 increasingly diff
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
+## Analytics
+
+The published GitHub Pages game uses Google Analytics for Firebase in the [pixel-jump project](https://console.firebase.google.com/project/pixel-jump-28583/overview). The SDK records visits and may use cookies and device identifiers. The game skips analytics on local builds and when Global Privacy Control or Do Not Track is enabled. It disables Google signals and ad personalization and sends no player names or saved profiles.
+
+| Event | What it counts |
+| --- | --- |
+| `level_start` | Each attempt, including retries |
+| `level_end` | Wins (success 1) and crashes (success 0), with progress percentage |
+| `earn_virtual_currency` | Coins awarded per completion |
+| `shop_open` | Visits to the shop |
+| `spend_virtual_currency` | Coins spent on a character or trail, excluding re-equips |
+
 ## Soundtrack
 
 Each level has its own original instrumental cyberpunk loop created with Sound. Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.

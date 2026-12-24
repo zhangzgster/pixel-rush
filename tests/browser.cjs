@@ -64,7 +64,15 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        get music(){return song},get mixer(){return mixer},get output(){return output}};
      })();
      </script>`);
-   const testURL='http://localhost/pixel-rush/';
+   const testURL='https://zhangzgster.github.io/pixel-rush/';
+   // Stub the SDK before serving our in-memory fixture. No test events go to Firebase.
+   await p.route('https://www.gstatic.com/firebasejs/**',route=>route.fulfill({
+     contentType:'text/javascript',body:`
+       export const initializeApp=config=>config,isSupported=async()=>true;
+       export function initializeAnalytics(app){window.events=[];return app}
+       export function logEvent(app,name,params){window.events.push({name,...params})}
+     `
+   }));
    await p.route(testURL,route=>route.fulfill({contentType:'text/html',body:fixture}));
    await p.route('**/music/*.mp3',route=>route.fulfill({
      path:require('path').join('music',require('path').basename(route.request().url())),contentType:'audio/mpeg'
@@ -157,6 +165,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#openStore');await click('.item:nth-child(2)');
    assert.equal(await p.evaluate(()=>played.at(-1)),633);
    assert.equal((await getSave()).selected,1);assert.equal((await getSave()).coins,10);
+   const logged=await p.evaluate(()=>window.events);
+   assert.equal(logged.filter(e=>e.name==='level_start').length,3);
+   assert.deepEqual(logged.filter(e=>e.name==='level_end').map(e=>e.success),[0,1,1]);
+   assert.deepEqual(logged.filter(e=>e.name==='earn_virtual_currency').map(e=>e.value),[30,30]);
+   assert.deepEqual(logged.filter(e=>e.name==='spend_virtual_currency').map(e=>e.value),[50]);
+   assert.equal(logged.filter(e=>e.name==='shop_open').length,3);
    await click('#close');await p.reload();await click('#shop');
    assert.equal(await p.locator('.selected').getAttribute('aria-label'),'Mochi equipped');
    await click('.item:first-child');await click('.item:nth-child(2)');

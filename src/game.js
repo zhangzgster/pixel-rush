@@ -68,6 +68,7 @@ function start(id=level){
   const change=id!==level;
   level=save.level=id;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
+  recordEvent('level_start',{level_name:run.course.name,level_number:level+1});
   $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
@@ -145,6 +146,7 @@ function settings(){
 }
 let trailShop=false,swatches=[];
 function openShop(){
+  recordEvent('shop_open');
   trailShop=false;
   effect('tap');
   returnMode=dialogMode;returnFocus=$('#shop');
@@ -181,6 +183,7 @@ function populate(){
           $('#storeNote').textContent='Earn '+(price-save.coins)+' more coins to unlock '+name+'.';return;
         }
         save.coins-=price;inventory.push(i);
+        recordEvent('spend_virtual_currency',{virtual_currency_name:'coin',value:price,item_name:name,item_type:trailShop?'trail':'character'});
       }
       effect(owned?'tap':'reward');
       save[slot]=i;persist();populate();if(mode==='lobby')render();$('.grid').children[i].focus({preventScroll:true});
@@ -214,8 +217,11 @@ function update(){
     if(run.status!=='running'){
       release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
-      save.best[level]=Math.max(save.best[level],progress());
+      const percent=progress();
+      recordEvent('level_end',{level_name:run.course.name,level_number:level+1,success:mode==='won'?1:0,progress_percent:percent});
+      save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
+        recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
         save.coins+=run.course.reward;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);
       }else burst(run.x,run.y+22,42,[cast[save.selected][2],'white',cast[save.selected][3]]);
       persist();retryTime=.4;
