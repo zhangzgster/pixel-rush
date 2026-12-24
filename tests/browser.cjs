@@ -20,6 +20,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const finish=async id=>{
      // Drive keyboard input on the fixed simulation clock. No state edits.
      const result=await p.evaluate(()=>{
+       const {modal,run,save,update,render}=window.gameTest;
        let j=0;
        for(let i=0;i<5000&&!modal.open;i++){
          const o=run.course.obstacles[j];
@@ -29,7 +30,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
          }
          update();
        }
-       render();return [run.course.id,mode,save.coins];
+       render();return [run.course.id,window.gameTest.mode,save.coins];
      });
      console.log('Level',result);
      assert.deepEqual(result.slice(0,2),[id,'won']);
@@ -42,10 +43,29 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        return start.apply(this,args);
      };
    });
-   await p.goto(url);await snap('home');
+   // Some browser extensions create globals before the game loads.
+   await p.addInitScript(()=>{
+     Object.defineProperty(window,'t',{value:123,configurable:false});
+     Object.defineProperty(window,'$',{value:'existing',configurable:false});
+   });
+   await p.goto(url);
+   assert.equal(await p.locator('#dots button').count(),6);
+   assert.equal(await p.evaluate(()=>window.t),123);
+   await snap('home');
+   // Expose simulation internals only in the in-memory browser test fixture.
+   const fixture=require('node:fs').readFileSync('index.html','utf8').replace('})();\n</script>',`
+     window.gameTest={update,render,modal,save,sounds,
+       get run(){return run},get mode(){return mode},
+       get mixer(){return mixer},get output(){return output}};
+     })();
+     </script>`);
+   const testURL='http://localhost/pixel-rush/';
+   await p.route(testURL,route=>route.fulfill({contentType:'text/html',body:fixture}));
+   await p.goto(testURL);
    await click('#settings');
-   await p.waitForFunction(()=>mixer?.state==='running');
+   await p.waitForFunction(()=>window.gameTest.mixer?.state==='running');
    await p.evaluate(async()=>{
+     const {mixer,output,sounds}=window.gameTest;
      const buffers=await Promise.all(Object.values(sounds));
      if(buffers.length!==3||buffers.some(b=>!b||!b.length))throw Error('Missing game sounds');
      const meter=mixer.createAnalyser();
@@ -74,9 +94,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.match(await p.innerText('#storeNote'),/30 more/);
    await click('#close');await click('#play');await click('#pause');
    await snap('pauseAudio');
-   await p.keyboard.press('Escape');await p.waitForFunction(()=>mode==='play');
+   await p.keyboard.press('Escape');await p.waitForFunction(()=>window.gameTest.mode==='play');
    await p.keyboard.press('Space');await p.keyboard.up('Space');
-   await p.waitForFunction(()=>run.y>10);
+   await p.waitForFunction(()=>window.gameTest.run.y>10);
    await p.waitForSelector('#retry');
    assert.deepEqual(await p.evaluate(()=>played.slice(-2)),[304,270]);
    assert.equal((await getSave()).coins,0);
@@ -97,7 +117,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.setViewportSize({width:390,height:844});await click('#next');await snap('mob2');
    await click('#shop');await snap('shop3');await checkStore();await click('#close');
    await click('#next');await click('#next');await snap('ice');await click('#play');await p.waitForTimeout(340);await snap('iceplay');
-   await p.mouse.down();await p.waitForFunction(()=>run.y>20);await p.mouse.up();
+   await p.mouse.down();await p.waitForFunction(()=>window.gameTest.run.y>20);await p.mouse.up();
    await click('#pause');await click('#levels');
    await p.setViewportSize({width:844,height:390});await p.waitForTimeout(150);
    await snap('land');await click('#shop');await snap('landshop');await checkStore();

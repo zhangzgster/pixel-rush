@@ -187,6 +187,7 @@ dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
 <div id="notice" role="status"></div>
 </main>
 <script>
+(()=>{
 'use strict';
 // Units are logical pixels and seconds. Each course is a list of timed
 // obstacles. Spacing is measured from the preceding obstacle's center.
@@ -978,5 +979,6 @@ $('#play').onclick=()=>start();$('#prev').onclick=()=>lobby(level-1);$('#next').
 $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=settings;
 lobby();requestAnimationFrame(frame);
 
+})();
 </script>
 </body></html>
