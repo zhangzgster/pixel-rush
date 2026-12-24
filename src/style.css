@@ -152,6 +152,7 @@ dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
 #dots button[aria-current]:before{max-width:8vw}
 #flight{position:fixed;left:50%;transform:translateX(-50%);width:min(85vw,55vh,550px);top:74%;color:#ffe471}
 .flightStats{display:flex;justify-content:space-between;align-items:center;font-size:clamp(13px,2.25vh,24px);margin-bottom:.65vh}
+#flightTime{color:var(--mint);font-variant-numeric:tabular-nums}
 #tapCount{color:white}
 .battery{height:clamp(14px,3vh,32px);background:#231842;border:2px solid currentColor;box-shadow:0 3px #060322;padding:2px;border-radius:6px}
 #charge{height:100%;background:repeating-linear-gradient(90deg,currentColor 0 calc(10% - 3px),transparent calc(10% - 3px) 10%);background-size:min(85vw - 8px,55vh - 8px,542px) 100%}

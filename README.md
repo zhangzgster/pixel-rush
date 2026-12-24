@@ -22,7 +22,7 @@ Your browser stores coins, characters, best scores, and settings locally. The ho
 
 ## Tap Frenzy
 
-Keep the yellow charge meter above zero for 15 seconds to earn 250 coins. Each press adds 10% charge. The target pace rises from 3 taps per second to 4 after five seconds, then to 5.5 for the final stretch. You can alternate fingers on a touchscreen.
+Keep the yellow charge meter above zero for 30 seconds to earn 250 coins. Each press adds 10% charge. Start at 4 taps per second and add one tap per second every 6 seconds, reaching 8 taps per second for the last stretch. You can alternate fingers on a touchscreen.
 
 ## Run and build
 

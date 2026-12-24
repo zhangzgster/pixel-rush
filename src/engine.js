@@ -27,14 +27,14 @@ const courses = [
   return {name,difficulty,reward,speed,id,obstacles,end:(time+1.5)*speed};
 });
 
-// The finale is a 15-second flight. Each new press adds ten charge points.
-// The three five-second stretches drain 3, 4, then 5.5 taps' worth per second.
-courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:520,
-  id:11,flight:true,obstacles:[],end:520*15});
+// Each fresh press restores ten points. Each stage lasts six seconds.
+const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
+courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
+  id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
 
 function tapRate(p){
-  const progress=p.x/p.course.end;
-  return progress<1/3?3:progress<2/3?4:5.5;
+  const stage=Math.floor(p.flightTicks*DT/stageSeconds);
+  return flightRates[Math.min(stage,flightRates.length-1)];
 }
 function press(p){
   if(p.course.flight){
@@ -46,7 +46,8 @@ function press(p){
 function fly(p){
   p.charge=Math.max(0,p.charge-tapRate(p)*10*DT);
   p.boost=Math.max(0,p.boost-DT);
-  p.x+=p.course.speed*DT;
+  p.flightTicks++;
+  p.x=p.course.speed*(p.flightTicks*DT);
   // Charge controls clearance above the continuous row of spikes.
   p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
@@ -57,7 +58,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
+          flightTicks:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);

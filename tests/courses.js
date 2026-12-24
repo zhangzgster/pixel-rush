@@ -40,20 +40,21 @@ assert.ok(finale.flight);
 function flight(interval){
   const run=freshRun(finale);
   let steps=0;
-  const rates=new Set();
-  while(run.status==='running'&&steps<2000){
-    rates.add(tapRate(run));
+  const rates=new Map();
+  while(run.status==='running'&&steps<4000){
+    const rate=tapRate(run);
+    rates.set(rate,(rates.get(rate)||0)+1);
     if(steps%interval===0)press(run);
     step(run,true);
     steps++;
   }
-  return {run,steps,rates:[...rates]};
+  return {run,steps,rates};
 }
-const hold=flight(Infinity),slow=flight(40),rapid=flight(20);
+const hold=flight(Infinity),slow=flight(20),rapid=flight(15);
 assert.equal(hold.run.taps,1);
 assert.equal(hold.run.status,'dead');
 assert.equal(slow.run.status,'dead');
 assert.equal(rapid.run.status,'won');
-assert.deepEqual(rapid.rates,[3,4,5.5]);
-assert.ok(Math.abs(rapid.steps*DT-15)<.01);
-console.log(finale.name,rapid.rates,'taps per second, holds fail and rapid presses win');
+assert.deepEqual([...rapid.rates],[[4,720],[5,720],[6,720],[7,720],[8,720]]);
+assert.equal(rapid.steps*DT,30);
+console.log(finale.name,[...rapid.rates.keys()],'taps per second, holds fail and rapid presses win');

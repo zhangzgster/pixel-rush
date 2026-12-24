@@ -159,6 +159,7 @@ dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
 #dots button[aria-current]:before{max-width:8vw}
 #flight{position:fixed;left:50%;transform:translateX(-50%);width:min(85vw,55vh,550px);top:74%;color:#ffe471}
 .flightStats{display:flex;justify-content:space-between;align-items:center;font-size:clamp(13px,2.25vh,24px);margin-bottom:.65vh}
+#flightTime{color:var(--mint);font-variant-numeric:tabular-nums}
 #tapCount{color:white}
 .battery{height:clamp(14px,3vh,32px);background:#231842;border:2px solid currentColor;box-shadow:0 3px #060322;padding:2px;border-radius:6px}
 #charge{height:100%;background:repeating-linear-gradient(90deg,currentColor 0 calc(10% - 3px),transparent calc(10% - 3px) 10%);background-size:min(85vw - 8px,55vh - 8px,542px) 100%}
@@ -199,7 +200,7 @@ dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
   <div class="progress"><div id="fill"></div></div><span id="pct"></span>
   <button class="navBtn square" id="pause" aria-label="Pause"></button>
   <div id="flight" hidden>
-    <div class="flightStats"><span id="tapTarget"></span><span id="tapCount"></span></div>
+    <div class="flightStats"><span id="tapTarget"></span><span id="flightTime" role="timer" aria-label="Time left"></span><span id="tapCount"></span></div>
     <div class="battery" role="meter" aria-label="Flight charge" aria-valuemin="0" aria-valuemax="100"><div id="charge"></div></div>
   </div>
   <div id="hint"></div>
@@ -240,14 +241,14 @@ const courses = [
   return {name,difficulty,reward,speed,id,obstacles,end:(time+1.5)*speed};
 });
 
-// The finale is a 15-second flight. Each new press adds ten charge points.
-// The three five-second stretches drain 3, 4, then 5.5 taps' worth per second.
-courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:520,
-  id:11,flight:true,obstacles:[],end:520*15});
+// Each fresh press restores ten points. Each stage lasts six seconds.
+const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
+courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
+  id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
 
 function tapRate(p){
-  const progress=p.x/p.course.end;
-  return progress<1/3?3:progress<2/3?4:5.5;
+  const stage=Math.floor(p.flightTicks*DT/stageSeconds);
+  return flightRates[Math.min(stage,flightRates.length-1)];
 }
 function press(p){
   if(p.course.flight){
@@ -259,7 +260,8 @@ function press(p){
 function fly(p){
   p.charge=Math.max(0,p.charge-tapRate(p)*10*DT);
   p.boost=Math.max(0,p.boost-DT);
-  p.x+=p.course.speed*DT;
+  p.flightTicks++;
+  p.x=p.course.speed*(p.flightTicks*DT);
   // Charge controls clearance above the continuous row of spikes.
   p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
@@ -270,7 +272,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
+          flightTicks:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -866,7 +868,8 @@ function progress(){
     $('#charge').style.width=amount+'%';
     $('.battery').setAttribute('aria-valuenow',amount);
     $('#flight').classList.toggle('low',amount<30);
-    $('#tapTarget').textContent=(amount<30?'LOW! ':'BOOST ')+tapRate(run)+' taps/sec';
+    $('#tapTarget').textContent=(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
+    $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
   }else if(run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;

@@ -88,7 +88,8 @@ function progress(){
     $('#charge').style.width=amount+'%';
     $('.battery').setAttribute('aria-valuenow',amount);
     $('#flight').classList.toggle('low',amount<30);
-    $('#tapTarget').textContent=(amount<30?'LOW! ':'BOOST ')+tapRate(run)+' taps/sec';
+    $('#tapTarget').textContent=(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
+    $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
   }else if(run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;

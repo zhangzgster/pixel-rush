@@ -24,7 +24,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        let j=0;
        for(let i=0;i<5000&&!modal.open;i++){
          const o=run.course.obstacles[j];
-         if(run.course.flight?i%20===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
+         if(run.course.flight?i%15===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
            for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
            j++;
          }
@@ -137,6 +137,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.mouse.click(480,500);
    await p.keyboard.down('Space');
    await p.keyboard.down('Space');
+   assert.equal(await p.innerText('#flightTime'),'30s');
+   assert.equal(await p.innerText('#tapTarget'),'4 taps/sec');
    await snap('flight');
    await p.evaluate(()=>{
      const g=window.gameTest;
@@ -148,6 +150,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#retry');await finish(11);
    assert.equal((await getSave()).coins,1340);
    assert.equal((await getSave()).best[11],100);
+   assert.equal(await p.innerText('#flightTime'),'0s');
+   assert.equal(await p.innerText('#tapTarget'),'8 taps/sec');
    await snap('flightwin');
    await click('#levels');await snap('final');
    await p.setViewportSize({width:360,height:780});
