@@ -102,7 +102,10 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.waitForFunction(()=>played.includes(82));
    assert.equal((await getSave()).volume,70);
    await click('#shop');await snap('shop2');await checkStore();
+   await click('#trails');await checkStore();await snap('trails');
    await click('.item:nth-child(2)');
+   assert.match(await p.innerText('#storeNote'),/30 more/);
+   await click('#characters');await click('.item:nth-child(2)');
    assert.match(await p.innerText('#storeNote'),/50 more/);
    await click('#close');await click('#play');await click('#pause');
    await snap('pauseAudio');
@@ -196,6 +199,30 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      assert.equal(await p.locator('.item.selected').getAttribute('aria-label'),['ALIEN','MONSTER','KNIGHT'][id-9]+' equipped');
    }
    await click('.item:nth-child(10)');assert.equal((await getSave()).coins,0);
+   const prices=[30,50,75,100,150,200,300,450,650,1000];
+   let balance=prices.reduce((a,b)=>a+b);
+   await p.evaluate(coins=>{
+     const key='pixel-rush-save-1',profile=JSON.parse(localStorage.getItem(key));
+     profile.coins=coins;delete profile.trailId;delete profile.ownedTrails;
+     localStorage.setItem(key,JSON.stringify(profile));
+   },balance);
+   await p.reload();await click('#shop');await click('#trails');
+   await checkStore();await snap('trailsMobile');
+   assert.equal(await p.locator('.item').count(),11);
+   for(let i=1;i<=10;i++){
+     await click('.item:nth-child('+(i+1)+')');
+     balance-=prices[i-1];
+     const s=await getSave();
+     assert.equal(s.coins,balance);assert.equal(s.trailId,i);assert.equal(s.selected,9);
+     await click('#close');await click('#play');await p.waitForTimeout(120);
+     if(i===10)await snap('rainbow');
+     await click('#pause');await click('#levels');await click('#shop');await click('#trails');
+   }
+   await p.reload();await click('#shop');await click('#trails');
+   assert.equal(await p.locator('.selected').getAttribute('aria-label'),'Rainbow equipped');
+   await click('.item:first-child');await click('.item:nth-child(2)');
+   assert.equal((await getSave()).coins,0);
+   assert.equal((await getSave()).trailId,1);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

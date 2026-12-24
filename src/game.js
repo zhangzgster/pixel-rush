@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),world=$('#world'),ctx=world.getContext('2d'),skyCtx=$('#sky').getContext('2d'),modal=$('#modal');
 const key='pixel-rush-save-1';
-let save={volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+let save={trailId:0,ownedTrails:[0],volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
 try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
@@ -143,35 +143,58 @@ function settings(){
   for(const k of ['auto','reduced']){const el=$('#'+k);el.checked=save[k];el.onchange=()=>{save[k]=el.checked;persist()}}
   $('#done').onclick=dismiss;
 }
+let trailShop=false,swatches=[];
 function openShop(){
+  trailShop=false;
   effect('tap');
   returnMode=dialogMode;returnFocus=$('#shop');
   modal.className='store';
-  show('store','<div class="storeHead">'+title('Shop')+'<div class="wallet"></div><button class="navBtn close square" id="close" aria-label="Close shop">'+icon('cross')+'</button></div><div class="grid"></div><p id="storeNote" role="status">Finish levels to earn coins. Select a character to buy or equip.</p>');
+  show('store','<div class="storeHead">'+title('Shop')+'<div class="wallet"></div><button class="navBtn close square" id="close" aria-label="Close shop">'+icon('cross')+'</button></div><div class="shopTabs"><button id="characters">Characters</button><button id="trails">Trails</button></div><div class="grid"></div><p id="storeNote" role="status">Finish levels to earn coins. Select a character to buy or equip.</p>');
   $('#close').onclick=dismiss;
+  for(const tab of ['characters','trails'])$('#'+tab).onclick=()=>{
+    trailShop=tab==='trails';effect('tap');populate();
+  };
   populate();
 }
 function populate(){
   wallet();$('.grid').replaceChildren();
-  cast.forEach(([name,price],i)=>{
-    const owned=save.owned.includes(i),active=i===save.selected;
+  swatches=[];
+  const catalog=trailShop?trails:cast;
+  const inventory=trailShop?save.ownedTrails:save.owned;
+  const slot=trailShop?'trailId':'selected';
+  $('#characters').setAttribute('aria-pressed',!trailShop);
+  $('#trails').setAttribute('aria-pressed',trailShop);
+  $('#storeNote').textContent=trailShop?'Choose a trail to buy or equip. Classic is free.':'Finish levels to earn coins. Select a character to buy or equip.';
+  catalog.forEach(([name,price],i)=>{
+    const owned=inventory.includes(i),active=i===save[slot];
     const b=document.createElement('button');
     b.className='item'+(owned?' owned':'')+(active?' selected':'');
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
-    sprite(b.firstChild.getContext('2d'),i,72,80,108);
+    if(trailShop){
+      b.firstChild.width=280;b.firstChild.className='swatch';
+      swatches.push(b.firstChild.getContext('2d'));
+    }else sprite(b.firstChild.getContext('2d'),i,72,80,108);
     b.onclick=()=>{
       if(!owned){
         if(save.coins<price){
           $('#storeNote').textContent='Earn '+(price-save.coins)+' more coins to unlock '+name+'.';return;
         }
-        save.coins-=price;save.owned.push(i);
+        save.coins-=price;inventory.push(i);
       }
       effect(owned?'tap':'reward');
-      save.selected=i;persist();populate();if(mode==='lobby')render();$('.grid').children[i].focus({preventScroll:true});
+      save[slot]=i;persist();populate();if(mode==='lobby')render();$('.grid').children[i].focus({preventScroll:true});
       $('#storeNote').textContent=name+(owned?' equipped!':' unlocked and equipped!');
     };
     $('.grid').append(b);
+  });
+  animateSwatches();
+}
+function animateSwatches(){
+  swatches.forEach((c,i)=>{
+    c.clearRect(0,0,280,144);
+    paintTrail(c,i,save.reduced?0:t,220,68,66);
+    sprite(c,save.selected,222,68,66,-.12);
   });
 }
 function burst(x,y,n,colors,power=1){
@@ -186,7 +209,7 @@ function update(){
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
-      if(trail.length>10)trail.shift();
+      if(trail.length>(save.trailId?19:10))trail.shift();
     }
     if(run.status!=='running'){
       release();mode=run.status;
@@ -215,6 +238,8 @@ function preview(c){
   // The idle character hovers in the arc of a jump.
   c.save();
   glow(c,x,y,1.45*s,col+'42');
+  if(save.trailId)paintTrail(c,save.trailId,tick,x,y,s);
+  else{
   c.translate(x,y);c.rotate(-.205);
   for(let i=3;i>0;i--){
     c.globalAlpha=.18/i;rect(c,-s*(.46+i*.29),-s*.394,s*.79,s*.79,col);
@@ -225,6 +250,7 @@ function preview(c){
     c.globalAlpha=(1-a)*.95;
     let sz=s*(.04+rng()*.085);
     rect(c,-s*(.35+a*1.8),b,sz*(j%5===1?3:1),sz,j%4?col:'#ffffff');
+  }
   }
   c.restore();
   if(courses[level].flight){
@@ -269,7 +295,8 @@ function track(c){
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
   if(mode!=='dead'){
-    for(let i=0;i<trail.length;i++){
+    if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+    else for(let i=0;i<trail.length;i++){
       const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
       c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
     }
@@ -287,6 +314,7 @@ function render(){
 }
 function frame(now){
   const elapsed=Math.max(0,Math.min(.09,(now-last)/1000));last=now;t+=elapsed;
+  if(dialogMode==='store'&&trailShop&&!save.reduced)animateSwatches();
   if(!modal.open && !(mode==='lobby'&&save.reduced)){
     if(mode!=='lobby'){
       accum+=elapsed;

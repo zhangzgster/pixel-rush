@@ -6,6 +6,10 @@ Jump over spikes, clear gaps, and land on platforms through 11 increasingly diff
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
+## Trails
+
+Open **Shop → Trails** to preview 10 trails with your current character. Prices range from 30 coins for Blaze to 1,000 for Rainbow. Buying a trail equips it immediately. Switch between owned trails or return to Classic for free. Character and trail selections save independently. Reduced effects hides trails during a run.
+
 ## Controls
 
 | Action | Input |

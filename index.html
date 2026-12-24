@@ -185,6 +185,23 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
  .item canvas{width:min(9vh,6vw)}
  .item.selected .icon{display:none}
 }
+
+.shopTabs{display:flex;gap:4px;background:#130f39;border-radius:11px;margin-bottom:1.5vh;padding:4px}
+.shopTabs button{flex:1;font-size:clamp(13px,2vh,19px);color:#cac0ff;border-radius:8px;min-height:clamp(27px,4.3vh,42px)}
+.shopTabs button[aria-pressed=true]{background:#55efdc;color:#121034;box-shadow:inset 0 -3px #24c1ba}
+.storeHead{margin-bottom:1.2vh}
+.item canvas{width:min(8.5vh,15vw)}
+.item canvas.swatch{width:min(16.5vh,95%)}
+@media(max-width:699px) and (min-height:521px){
+ .item canvas{width:min(6.5vh,14vw)}
+ .item canvas.swatch{width:min(12.6vh,96%)}
+ .item{padding:.55vh 0}
+}
+@media(max-height:520px){
+ .item canvas{width:min(8vh,5vw)}
+ .item canvas.swatch{width:min(11vh,5.6vw)}
+ .shopTabs{margin-bottom:1vh}
+}
 </style>
 </head>
 <body>
@@ -450,6 +467,75 @@ function sprite(c,id,x,y,size,angle=0){
     r(10,6,3,10,main);r(10,6,1,10,white);
     r(1,8,3,3,'#ffc236');r(2,8,1,1,white);
     for(const a of [5,8,14,17])r(a,13,1,4,dark);
+  }
+  c.restore();
+}
+
+// Stable IDs keep trail purchases independent of character unlocks.
+const trails=[
+ ['Classic',0,[]],
+ ['Blaze',30,['#ff4530','#ff9317','#ffed85']],
+ ['Bubbles',50,['#5afaff','#34afff','#b9ffff']],
+ ['Hearts',75,['#ff418e','#ff97d5','#ffcedd']],
+ ['Stardust',100,['#ffaf1b','#ffdf48','#fff9c7']],
+ ['Toxic',150,['#69ef24','#dbff34','#00fa80']],
+ ['Frost',200,['#4eaeff','#92edff','#f6ffff']],
+ ['Volt',300,['#8d55fa','#ea80ff','#ffffff']],
+ ['Orbit',450,['#ff6fa4','#62efff']],
+ ['Galaxy',650,['#6041fc','#ad79ff','#ff83e6','#ffffff']],
+ ['Rainbow',1000,['#ff4869','#ff9b32','#ffef4e','#57ff91','#4edaff','#bc88ff']]
+];
+// Sample the actual jump path in play and a short arc in the shop and lobby.
+function paintTrail(c,id,time,x,y,size,path){
+  const colors=trails[id][2],n=path?path.length:23;
+  if(!n)return;
+  c.save();c.translate(x,y);c.scale(size/40,size/40);
+  for(let i=n-1;i>=0;i--){
+    const d=i/n,k=1-d,p=path?.[n-1-i];
+    const a=p?(p.x-run.x)*40/SIZE:-i*4.8;
+    const b=p?(run.y-p.y)*40/SIZE:14*d+5*Math.sin(d*5+time*3)*d;
+    const phase=i*2.41+time*5,wave=Math.sin(phase)*12,sz=2+5*k;
+    const color=colors[i%colors.length];
+    c.globalAlpha=Math.min(1,k*1.65);
+    if(!id){
+      c.globalAlpha=k*.28;rect(c,a-14,b-14,28,28,cast[save.selected][2]);
+    }else if(id===1){
+      for(let j=0;j<3;j++){
+        const h=(16-j*5)*k;
+        rect(c,a,b-h+wave*(1-k)*.6,12,h*2,colors[j]);
+      }
+    }else if(id===2){
+      if(i%2)continue;
+      c.strokeStyle=color;c.lineWidth=1.8;c.beginPath();c.arc(a,b+wave,sz,0,Math.PI*2);c.stroke();
+      rect(c,a-2,b+wave-3,2,2,'white');
+    }else if(id===3){
+      if(i%4)continue;
+      const u=1.4+k;
+      for(let j=0;j<5;j++){
+        const h=j<2?0:j-1;
+        rect(c,a+h*u,b+wave*.8+(j-2)*u,(7-2*h)*u,u+.2,color);
+      }
+      rect(c,a+u,b+wave*.8-3*u,2*u,u,color);rect(c,a+4*u,b+wave*.8-3*u,2*u,u,color);
+    }else if(id===4){
+      if(i%2===0)star(c,a,b+wave,sz,color);
+      else rect(c,a,b-wave,3,3,'white');
+    }else if(id===5){
+      rect(c,a,b+wave,sz,sz,color);rect(c,a,b-wave*.55,4,4,colors[1]);
+    }else if(id===6){
+      const h=i%3?3:sz+2;
+      c.fillStyle=color;c.beginPath();c.moveTo(a,b+wave-h);c.lineTo(a+h*.65,b+wave);c.lineTo(a,b+wave+h);c.lineTo(a-h*.65,b+wave);c.fill();
+    }else if(id===7){
+      const bolt=b+8*Math.sin(i*1.7+Math.floor(time*12));
+      for(let j=0;j<3;j++)rect(c,a,bolt-5+j*2,9,10-j*4,colors[j]);
+    }else if(id===8){
+      const arc=Math.sin(i*.43+time*6)*13;
+      for(let j=0;j<2;j++)rect(c,a,b+(j?arc:-arc),8,5,colors[j]);
+    }else if(id===9){
+      glow(c,a,b+wave*.55,15,colors[i%3]+'bc');
+      star(c,a,b+wave,i%4===0?4:1,i%2?'#fff':colors[2]);
+    }else{
+      for(let j=0;j<6;j++)rect(c,a,b+Math.sin(i*.32+time*4)*5+(j-3)*4,11,4.3,colors[j]);
+    }
   }
   c.restore();
 }
@@ -829,7 +915,7 @@ window.addEventListener('keydown',e=>{
 
 const $=s=>document.querySelector(s),world=$('#world'),ctx=world.getContext('2d'),skyCtx=$('#sky').getContext('2d'),modal=$('#modal');
 const key='pixel-rush-save-1';
-let save={volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
+let save={trailId:0,ownedTrails:[0],volume:75,muted:false,coins:0,owned:[0],selected:0,best:courses.map(()=>0),attempts:courses.map(()=>0),level:0,auto:false,reduced:matchMedia('(prefers-reduced-motion:reduce)').matches};
 try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
@@ -972,35 +1058,58 @@ function settings(){
   for(const k of ['auto','reduced']){const el=$('#'+k);el.checked=save[k];el.onchange=()=>{save[k]=el.checked;persist()}}
   $('#done').onclick=dismiss;
 }
+let trailShop=false,swatches=[];
 function openShop(){
+  trailShop=false;
   effect('tap');
   returnMode=dialogMode;returnFocus=$('#shop');
   modal.className='store';
-  show('store','<div class="storeHead">'+title('Shop')+'<div class="wallet"></div><button class="navBtn close square" id="close" aria-label="Close shop">'+icon('cross')+'</button></div><div class="grid"></div><p id="storeNote" role="status">Finish levels to earn coins. Select a character to buy or equip.</p>');
+  show('store','<div class="storeHead">'+title('Shop')+'<div class="wallet"></div><button class="navBtn close square" id="close" aria-label="Close shop">'+icon('cross')+'</button></div><div class="shopTabs"><button id="characters">Characters</button><button id="trails">Trails</button></div><div class="grid"></div><p id="storeNote" role="status">Finish levels to earn coins. Select a character to buy or equip.</p>');
   $('#close').onclick=dismiss;
+  for(const tab of ['characters','trails'])$('#'+tab).onclick=()=>{
+    trailShop=tab==='trails';effect('tap');populate();
+  };
   populate();
 }
 function populate(){
   wallet();$('.grid').replaceChildren();
-  cast.forEach(([name,price],i)=>{
-    const owned=save.owned.includes(i),active=i===save.selected;
+  swatches=[];
+  const catalog=trailShop?trails:cast;
+  const inventory=trailShop?save.ownedTrails:save.owned;
+  const slot=trailShop?'trailId':'selected';
+  $('#characters').setAttribute('aria-pressed',!trailShop);
+  $('#trails').setAttribute('aria-pressed',trailShop);
+  $('#storeNote').textContent=trailShop?'Choose a trail to buy or equip. Classic is free.':'Finish levels to earn coins. Select a character to buy or equip.';
+  catalog.forEach(([name,price],i)=>{
+    const owned=inventory.includes(i),active=i===save[slot];
     const b=document.createElement('button');
     b.className='item'+(owned?' owned':'')+(active?' selected':'');
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
-    sprite(b.firstChild.getContext('2d'),i,72,80,108);
+    if(trailShop){
+      b.firstChild.width=280;b.firstChild.className='swatch';
+      swatches.push(b.firstChild.getContext('2d'));
+    }else sprite(b.firstChild.getContext('2d'),i,72,80,108);
     b.onclick=()=>{
       if(!owned){
         if(save.coins<price){
           $('#storeNote').textContent='Earn '+(price-save.coins)+' more coins to unlock '+name+'.';return;
         }
-        save.coins-=price;save.owned.push(i);
+        save.coins-=price;inventory.push(i);
       }
       effect(owned?'tap':'reward');
-      save.selected=i;persist();populate();if(mode==='lobby')render();$('.grid').children[i].focus({preventScroll:true});
+      save[slot]=i;persist();populate();if(mode==='lobby')render();$('.grid').children[i].focus({preventScroll:true});
       $('#storeNote').textContent=name+(owned?' equipped!':' unlocked and equipped!');
     };
     $('.grid').append(b);
+  });
+  animateSwatches();
+}
+function animateSwatches(){
+  swatches.forEach((c,i)=>{
+    c.clearRect(0,0,280,144);
+    paintTrail(c,i,save.reduced?0:t,220,68,66);
+    sprite(c,save.selected,222,68,66,-.12);
   });
 }
 function burst(x,y,n,colors,power=1){
@@ -1015,7 +1124,7 @@ function update(){
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
-      if(trail.length>10)trail.shift();
+      if(trail.length>(save.trailId?19:10))trail.shift();
     }
     if(run.status!=='running'){
       release();mode=run.status;
@@ -1044,6 +1153,8 @@ function preview(c){
   // The idle character hovers in the arc of a jump.
   c.save();
   glow(c,x,y,1.45*s,col+'42');
+  if(save.trailId)paintTrail(c,save.trailId,tick,x,y,s);
+  else{
   c.translate(x,y);c.rotate(-.205);
   for(let i=3;i>0;i--){
     c.globalAlpha=.18/i;rect(c,-s*(.46+i*.29),-s*.394,s*.79,s*.79,col);
@@ -1054,6 +1165,7 @@ function preview(c){
     c.globalAlpha=(1-a)*.95;
     let sz=s*(.04+rng()*.085);
     rect(c,-s*(.35+a*1.8),b,sz*(j%5===1?3:1),sz,j%4?col:'#ffffff');
+  }
   }
   c.restore();
   if(courses[level].flight){
@@ -1098,7 +1210,8 @@ function track(c){
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
   if(mode!=='dead'){
-    for(let i=0;i<trail.length;i++){
+    if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+    else for(let i=0;i<trail.length;i++){
       const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
       c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
     }
@@ -1116,6 +1229,7 @@ function render(){
 }
 function frame(now){
   const elapsed=Math.max(0,Math.min(.09,(now-last)/1000));last=now;t+=elapsed;
+  if(dialogMode==='store'&&trailShop&&!save.reduced)animateSwatches();
   if(!modal.open && !(mode==='lobby'&&save.reduced)){
     if(mode!=='lobby'){
       accum+=elapsed;

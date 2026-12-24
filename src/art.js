@@ -117,3 +117,72 @@ function sprite(c,id,x,y,size,angle=0){
   }
   c.restore();
 }
+
+// Stable IDs keep trail purchases independent of character unlocks.
+const trails=[
+ ['Classic',0,[]],
+ ['Blaze',30,['#ff4530','#ff9317','#ffed85']],
+ ['Bubbles',50,['#5afaff','#34afff','#b9ffff']],
+ ['Hearts',75,['#ff418e','#ff97d5','#ffcedd']],
+ ['Stardust',100,['#ffaf1b','#ffdf48','#fff9c7']],
+ ['Toxic',150,['#69ef24','#dbff34','#00fa80']],
+ ['Frost',200,['#4eaeff','#92edff','#f6ffff']],
+ ['Volt',300,['#8d55fa','#ea80ff','#ffffff']],
+ ['Orbit',450,['#ff6fa4','#62efff']],
+ ['Galaxy',650,['#6041fc','#ad79ff','#ff83e6','#ffffff']],
+ ['Rainbow',1000,['#ff4869','#ff9b32','#ffef4e','#57ff91','#4edaff','#bc88ff']]
+];
+// Sample the actual jump path in play and a short arc in the shop and lobby.
+function paintTrail(c,id,time,x,y,size,path){
+  const colors=trails[id][2],n=path?path.length:23;
+  if(!n)return;
+  c.save();c.translate(x,y);c.scale(size/40,size/40);
+  for(let i=n-1;i>=0;i--){
+    const d=i/n,k=1-d,p=path?.[n-1-i];
+    const a=p?(p.x-run.x)*40/SIZE:-i*4.8;
+    const b=p?(run.y-p.y)*40/SIZE:14*d+5*Math.sin(d*5+time*3)*d;
+    const phase=i*2.41+time*5,wave=Math.sin(phase)*12,sz=2+5*k;
+    const color=colors[i%colors.length];
+    c.globalAlpha=Math.min(1,k*1.65);
+    if(!id){
+      c.globalAlpha=k*.28;rect(c,a-14,b-14,28,28,cast[save.selected][2]);
+    }else if(id===1){
+      for(let j=0;j<3;j++){
+        const h=(16-j*5)*k;
+        rect(c,a,b-h+wave*(1-k)*.6,12,h*2,colors[j]);
+      }
+    }else if(id===2){
+      if(i%2)continue;
+      c.strokeStyle=color;c.lineWidth=1.8;c.beginPath();c.arc(a,b+wave,sz,0,Math.PI*2);c.stroke();
+      rect(c,a-2,b+wave-3,2,2,'white');
+    }else if(id===3){
+      if(i%4)continue;
+      const u=1.4+k;
+      for(let j=0;j<5;j++){
+        const h=j<2?0:j-1;
+        rect(c,a+h*u,b+wave*.8+(j-2)*u,(7-2*h)*u,u+.2,color);
+      }
+      rect(c,a+u,b+wave*.8-3*u,2*u,u,color);rect(c,a+4*u,b+wave*.8-3*u,2*u,u,color);
+    }else if(id===4){
+      if(i%2===0)star(c,a,b+wave,sz,color);
+      else rect(c,a,b-wave,3,3,'white');
+    }else if(id===5){
+      rect(c,a,b+wave,sz,sz,color);rect(c,a,b-wave*.55,4,4,colors[1]);
+    }else if(id===6){
+      const h=i%3?3:sz+2;
+      c.fillStyle=color;c.beginPath();c.moveTo(a,b+wave-h);c.lineTo(a+h*.65,b+wave);c.lineTo(a,b+wave+h);c.lineTo(a-h*.65,b+wave);c.fill();
+    }else if(id===7){
+      const bolt=b+8*Math.sin(i*1.7+Math.floor(time*12));
+      for(let j=0;j<3;j++)rect(c,a,bolt-5+j*2,9,10-j*4,colors[j]);
+    }else if(id===8){
+      const arc=Math.sin(i*.43+time*6)*13;
+      for(let j=0;j<2;j++)rect(c,a,b+(j?arc:-arc),8,5,colors[j]);
+    }else if(id===9){
+      glow(c,a,b+wave*.55,15,colors[i%3]+'bc');
+      star(c,a,b+wave,i%4===0?4:1,i%2?'#fff':colors[2]);
+    }else{
+      for(let j=0;j<6;j++)rect(c,a,b+Math.sin(i*.32+time*4)*5+(j-3)*4,11,4.3,colors[j]);
+    }
+  }
+  c.restore();
+}

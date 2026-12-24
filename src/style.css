@@ -178,3 +178,20 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
  .item canvas{width:min(9vh,6vw)}
  .item.selected .icon{display:none}
 }
+
+.shopTabs{display:flex;gap:4px;background:#130f39;border-radius:11px;margin-bottom:1.5vh;padding:4px}
+.shopTabs button{flex:1;font-size:clamp(13px,2vh,19px);color:#cac0ff;border-radius:8px;min-height:clamp(27px,4.3vh,42px)}
+.shopTabs button[aria-pressed=true]{background:#55efdc;color:#121034;box-shadow:inset 0 -3px #24c1ba}
+.storeHead{margin-bottom:1.2vh}
+.item canvas{width:min(8.5vh,15vw)}
+.item canvas.swatch{width:min(16.5vh,95%)}
+@media(max-width:699px) and (min-height:521px){
+ .item canvas{width:min(6.5vh,14vw)}
+ .item canvas.swatch{width:min(12.6vh,96%)}
+ .item{padding:.55vh 0}
+}
+@media(max-height:520px){
+ .item canvas{width:min(8vh,5vw)}
+ .item canvas.swatch{width:min(11vh,5.6vw)}
+ .shopTabs{margin-bottom:1vh}
+}
