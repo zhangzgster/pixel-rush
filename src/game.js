@@ -15,7 +15,7 @@ const themes=['none','hue-rotate(42deg)','hue-rotate(-55deg)','hue-rotate(-9deg)
 icons.speaker='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" fill="none" stroke-width="1.7" d="M9 5q3 3 0 6m2-9q6 6 0 12"/>';
 icons.muted='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" stroke-width="2" d="m10 6 5 5m0-5-5 5"/>';
 icons.gear='<path fill-rule="evenodd" d="M6 0h4v2l1 .5 2-1 2 2-1.2 2 .5 1H16v3h-1.7l-.5 1 1.2 2-2 2-2-1-1 .5v2H6v-2l-1-.5-2 1-2-2 1.2-2-.5-1H0v-3h1.7l.5-1-1.2-2 2-2 2 1L6 2zM8 5a3 3 0 1 0 .001 0Z"/>';
-$('.brand').innerHTML=letters('Pixel')+letters('Rush','mint');
+$('.brand').innerHTML=letters('Bloc')+letters('City','mint');
 $('#prev').innerHTML=$('#next').innerHTML=icon('left');
 $('#play').innerHTML=icon('play')+letters('Play','ink');
 $('#shop').innerHTML=icon('shop')+letters('Shop');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c092e">
-<title>Pixel Rush</title>
+<title>Bloc City</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--mint:#53fff0;--border:#7774be;--ink:#0c092d;--txt:#fafaff;--accent:#8cff93;--side:clamp(18px,3.25vw,72px);--unit:min(1vh,1.55vw)}
 body{margin:0;background:#0b0929;font-family:"Avenir Next",Arial,sans-serif;font-weight:800;color:var(--txt);user-select:none;-webkit-user-select:none;overflow:hidden}
@@ -159,7 +159,7 @@ dialog.store{width:min(710px,93vw);padding:clamp(14px,3vh,27px)}
 <canvas id="world" aria-label="Jump over spikes and gaps and onto raised blocks"></canvas>
 <section id="lobby" aria-label="Choose a level">
   <header>
-    <div class="brand" aria-label="Pixel Rush"></div>
+    <div class="brand" aria-label="Bloc City"></div>
     <div class="wallet" aria-label="Coins"></div>
     <button class="navBtn" id="shop">Shop</button>
     <button class="navBtn square" id="settings" aria-label="Settings"></button>
@@ -697,7 +697,7 @@ const themes=['none','hue-rotate(42deg)','hue-rotate(-55deg)','hue-rotate(-9deg)
 icons.speaker='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" fill="none" stroke-width="1.7" d="M9 5q3 3 0 6m2-9q6 6 0 12"/>';
 icons.muted='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" stroke-width="2" d="m10 6 5 5m0-5-5 5"/>';
 icons.gear='<path fill-rule="evenodd" d="M6 0h4v2l1 .5 2-1 2 2-1.2 2 .5 1H16v3h-1.7l-.5 1 1.2 2-2 2-2-1-1 .5v2H6v-2l-1-.5-2 1-2-2 1.2-2-.5-1H0v-3h1.7l.5-1-1.2-2 2-2 2 1L6 2zM8 5a3 3 0 1 0 .001 0Z"/>';
-$('.brand').innerHTML=letters('Pixel')+letters('Rush','mint');
+$('.brand').innerHTML=letters('Bloc')+letters('City','mint');
 $('#prev').innerHTML=$('#next').innerHTML=icon('left');
 $('#play').innerHTML=icon('play')+letters('Play','ink');
 $('#shop').innerHTML=icon('shop')+letters('Shop');

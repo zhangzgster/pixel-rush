@@ -49,6 +49,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      Object.defineProperty(window,'$',{value:'existing',configurable:false});
    });
    await p.goto(url);
+   assert.equal(await p.title(),'Bloc City');
+   assert.equal(await p.locator('.brand').getAttribute('aria-label'),'Bloc City');
+   assert.deepEqual(await p.locator('.brand svg').evaluateAll(words=>words.map(word=>word.getAttribute('aria-label'))),['Bloc','City']);
    assert.equal(await p.locator('#dots button').count(),6);
    assert.equal(await p.evaluate(()=>window.t),123);
    await snap('home');

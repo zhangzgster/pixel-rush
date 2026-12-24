@@ -1,10 +1,10 @@
-# Pixel Rush
+# Bloc City
 
-**[Play Pixel Rush](https://zhangzgster.github.io/pixel-rush/)**
+**[Play Bloc City](https://zhangzgster.github.io/pixel-rush/)**
 
 Jump over spikes, clear gaps, and land on platforms across six increasingly difficult courses. Finish Neon City to earn your first 30 coins and unlock Mochi in the shop. Every finish pays out, including replays.
 
-[![Pixel Rush showing Neon City, the first level](docs/pixel-rush.png)](https://zhangzgster.github.io/pixel-rush/)
+[![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
 ## Controls
 
