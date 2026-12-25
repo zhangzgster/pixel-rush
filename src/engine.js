@@ -117,10 +117,24 @@ for(const course of courses){
   });
 }
 
+// Distance is the simulation clock, so pauses and retries keep saws in sync.
+function sawHeight(p,o){
+  const {world,slot,speed,end,flight}=p.course;
+  if(!world)return o.h;
+  const seconds=p.x/speed;
+  const frequency=.55+.05*((world-1)*worldSize+slot);
+  // Integrate a gradual speed-up over the course. Stagger neighboring saws.
+  const cycles=seconds*(frequency+.1*p.x/end)+o.x/speed*.37;
+  const wave=.5+.5*Math.sin(2*Math.PI*cycles);
+  if(flight)return Math.max(66,o.h-12)+24*wave;
+  if(o.passUnder)return Math.max(78,o.h-12)+36*wave;
+  return Math.max(26,o.h-12)+28*wave;
+}
+
 function hitsSaw(p,o){
   // Distance from the axle to the nearest point of the player's hitbox.
   const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-16);
-  const dy=Math.max(0,Math.abs(p.y+SIZE/2-o.h)-SIZE/2+3);
+  const dy=Math.max(0,Math.abs(p.y+SIZE/2-sawHeight(p,o))-SIZE/2+3);
   return dx*dx+dy*dy<(o.w/2-3)**2;
 }
 
@@ -218,4 +232,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight};

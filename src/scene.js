@@ -314,10 +314,10 @@ function ceiling(c,x,w,h){
   c.restore();
 }
 
-function hoverSaw(c,x,o){
+function hoverSaw(c,x,o,height){
   const radius=o.w/2;
   c.save();
-  c.translate(x+radius,-o.h);
+  c.translate(x+radius,-height);
   glow(c,0,0,radius*2,'#ff174fce');
   c.save();
   if(!save.reduced)c.rotate(t*3.6);

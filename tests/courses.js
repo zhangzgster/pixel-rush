@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -35,9 +35,37 @@ for(const course of courses.filter(c=>!c.flight)) {
     assert.equal(p.status,'won',course.name+' at '+p.x/course.speed);
   }
 }
+let previousRate=0;
 for(const course of courses){
   const saws=course.obstacles.filter(o=>o.type==='saw');
   assert.ok(saws.length>=2,course.name);
+  const sample=freshRun(course);
+  const path=Array.from({length:481},(_,tick)=>{
+    sample.x=tick*DT*course.speed;
+    return sawHeight(sample,saws[0]);
+  });
+  if(!course.world)assert.ok(path.every(h=>h===saws[0].h));
+  else{
+    assert.ok(Math.max(...path)-Math.min(...path)>23);
+    sample.x=0;
+    assert.equal(sawHeight(sample,saws[0]),path[0]);
+    // Measure cycles at the start and finish using consecutive local peaks.
+    function measuredRate(start){
+      const peaks=[];
+      let before,last;
+      for(let i=0;i<=480;i++){
+        sample.x=start+i*DT*course.speed;
+        const height=sawHeight(sample,saws[0]);
+        if(before<last&&last>=height)peaks.push(i-1);
+        before=last;last=height;
+      }
+      return (peaks.length-1)/((peaks.at(-1)-peaks[0])*DT);
+    }
+    const rate=measuredRate(0);
+    assert.ok(rate>previousRate,course.name);
+    assert.ok(measuredRate(course.end-4*course.speed)>rate);
+    previousRate=rate;
+  }
   const overhead=saws.filter(o=>o.passUnder);
   if(!course.flight){
     assert.ok(overhead.length>=2,course.name);
@@ -48,9 +76,9 @@ for(const course of courses){
     p.x=o.x+o.w/2;
     if(course.flight){
       p.flightTicks=Math.floor(p.x/course.speed/DT);
-      p.charge=20;p.y=o.h;
+      p.charge=20;p.y=sawHeight(p,o)-22;
     }else if(o.passUnder){
-      p.y=o.h;p.grounded=false;
+      p.y=sawHeight(p,o)-22;p.grounded=false;
     }
     step(p,false);
     assert.equal(p.status,'dead',course.name+' missed saw collision');

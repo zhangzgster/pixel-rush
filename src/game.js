@@ -411,7 +411,7 @@ function track(c){
     const x=o.x-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
-    if(o.type==='saw'){hoverSaw(c,x,o);continue}
+    if(o.type==='saw'){hoverSaw(c,x,o,sawHeight(run,o));continue}
     if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){
       if(x>start)floorStrip(c,start,0,x-start,depth,60,start+run.x);
