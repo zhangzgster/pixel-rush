@@ -155,6 +155,10 @@ function start(id=level){
     :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
+  if(run.course.flight&&run.course.world){
+    $('#hint').textContent='Match the tap rate · Avoid the lowering ceiling';
+    world.setAttribute('aria-label','Match the tap rate to fly between saws and a lowering ceiling');
+  }
   $('#hint').hidden=false;
   progress();
   if(change)resize();else render();
@@ -206,7 +210,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to stay above the saws.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to stay above the saws.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -428,6 +432,7 @@ function track(c){
     rect(c,finish-4,-208,8,208,'#60ffdb');
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
+  if(run.course.flight&&run.course.world)drawFlightCeiling(c,run,left,right);
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){

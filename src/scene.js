@@ -341,3 +341,29 @@ function hoverSaw(c,x,o){
   c.lineWidth=5;c.strokeStyle='#fffac4';c.stroke();
   c.restore();
 }
+
+function drawFlightCeiling(c,run,left,right){
+  const {course,x}=run;
+  const y=-flightCeiling(course,x);
+  const slope=(305-flightCeiling(course,course.end))/course.end;
+  c.save();
+  // Shear the underside to match the collision height ahead of the player.
+  c.transform(1,slope,0,1,0,y);
+  const neon=course.world===1?'#ffbb37':'#ff4698';
+  rect(c,left,-38,right-left,38,'#130e31');
+  rect(c,left,-37,right-left,3,'#725399');
+  rect(c,left,-4,right-left,4,neon);
+  for(let a=Math.floor((left+x)/96)*96-x;a<right;a+=96){
+    rect(c,a,-32,92,24,'#3d285a');
+    rect(c,a+3,-29,86,18,'#1d163c');
+    for(let j=0;j<3;j++){
+      const b=a+9+j*15;
+      c.fillStyle=neon;
+      c.beginPath();c.moveTo(b,-27);c.lineTo(b+9,-27);c.lineTo(b+17,-13);c.lineTo(b+8,-13);c.fill();
+    }
+    glow(c,a+70,-19,24,neon+'88');
+    c.beginPath();c.moveTo(a+61,-24);c.lineTo(a+70,-16);c.lineTo(a+79,-24);
+    c.strokeStyle='#fff3cf';c.lineWidth=4;c.stroke();
+  }
+  c.restore();
+}

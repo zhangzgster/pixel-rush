@@ -421,19 +421,21 @@ function saw(center,h,r,passUnder=false){
 }
 for(const course of courses){
   if(course.flight){
-    const count=5*worlds[course.world].factor;
+    const count=7*worlds[course.world].factor;
     for(let i=0;i<count;i++){
       const time=2+(i+.5)*27/count;
-      course.obstacles.push(saw(time*course.speed,71+5*(i%3),24));
+      course.obstacles.push(saw(time*course.speed,78+3*(i%3)-12*time/30-2*course.world,24));
     }
     continue;
   }
   let next=2,high=true;
   course.obstacles.forEach((o,i)=>{
     if(i<next||o.type!=='spikes')return;
-    course.obstacles[i]=high?saw(o.x+o.w/2,118,30,true):saw(o.x+o.w/2,44,25);
+    const progress=i/(course.obstacles.length-1);
+    const drop=course.world*6+course.slot+16*progress;
+    course.obstacles[i]=high?saw(o.x+o.w/2,118-drop,30,true):saw(o.x+o.w/2,44-drop/4,25);
     high=!high;
-    next=i+Math.max(3,5-course.world-Math.floor(2*i/course.obstacles.length));
+    next=i+(course.world===0&&progress<.55?3:2);
   });
 }
 
@@ -449,20 +451,34 @@ function tapRate(p){
   const stage=Math.floor(p.flightTicks*DT*rates.length/30);
   return rates[Math.min(stage,rates.length-1)];
 }
+function flightCeiling(course,x){
+  if(!course.flight||!course.world)return Infinity;
+  const finish=course.world===1?201:186;
+  return 305-(305-finish)*Math.max(0,Math.min(x/course.end,1));
+}
 function press(p){
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
+    if(p.course.world)p.lift+=12;
     p.boost=.13;
   }else p.buffer=.12;
 }
 function fly(p){
-  p.charge=Math.max(0,p.charge-tapRate(p)*p.course.boostSize*DT);
+  const rate=tapRate(p);
+  p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
-  // Charge controls clearance above the continuous row of spikes.
-  p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
+  const roof=flightCeiling(p.course,p.x);
+  if(Number.isFinite(roof)){
+    // Matching the displayed rate centers the jetpack. Extra taps build lift,
+    // independent of the much larger battery refills in the third world.
+    p.lift-=(12*rate+1.65*p.lift)*DT;
+    const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
+    p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
+    if(p.y+SIZE>=roof){p.hitRoof=true;p.status='dead';return}
+  }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
@@ -473,7 +489,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
+          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -524,7 +540,7 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -1168,6 +1184,32 @@ function hoverSaw(c,x,o){
   if(o.passUnder)c.scale(1,-1);
   c.beginPath();c.moveTo(-6,3);c.lineTo(0,-3);c.lineTo(6,3);
   c.lineWidth=5;c.strokeStyle='#fffac4';c.stroke();
+  c.restore();
+}
+
+function drawFlightCeiling(c,run,left,right){
+  const {course,x}=run;
+  const y=-flightCeiling(course,x);
+  const slope=(305-flightCeiling(course,course.end))/course.end;
+  c.save();
+  // Shear the underside to match the collision height ahead of the player.
+  c.transform(1,slope,0,1,0,y);
+  const neon=course.world===1?'#ffbb37':'#ff4698';
+  rect(c,left,-38,right-left,38,'#130e31');
+  rect(c,left,-37,right-left,3,'#725399');
+  rect(c,left,-4,right-left,4,neon);
+  for(let a=Math.floor((left+x)/96)*96-x;a<right;a+=96){
+    rect(c,a,-32,92,24,'#3d285a');
+    rect(c,a+3,-29,86,18,'#1d163c');
+    for(let j=0;j<3;j++){
+      const b=a+9+j*15;
+      c.fillStyle=neon;
+      c.beginPath();c.moveTo(b,-27);c.lineTo(b+9,-27);c.lineTo(b+17,-13);c.lineTo(b+8,-13);c.fill();
+    }
+    glow(c,a+70,-19,24,neon+'88');
+    c.beginPath();c.moveTo(a+61,-24);c.lineTo(a+70,-16);c.lineTo(a+79,-24);
+    c.strokeStyle='#fff3cf';c.lineWidth=4;c.stroke();
+  }
   c.restore();
 }
 
@@ -1914,6 +1956,10 @@ function start(id=level){
     :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
+  if(run.course.flight&&run.course.world){
+    $('#hint').textContent='Match the tap rate · Avoid the lowering ceiling';
+    world.setAttribute('aria-label','Match the tap rate to fly between saws and a lowering ceiling');
+  }
   $('#hint').hidden=false;
   progress();
   if(change)resize();else render();
@@ -1965,7 +2011,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to stay above the saws.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to stay above the saws.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -2187,6 +2233,7 @@ function track(c){
     rect(c,finish-4,-208,8,208,'#60ffdb');
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
+  if(run.course.flight&&run.course.world)drawFlightCeiling(c,run,left,right);
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){

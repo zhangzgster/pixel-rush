@@ -99,19 +99,21 @@ function saw(center,h,r,passUnder=false){
 }
 for(const course of courses){
   if(course.flight){
-    const count=5*worlds[course.world].factor;
+    const count=7*worlds[course.world].factor;
     for(let i=0;i<count;i++){
       const time=2+(i+.5)*27/count;
-      course.obstacles.push(saw(time*course.speed,71+5*(i%3),24));
+      course.obstacles.push(saw(time*course.speed,78+3*(i%3)-12*time/30-2*course.world,24));
     }
     continue;
   }
   let next=2,high=true;
   course.obstacles.forEach((o,i)=>{
     if(i<next||o.type!=='spikes')return;
-    course.obstacles[i]=high?saw(o.x+o.w/2,118,30,true):saw(o.x+o.w/2,44,25);
+    const progress=i/(course.obstacles.length-1);
+    const drop=course.world*6+course.slot+16*progress;
+    course.obstacles[i]=high?saw(o.x+o.w/2,118-drop,30,true):saw(o.x+o.w/2,44-drop/4,25);
     high=!high;
-    next=i+Math.max(3,5-course.world-Math.floor(2*i/course.obstacles.length));
+    next=i+(course.world===0&&progress<.55?3:2);
   });
 }
 
@@ -127,20 +129,34 @@ function tapRate(p){
   const stage=Math.floor(p.flightTicks*DT*rates.length/30);
   return rates[Math.min(stage,rates.length-1)];
 }
+function flightCeiling(course,x){
+  if(!course.flight||!course.world)return Infinity;
+  const finish=course.world===1?201:186;
+  return 305-(305-finish)*Math.max(0,Math.min(x/course.end,1));
+}
 function press(p){
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
+    if(p.course.world)p.lift+=12;
     p.boost=.13;
   }else p.buffer=.12;
 }
 function fly(p){
-  p.charge=Math.max(0,p.charge-tapRate(p)*p.course.boostSize*DT);
+  const rate=tapRate(p);
+  p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
-  // Charge controls clearance above the continuous row of spikes.
-  p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
+  const roof=flightCeiling(p.course,p.x);
+  if(Number.isFinite(roof)){
+    // Matching the displayed rate centers the jetpack. Extra taps build lift,
+    // independent of the much larger battery refills in the third world.
+    p.lift-=(12*rate+1.65*p.lift)*DT;
+    const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
+    p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
+    if(p.y+SIZE>=roof){p.hitRoof=true;p.status='dead';return}
+  }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
@@ -151,7 +167,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
+          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -202,4 +218,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling};

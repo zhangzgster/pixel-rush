@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -38,14 +38,19 @@ for(const course of courses.filter(c=>!c.flight)) {
 for(const course of courses){
   const saws=course.obstacles.filter(o=>o.type==='saw');
   assert.ok(saws.length>=2,course.name);
+  const overhead=saws.filter(o=>o.passUnder);
+  if(!course.flight){
+    assert.ok(overhead.length>=2,course.name);
+    assert.ok(overhead.every((o,i)=>o.h-o.w/2>44&&(!i||o.h<overhead[i-1].h)));
+  }
   for(const o of saws){
     const p=freshRun(course);
     p.x=o.x+o.w/2;
     if(course.flight){
       p.flightTicks=Math.floor(p.x/course.speed/DT);
-      p.charge=20;
+      p.charge=20;p.y=o.h;
     }else if(o.passUnder){
-      p.y=118;p.grounded=false;
+      p.y=o.h;p.grounded=false;
     }
     step(p,false);
     assert.equal(p.status,'dead',course.name+' missed saw collision');
@@ -82,13 +87,25 @@ for(let world=1;world<=2;world++){
     assert.equal(c.reward,courses[slot].reward*factor);
     if(!c.flight)continue;
     assert.equal(c.boostSize,10*factor);
-    for(const interval of [15,20]){
+    assert.ok(flightCeiling(c,0)>flightCeiling(c,c.end/2));
+    assert.ok(flightCeiling(c,c.end/2)>flightCeiling(c,c.end));
+    // Follow each rate change, including transitions between stages.
+    const paced=freshRun(c);
+    let credit=120;
+    for(let tick=0;tick<3600&&paced.status==='running';tick++){
+      if(credit>=120){press(paced);credit-=120}
+      credit+=tapRate(paced);
+      step(paced,false);
+    }
+    assert.equal(paced.status,'won');
+    for(const interval of [9,15,20]){
       const p=freshRun(c);
       for(let tick=0;tick<3600&&p.status==='running';tick++){
         if(tick%interval===0)press(p);
         step(p,false);
       }
       assert.equal(p.status,interval===15?'won':'dead');
+      if(interval===9)assert.ok(p.hitRoof);
     }
   }
 }
