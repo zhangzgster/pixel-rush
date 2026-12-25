@@ -243,6 +243,9 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 .guardian:disabled{cursor:default;translate:none;filter:none;opacity:1}
 .guardian:disabled span{color:#dbbdff}
 .guardian.selected{border-color:#67ffde}
+.item.voidTrail:not(.selected){background:radial-gradient(ellipse at 50% 26%,#582285,#1c103e 75%);border-color:#b476ff}
+.voidTrail:disabled{cursor:default;opacity:1;filter:none;translate:none}
+.voidTrail:disabled span{color:#e2bcff}
 .characters .item:not(.guardian){padding:.55vh 0;gap:.32vh}
 .characters .item:not(.guardian) canvas{width:min(7.7vh,14vw)}
 @media(max-width:699px){

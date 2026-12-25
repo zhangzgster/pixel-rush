@@ -271,7 +271,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    },balance);
    await p.reload();await click('#shop');await click('#trails');
    await checkStore();await snap('trailsMobile');
-   assert.equal(await p.locator('.item').count(),11);
+   assert.equal(await p.locator('.item').count(),12);
+   assert.ok(await p.locator('.voidTrail').isDisabled());
    for(let i=1;i<=10;i++){
      await click('.item:nth-child('+(i+1)+')');
      balance-=prices[i-1];
@@ -303,6 +304,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
          await click('#openStore');
          assert.ok(await p.locator('.guardian').isDisabled());
          assert.equal(await p.textContent('.guardian span'),'35 / 36');
+         await click('#trails');
+         assert.ok(await p.locator('.voidTrail').isDisabled());
+         assert.ok(!(await getSave()).ownedTrails.includes(11));
          await click('#close');
        }
        await click('#retry');await finish(12*w+i);
@@ -311,6 +315,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        assert.ok(await p.locator('.guardianPrize').isVisible());
        const coins=(await getSave()).coins;
        await click('#openStore');await click('.guardian');
+       await click('#trails');await click('.voidTrail');
+       assert.equal((await getSave()).trailId,11);
        assert.equal((await getSave()).coins,coins);
        assert.equal((await getSave()).selected,12);
        await click('#close');
@@ -323,7 +329,19 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(backgrounds.size,36);
    await p.locator('.worldCard').first().click();
    assert.equal((await getSave()).selected,12);
+   assert.equal((await getSave()).trailId,11);
    await snap('guardian');
+   await click('#play');await p.waitForTimeout(550);await snap('voidtrail');
+   await click('#pause');await click('#levels');
+   // Existing Guardian owners receive the trail without changing their loadout.
+   await p.evaluate(()=>{
+     const s=window.gameTest.save;
+     s.trailId=1;s.ownedTrails=s.ownedTrails.filter(id=>id!==11);
+     localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+   });
+   await p.reload();
+   assert.ok((await getSave()).ownedTrails.includes(11));
+   assert.equal((await getSave()).trailId,1);
    await p.evaluate(()=>{
      const s=window.gameTest.save;
      s.selected=0;s.owned=s.owned.filter(id=>id!==12);
@@ -342,6 +360,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    await p.reload();assert.equal((await getSave()).level,2);
    assert.ok(!(await getSave()).owned.includes(12));
+   assert.ok(!(await getSave()).ownedTrails.includes(11));
    assert.equal((await getSave()).trailId,1);
    await click('#dots button:last-child');await click('#play');await finish(11);
    assert.equal(await p.textContent('#retry'),'Play level 3');
@@ -352,6 +371,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.locator('.worldCard:disabled').count(),1);
    await click('#close');await click('#dots button:nth-child(5)');await click('#play');await finish(16);
    assert.ok((await getSave()).owned.includes(12));
+   assert.ok((await getSave()).ownedTrails.includes(11));
    assert.equal(await p.textContent('#retry'),'Next world');
    await click('#retry');await finish(24);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');

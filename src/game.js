@@ -28,6 +28,12 @@ function syncGuardian(){
     save.owned=save.owned.filter(id=>id!==guardianId);
     if(save.selected===guardianId)save.selected=0;
   }
+  if(save.owned.includes(guardianId)){
+    if(!save.ownedTrails.includes(voidTrailId))save.ownedTrails.push(voidTrailId);
+  }else{
+    save.ownedTrails=save.ownedTrails.filter(id=>id!==voidTrailId);
+    if(save.trailId===voidTrailId)save.trailId=0;
+  }
   return complete&&!owned;
 }
 syncGuardian();
@@ -192,7 +198,7 @@ function result(){
   const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
   const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
     !won?'Retry':run.course.flight?'Play again':'Next level';
-  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian unlocked!</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
+  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
@@ -240,7 +246,7 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?'Choose a trail to buy or equip. Classic is free.':'';
+  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear all 36 levels to unlock Void Guardian and Void Flame.'):'';
   $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
@@ -259,6 +265,14 @@ function populate(){
       b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 36 levels cleared'));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
     }else if(trailShop){
+      if(i===voidTrailId){
+        b.classList.add('voidTrail');
+        b.disabled=!owned;
+        if(!owned){
+          b.querySelector('span').innerHTML=icon('lock')+'Locked';
+          b.setAttribute('aria-label','Void Flame locked. Unlock Void Guardian to earn it.');
+        }
+      }
       b.firstChild.width=280;b.firstChild.className='swatch';
       swatches.push(b.firstChild.getContext('2d'));
     }else sprite(b.firstChild.getContext('2d'),i,72,80,108);

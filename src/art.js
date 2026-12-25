@@ -162,13 +162,65 @@ const trails=[
  ['Volt',300,['#8d55fa','#ea80ff','#ffffff']],
  ['Orbit',450,['#ff6fa4','#62efff']],
  ['Galaxy',650,['#6041fc','#ad79ff','#ff83e6','#ffffff']],
- ['Rainbow',1000,['#ff4869','#ff9b32','#ffef4e','#57ff91','#4edaff','#bc88ff']]
+ ['Rainbow',1000,['#ff4869','#ff9b32','#ffef4e','#57ff91','#4edaff','#bc88ff']],
+ ['Void Flame',null,['#6400ff','#a62aff','#e395ff','#fff2ff']]
 ];
+const voidTrailId=trails.length-1;
 // Sample the actual jump path in play and a short arc in the shop and lobby.
 function paintTrail(c,id,time,x,y,size,path){
   const colors=trails[id][2],n=path?path.length:23;
   if(!n)return;
   c.save();c.translate(x,y);c.scale(size/40,size/40);
+  if(id===voidTrailId){
+    // Follow the recorded jump arc. Flame tongues taper and drift up as they cool.
+    const points=[];
+    for(let i=0;i<n;i++){
+      const p=path?.[n-1-i],d=i/n;
+      const a=p?(p.x-run.x)*40/SIZE:-i*4.8;
+      const b=(p?(run.y-p.y)*40/SIZE:0)-12*d*d+Math.sin(d*9-time*6)*6*d;
+      points.push([a,b]);
+      c.globalAlpha=.78*(1-d);
+      glow(c,a,b,28-9*d,'#9700ffbd');
+    }
+    c.globalAlpha=1;
+    function flame(offset,width,length,phase,color){
+      const end=Math.min(n-1,Math.floor((n-1)*length));
+      if(!end)return;
+      c.fillStyle=color;c.beginPath();
+      for(const side of [-1,1]){
+        for(let j=0;j<=end;j++){
+          const i=side===1?j:end-j,u=i/end;
+          const [a,b]=points[i];
+          const wave=Math.sin(i*.83-time*9+phase);
+          const bend=offset*(.75+u*.65)+u*(wave*4+Math.sin(i*.44-time*6+phase)*3);
+          const r=width*Math.pow(1-u,.68)*(1+.24*Math.sin(i*1.72-time*12+side+phase));
+          c.lineTo(a,Math.round(b+bend+side*r));
+        }
+      }
+      c.closePath();c.fill();
+    }
+    flame(0,21,1,0,colors[0]);
+    for(const side of [-1,1]){
+      const reach=.77+.13*Math.sin(time*7+side*2);
+      flame(side*11,9,reach,side*2,colors[1]);
+      flame(side*11,4,reach-.08,side*2,colors[2]);
+    }
+    flame(0,17,.94,0,colors[1]);
+    flame(0,13,.84,0,colors[2]);
+    flame(0,10,.75,0,colors[3]);
+    flame(0,8,.68,0,'#270054');
+    flame(0,5,.56,0,'#0a0225');
+    for(let j=0;j<9;j++){
+      const age=(time*1.3+j*.618)%1;
+      const [a,b]=points[Math.floor((.3+.7*age)*(n-1))];
+      const y=b+(j%3?-1:1)*(12+age*16+5*Math.sin(j*9+time*5));
+      c.globalAlpha=1-age;
+      const s=4-age*3;
+      glow(c,a,y,s*2.8,'#d863ff');
+      rect(c,a,y,s,s,colors[3]);rect(c,a+s,y+1,s,.5*s,colors[1]);
+    }
+    c.restore();return;
+  }
   for(let i=n-1;i>=0;i--){
     const d=i/n,k=1-d,p=path?.[n-1-i];
     const a=p?(p.x-run.x)*40/SIZE:-i*4.8;

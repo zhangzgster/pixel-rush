@@ -39,7 +39,7 @@ Music starts when you open the game. If your browser blocks autoplay, tap, click
 
 ## Trails
 
-Open **Shop → Trails** to preview 10 trails with your current character. Prices range from 30 coins for Blaze to 1,000 for Rainbow. Buying a trail equips it immediately. Switch between owned trails or return to Classic for free. Character and trail selections save independently. Reduced effects hides trails during a run.
+Open **Shop → Trails** to preview trails with your current character. The 10 purchasable trails range from 30 coins for Blaze to 1,000 for Rainbow. Buying a trail equips it immediately. The glowing purple Void Flame unlocks for free with the Void Guardian after all 36 levels are cleared. You can equip it with any character. Character and trail selections save independently. Reduced effects hides trails during a run.
 
 ## Controls
 
