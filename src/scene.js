@@ -405,7 +405,7 @@ function drawFlightCeiling(c,run,left,right){
   c.restore();
 }
 
-// Neon channels follow the same slope and lane centers as the jetpack.
+// Sample the same curved walls used for passage collisions.
 function drawPassages(c,p,left,right){
   const {course,x}=p;
   const lanes=course.world===2?[1,2,-1]:[1,-1];
@@ -416,50 +416,57 @@ function drawPassages(c,p,left,right){
     const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
-    function band(a,b,h,fill){
-      c.fillStyle=fill;c.beginPath();c.moveTo(0,-a);c.lineTo(width,-b);
-      c.lineTo(width,-b+h);c.lineTo(0,-a+h);c.closePath();c.fill();
-    }
     lanes.forEach(lane=>{
       const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
-
       const chosen=active===lane;
-      // Curved ramps cut into the floor and join the open sky above it.
+      // All branches share the same split and merge points.
       for(const entering of [true,false]){
         const edge=entering?0:width;
         const distance=(entering?-.45:.5)*course.speed;
         const y=entering?a:b,r=entering?half:tail;
-        const junction=course.world?(passageRoof(course,start+edge)+98)/2:218;
-        c.save();c.translate(edge,0);
-        c.beginPath();c.moveTo(0,-y);
-        c.bezierCurveTo(distance*.52,-y,distance*.55,-junction,distance,-junction);
-        if(lane===-1){
-          c.save();
-          const cut=new Path2D();cut.rect(-400,-6,800,200);c.clip(cut);
-          c.strokeStyle='#110c31';c.lineWidth=r*2;c.stroke();
-          c.restore();
+        const junction=course.world?(passageRoof(course,start+edge+distance)+98)/2:218;
+        const ramp=new Path2D();
+        for(let i=0;i<=24;i++){
+          const dx=distance*i/24;
+          const mix=rampMix((edge+dx)/course.speed);
+          ramp.lineTo(edge+dx,-junction+(junction-y)*mix);
         }
-        c.setLineDash([10,10]);c.lineWidth=chosen?5:3;
-        c.strokeStyle=color+(chosen?'ff':'88');c.stroke();c.restore();
+        c.save();
+        if(lane===-1){
+          const cut=new Path2D();cut.rect(-400,-6,width+800,200);c.clip(cut);
+          c.strokeStyle='#110c31';c.lineWidth=r*2;c.stroke(ramp);
+        }
+        c.restore();
+        c.save();c.setLineDash([10,10]);c.lineWidth=chosen?5:3;
+        c.strokeStyle=color+(chosen?'ff':'99');c.stroke(ramp);c.restore();
       }
-      c.fillStyle=lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';
-      c.beginPath();c.moveTo(0,-a-half);c.lineTo(width,-b-tail);
-      c.lineTo(width,-b+tail);c.lineTo(0,-a+half);c.closePath();c.fill();
-      if(chosen)band(a+half,b+tail,Math.min(half,tail)*2,color+'28');
-      band(a+half,b+tail,3,color);
-      band(a-half,b-tail,-3,color);
-      if(lane===-1){
-        band(a+half+6,b+tail+6,5,'#813791');
-        band(a-half-6,b-tail-6,-5,'#813791');
+      const top=new Path2D(),base=new Path2D(),tube=new Path2D();
+      for(let i=0;i<=64;i++){
+        const dx=width*i/64;
+        const y=-routeCenter(course,index,lane,start+dx);
+        const r=passageHalf(course,start+dx);
+        tube.lineTo(dx,y-r);top.lineTo(dx,y-r);base.lineTo(dx,y+r);
       }
+      for(let i=64;i>=0;i--){
+        const dx=width*i/64;
+        tube.lineTo(dx,-routeCenter(course,index,lane,start+dx)+passageHalf(course,start+dx));
+      }
+      tube.closePath();
+      c.fillStyle=lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';c.fill(tube);
+      if(chosen){c.fillStyle=color+'28';c.fill(tube)}
+      c.lineWidth=lane===-1?9:6;c.strokeStyle=lane===-1?'#642565':'#151536';
+      c.stroke(top);c.stroke(base);
+      c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
       for(let dx=28;dx<width;dx+=86){
-        const y=-a+(a-b)*dx/width;
+        const y=-routeCenter(course,index,lane,start+dx);
+        const slope=routeCenter(course,index,lane,start+dx-5)-routeCenter(course,index,lane,start+dx+5);
+        c.save();c.translate(dx,y);c.rotate(Math.atan2(slope,10));
         c.globalAlpha=chosen||dx===28?1:.42;
-        if(chosen)glow(c,dx,y,30,color+'75');
+        if(chosen)glow(c,0,0,30,color+'75');
         c.strokeStyle=color;c.lineWidth=5;
-        c.beginPath();c.moveTo(dx-7,y-10);c.lineTo(dx+4,y);c.lineTo(dx-7,y+10);c.stroke();
-        c.globalAlpha=1;
+        c.beginPath();c.moveTo(-7,-10);c.lineTo(4,0);c.lineTo(-7,10);c.stroke();
+        c.restore();
       }
       if(index===p.fork&&forkAhead(p)){
         c.save();c.translate(-34,-a);c.rotate(lane===2?0:-lane*Math.PI/2);

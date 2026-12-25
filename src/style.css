@@ -273,11 +273,11 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 
 /* Keep the flight meter clear of the underground route on wide screens. */
 @media(min-aspect-ratio: 3/4){
- #flight{top:85%}
- #flight:not([hidden]) + #hint{bottom:1.6%}
+ #flight{top:87%}
+ #flight:not([hidden]) + #hint{bottom:1.2%}
 }
 @media(max-height:520px) and (min-aspect-ratio: 3/4){
- #flight{display:flex;align-items:center;gap:3vw;width:80vw}
+ #flight{display:flex;align-items:center;gap:3vw;width:80vw;top:87.5%}
  .flightStats,.battery{flex:1;margin:0}
  #charge{background-size:calc(38.5vw - 8px) 100%}
 }

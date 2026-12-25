@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,forkAhead,passageCenter}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,forkAhead,passageCenter,routeCenter,passageHalf}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -156,9 +156,21 @@ for(const course of courses.filter(c=>c.flight)){
     for(let i=0;i<3600&&p.status==='running';i++){
       if(i%15===0)press(p,forkAhead(p)?choices[p.fork]:0);
       step(p,false);
+      if(p.flightTicks===(forks[seen]+.25)*120){
+        // Stop pressing mid-passage with a fresh charge. Coasting cannot
+        // reach the exit, even on the easiest route.
+        const idle={...p,charge:100},boosted={...idle};
+        press(boosted);
+        step(idle,false);step(boosted,false);
+        assert.ok(boosted.y>idle.y);
+        while(idle.status==='running'&&idle.flightTicks<(forks[seen]+1.75)*120)step(idle,false);
+        assert.equal(idle.status,'dead');
+        assert.ok(idle.y<p.y);
+      }
       if(p.flightTicks===(forks[seen]+1)*120){
         assert.equal(p.lane,choices[seen++]);
-        assert.ok(Math.abs(p.y+22-passageCenter(course,p.x,p.lane))<10);
+        const center=routeCenter(course,p.fork,p.lane,p.x);
+        assert.ok(Math.abs(p.y+22-center)<passageHalf(course,p.x)-20);
         if(p.lane===-1)assert.ok(p.y+44<0);
         if(p.lane===1)assert.ok(p.y>240);
         if(p.lane===2)assert.equal(passageCenter(course,p.x,2),(42+flightCeiling(course,p.x))/2);

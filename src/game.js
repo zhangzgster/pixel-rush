@@ -177,7 +177,7 @@ function progress(){
     const lane=run.lane||selectedLane(run);
     const name=lane===2?'Middle':lane===1?'Sky':'Underground';
     const hint=forkAhead(run)?(three?'Tap top ↑ / middle → / bottom ↓':'Tap top ↑ or bottom ↓')+' · '+name:
-      run.lane?name+' passage · Match the tap rate':run.flightHint;
+      run.lane?name+' · Keep tapping to fly':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
     const amount=Math.ceil(run.charge);
     $('#charge').style.width=amount+'%';
