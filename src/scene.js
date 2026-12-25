@@ -375,6 +375,15 @@ function drawFlightCeiling(c,run,left,right){
   const y=-flightCeiling(course,x);
   const slope=(305-flightCeiling(course,course.end))/course.end;
   c.save();
+  c.beginPath();
+  let from=left;
+  for(const start of forks){
+    const edge=(start-.53)*course.speed-x;
+    if(edge>from)c.rect(from,-400,edge-from,500);
+    from=Math.max(from,(start+passageLength+.58)*course.speed-x);
+  }
+  if(from<right)c.rect(from,-400,right-from,500);
+  c.clip();
   // Shear the underside to match the collision height ahead of the player.
   c.transform(1,slope,0,1,0,y);
   const neon=course.world===1?'#ffbb37':'#ff4698';
@@ -402,27 +411,48 @@ function drawPassages(c,p,left,right){
   const lanes=course.world===2?[1,2,-1]:[1,-1];
   forks.forEach((time,index)=>{
     const start=time*course.speed,end=start+passageLength*course.speed;
-    if(start-x>right+100||end-x<left)return;
+    if(start-x>right+course.speed*.5||end-x+course.speed*.5<left)return;
     const active=index===p.fork&&(forkAhead(p)||p.lane)?p.lane||selectedLane(p):0;
-    const top=passageRoof(course,start),bottom=passageRoof(course,end);
+    const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
     function band(a,b,h,fill){
       c.fillStyle=fill;c.beginPath();c.moveTo(0,-a);c.lineTo(width,-b);
       c.lineTo(width,-b+h);c.lineTo(0,-a+h);c.closePath();c.fill();
     }
-    lanes.forEach((lane,i)=>{
+    lanes.forEach(lane=>{
       const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
-      const half=(top-42)/lanes.length/2,tail=(bottom-42)/lanes.length/2;
+
       const chosen=active===lane;
-      c.fillStyle=chosen?'#090e32d9':'#120c30ac';
+      // Curved ramps cut into the floor and join the open sky above it.
+      for(const entering of [true,false]){
+        const edge=entering?0:width;
+        const distance=(entering?-.45:.5)*course.speed;
+        const y=entering?a:b,r=entering?half:tail;
+        const junction=course.world?(passageRoof(course,start+edge)+98)/2:218;
+        c.save();c.translate(edge,0);
+        c.beginPath();c.moveTo(0,-y);
+        c.bezierCurveTo(distance*.52,-y,distance*.55,-junction,distance,-junction);
+        if(lane===-1){
+          c.save();
+          const cut=new Path2D();cut.rect(-400,-6,800,200);c.clip(cut);
+          c.strokeStyle='#110c31';c.lineWidth=r*2;c.stroke();
+          c.restore();
+        }
+        c.setLineDash([10,10]);c.lineWidth=chosen?5:3;
+        c.strokeStyle=color+(chosen?'ff':'88');c.stroke();c.restore();
+      }
+      c.fillStyle=lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';
       c.beginPath();c.moveTo(0,-a-half);c.lineTo(width,-b-tail);
       c.lineTo(width,-b+tail);c.lineTo(0,-a+half);c.closePath();c.fill();
       if(chosen)band(a+half,b+tail,Math.min(half,tail)*2,color+'28');
       band(a+half,b+tail,3,color);
       band(a-half,b-tail,-3,color);
-      if(i)band(a+half+2,b+tail+2,4,'#161330');
+      if(lane===-1){
+        band(a+half+6,b+tail+6,5,'#813791');
+        band(a-half-6,b-tail-6,-5,'#813791');
+      }
       for(let dx=28;dx<width;dx+=86){
         const y=-a+(a-b)*dx/width;
         c.globalAlpha=chosen||dx===28?1:.42;

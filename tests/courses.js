@@ -159,6 +159,9 @@ for(const course of courses.filter(c=>c.flight)){
       if(p.flightTicks===(forks[seen]+1)*120){
         assert.equal(p.lane,choices[seen++]);
         assert.ok(Math.abs(p.y+22-passageCenter(course,p.x,p.lane))<10);
+        if(p.lane===-1)assert.ok(p.y+44<0);
+        if(p.lane===1)assert.ok(p.y>240);
+        if(p.lane===2)assert.equal(passageCenter(course,p.x,2),(42+flightCeiling(course,p.x))/2);
       }
     }
     assert.equal(p.status,'won',course.name+' '+choices);

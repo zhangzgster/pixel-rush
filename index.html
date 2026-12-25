@@ -157,16 +157,16 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
 #dots button{padding-inline:min(.85vh,1.68vw)}
 #dots button:before{max-width:3.5vw}
 #dots button[aria-current]:before{max-width:8vw}
-#flight{position:fixed;left:50%;transform:translateX(-50%);width:min(85vw,55vh,550px);top:74%;color:#ffe471}
+#flight{position:fixed;left:50%;transform:translateX(-50%);width:min(85vw,55vh,550px);top:80%;color:#ffe471}
 .flightStats{display:flex;justify-content:space-between;align-items:center;font-size:clamp(13px,2.25vh,24px);margin-bottom:.65vh}
 #flightTime{color:var(--mint);font-variant-numeric:tabular-nums}
 #tapCount{color:white}
 .battery{height:clamp(14px,3vh,32px);background:#231842;border:2px solid currentColor;box-shadow:0 3px #060322;padding:2px;border-radius:6px}
 #charge{height:100%;background:repeating-linear-gradient(90deg,currentColor 0 calc(10% - 3px),transparent calc(10% - 3px) 10%);background-size:min(85vw - 8px,55vh - 8px,542px) 100%}
 #flight.low{color:#ff7b95}
-#flight:not([hidden]) + #hint{bottom:6%;font-size:clamp(11px,min(3.8vw,2.5vh),24px)}
+#flight:not([hidden]) + #hint{bottom:3%;font-size:clamp(11px,min(3.8vw,2.5vh),24px)}
 @media(max-height:520px){
- #flight{top:72%;width:55vh}
+ #flight{top:80%;width:55vh}
  #flight:not([hidden]) + #hint{bottom:4%}
  .flightStats{font-size:clamp(10px,3vh,14px)}
 }
@@ -276,6 +276,17 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 @media(max-height:520px){
  .characters .item:not(.guardian,.voidKing) canvas{width:min(7vh,5vw)}
  .grid.characters :is(.guardian,.voidKing){min-height:34px;font-size:12px}
+}
+
+/* Keep the flight meter clear of the underground route on wide screens. */
+@media(min-aspect-ratio: 3/4){
+ #flight{top:85%}
+ #flight:not([hidden]) + #hint{bottom:1.6%}
+}
+@media(max-height:520px) and (min-aspect-ratio: 3/4){
+ #flight{display:flex;align-items:center;gap:3vw;width:80vw}
+ .flightStats,.battery{flex:1;margin:0}
+ #charge{background-size:calc(38.5vw - 8px) 100%}
 }
 </style>
 </head>
@@ -424,9 +435,17 @@ function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
 function passageCenter(course,x,lane){
-  const roof=passageRoof(course,x);
-  const fraction=course.world===2?(lane===2?.5:lane===1?5/6:1/6):(lane===1?.75:.25);
-  return 42+(roof-42)*fraction;
+  if(lane===1)return 282;
+  if(lane===-1)return -57;
+  return (42+passageRoof(course,x))/2;
+}
+function passageHalf(course,x){
+  return course.world===2?(passageRoof(course,x)-42)/6:44;
+}
+// The same openings cut the ceiling in the scenery and collision model.
+function passageOpen(course,x){
+  const time=x/course.speed;
+  return forks.some(start=>time>=start-.53&&time<=start+passageLength+.58);
 }
 // Leave room to enter and merge without crossing a moving obstacle.
 function obstacleTime(fraction){
@@ -594,7 +613,7 @@ function routeFlight(p){
   const drift=p.course.world===2?p.lift*.29+(Math.min(40,p.charge)-40)*.5:0;
   const target=center-SIZE/2+drift;
   if(elapsed>=0&&elapsed<=passageLength&&p.course.world===2){
-    const clearance=(passageRoof(p.course,p.x)-42)/6-SIZE/2+2;
+    const clearance=passageHalf(p.course,p.x)-SIZE/2+2;
     if(Math.abs(drift)>clearance){p.hitRail=true;p.status='dead'}
   }
   p.y+=(target-p.y)*blend*blend*(3-2*blend);
@@ -629,7 +648,7 @@ function fly(p){
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.freeY=p.y;
   routeFlight(p);
-  if(p.y+SIZE>=roof||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
+  if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
@@ -1374,6 +1393,15 @@ function drawFlightCeiling(c,run,left,right){
   const y=-flightCeiling(course,x);
   const slope=(305-flightCeiling(course,course.end))/course.end;
   c.save();
+  c.beginPath();
+  let from=left;
+  for(const start of forks){
+    const edge=(start-.53)*course.speed-x;
+    if(edge>from)c.rect(from,-400,edge-from,500);
+    from=Math.max(from,(start+passageLength+.58)*course.speed-x);
+  }
+  if(from<right)c.rect(from,-400,right-from,500);
+  c.clip();
   // Shear the underside to match the collision height ahead of the player.
   c.transform(1,slope,0,1,0,y);
   const neon=course.world===1?'#ffbb37':'#ff4698';
@@ -1401,27 +1429,48 @@ function drawPassages(c,p,left,right){
   const lanes=course.world===2?[1,2,-1]:[1,-1];
   forks.forEach((time,index)=>{
     const start=time*course.speed,end=start+passageLength*course.speed;
-    if(start-x>right+100||end-x<left)return;
+    if(start-x>right+course.speed*.5||end-x+course.speed*.5<left)return;
     const active=index===p.fork&&(forkAhead(p)||p.lane)?p.lane||selectedLane(p):0;
-    const top=passageRoof(course,start),bottom=passageRoof(course,end);
+    const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
     function band(a,b,h,fill){
       c.fillStyle=fill;c.beginPath();c.moveTo(0,-a);c.lineTo(width,-b);
       c.lineTo(width,-b+h);c.lineTo(0,-a+h);c.closePath();c.fill();
     }
-    lanes.forEach((lane,i)=>{
+    lanes.forEach(lane=>{
       const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
-      const half=(top-42)/lanes.length/2,tail=(bottom-42)/lanes.length/2;
+
       const chosen=active===lane;
-      c.fillStyle=chosen?'#090e32d9':'#120c30ac';
+      // Curved ramps cut into the floor and join the open sky above it.
+      for(const entering of [true,false]){
+        const edge=entering?0:width;
+        const distance=(entering?-.45:.5)*course.speed;
+        const y=entering?a:b,r=entering?half:tail;
+        const junction=course.world?(passageRoof(course,start+edge)+98)/2:218;
+        c.save();c.translate(edge,0);
+        c.beginPath();c.moveTo(0,-y);
+        c.bezierCurveTo(distance*.52,-y,distance*.55,-junction,distance,-junction);
+        if(lane===-1){
+          c.save();
+          const cut=new Path2D();cut.rect(-400,-6,800,200);c.clip(cut);
+          c.strokeStyle='#110c31';c.lineWidth=r*2;c.stroke();
+          c.restore();
+        }
+        c.setLineDash([10,10]);c.lineWidth=chosen?5:3;
+        c.strokeStyle=color+(chosen?'ff':'88');c.stroke();c.restore();
+      }
+      c.fillStyle=lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';
       c.beginPath();c.moveTo(0,-a-half);c.lineTo(width,-b-tail);
       c.lineTo(width,-b+tail);c.lineTo(0,-a+half);c.closePath();c.fill();
       if(chosen)band(a+half,b+tail,Math.min(half,tail)*2,color+'28');
       band(a+half,b+tail,3,color);
       band(a-half,b-tail,-3,color);
-      if(i)band(a+half+2,b+tail+2,4,'#161330');
+      if(lane===-1){
+        band(a+half+6,b+tail+6,5,'#813791');
+        band(a-half-6,b-tail-6,-5,'#813791');
+      }
       for(let dx=28;dx<width;dx+=86){
         const y=-a+(a-b)*dx/width;
         c.globalAlpha=chosen||dx===28?1:.42;
@@ -2205,7 +2254,7 @@ function progress(){
   if(run.course.flight){
     const three=run.course.world===2;
     const lane=run.lane||selectedLane(run);
-    const name=lane===2?'Middle':lane===1?'Upper':'Lower';
+    const name=lane===2?'Middle':lane===1?'Sky':'Underground';
     const hint=forkAhead(run)?(three?'Tap top ↑ / middle → / bottom ↓':'Tap top ↑ or bottom ↓')+' · '+name:
       run.lane?name+' passage · Match the tap rate':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
@@ -2471,7 +2520,11 @@ function track(c){
   if(right>start)floorStrip(c,start,0,right-start,depth,60,start+run.x);
   if(run.course.flight){
     const first=Math.floor((run.x+left)/40)*40;
-    for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40)spike(c,a-run.x,0,40,42);
+    for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40){
+      const time=(a+20)/run.course.speed;
+      if(forks.some(start=>Math.abs(time-start)<.48||Math.abs(time-start-passageLength)<.54))continue;
+      spike(c,a-run.x,0,40,42);
+    }
   }
   for(let i=0;i<run.course.sawSpikes.length;i++){
     const s=run.course.sawSpikes[i],x=s.x-run.x;

@@ -57,7 +57,7 @@ Your browser stores coins, characters, best scores, and settings locally. The ho
 
 ## Rapid-tap finales
 
-Each flight splits into passages three times. While the choice is on screen, tap a colored entrance arrow, tap the top or bottom of the screen, or use ↑ or ↓. World 3 adds a middle passage (tap the middle third or press →), a shorter decision window and narrow walls. Keep tapping at the displayed rate through the passage. The lanes merge and you can choose again at the next fork. With Space alone, faster bursts favor the upper route and a slower rhythm favors the lower route.
+Each flight splits three times. The cyan route climbs into the sky and the pink route dives underground. World 3’s gold route stays in the middle. While the choice is on screen, tap a colored entrance arrow, tap the top or bottom of the screen, or use ↑ or ↓. World 3 adds a middle passage (tap the middle third or press →), a shorter decision window and narrow walls. Keep tapping at the displayed rate through the passage. The lanes merge and you can choose again at the next fork. With Space alone, faster bursts favor the upper route and a slower rhythm favors the lower route.
 
 Keep the yellow charge meter above zero for 30 seconds to earn 250, 500 or 1,500 coins. Each press adds 10%, 20% or 60% charge respectively. Tap Frenzy ramps up from 4 to 8 taps per second. Tap Storm changes pace in five-second waves. Tap Havoc switches between bursts every three seconds. You can alternate fingers on a touchscreen.
 

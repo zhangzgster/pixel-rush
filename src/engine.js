@@ -102,9 +102,17 @@ function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
 function passageCenter(course,x,lane){
-  const roof=passageRoof(course,x);
-  const fraction=course.world===2?(lane===2?.5:lane===1?5/6:1/6):(lane===1?.75:.25);
-  return 42+(roof-42)*fraction;
+  if(lane===1)return 282;
+  if(lane===-1)return -57;
+  return (42+passageRoof(course,x))/2;
+}
+function passageHalf(course,x){
+  return course.world===2?(passageRoof(course,x)-42)/6:44;
+}
+// The same openings cut the ceiling in the scenery and collision model.
+function passageOpen(course,x){
+  const time=x/course.speed;
+  return forks.some(start=>time>=start-.53&&time<=start+passageLength+.58);
 }
 // Leave room to enter and merge without crossing a moving obstacle.
 function obstacleTime(fraction){
@@ -272,7 +280,7 @@ function routeFlight(p){
   const drift=p.course.world===2?p.lift*.29+(Math.min(40,p.charge)-40)*.5:0;
   const target=center-SIZE/2+drift;
   if(elapsed>=0&&elapsed<=passageLength&&p.course.world===2){
-    const clearance=(passageRoof(p.course,p.x)-42)/6-SIZE/2+2;
+    const clearance=passageHalf(p.course,p.x)-SIZE/2+2;
     if(Math.abs(drift)>clearance){p.hitRail=true;p.status='dead'}
   }
   p.y+=(target-p.y)*blend*blend*(3-2*blend);
@@ -307,7 +315,7 @@ function fly(p){
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.freeY=p.y;
   routeFlight(p);
-  if(p.y+SIZE>=roof||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
+  if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;

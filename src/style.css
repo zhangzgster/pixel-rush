@@ -150,16 +150,16 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
 #dots button{padding-inline:min(.85vh,1.68vw)}
 #dots button:before{max-width:3.5vw}
 #dots button[aria-current]:before{max-width:8vw}
-#flight{position:fixed;left:50%;transform:translateX(-50%);width:min(85vw,55vh,550px);top:74%;color:#ffe471}
+#flight{position:fixed;left:50%;transform:translateX(-50%);width:min(85vw,55vh,550px);top:80%;color:#ffe471}
 .flightStats{display:flex;justify-content:space-between;align-items:center;font-size:clamp(13px,2.25vh,24px);margin-bottom:.65vh}
 #flightTime{color:var(--mint);font-variant-numeric:tabular-nums}
 #tapCount{color:white}
 .battery{height:clamp(14px,3vh,32px);background:#231842;border:2px solid currentColor;box-shadow:0 3px #060322;padding:2px;border-radius:6px}
 #charge{height:100%;background:repeating-linear-gradient(90deg,currentColor 0 calc(10% - 3px),transparent calc(10% - 3px) 10%);background-size:min(85vw - 8px,55vh - 8px,542px) 100%}
 #flight.low{color:#ff7b95}
-#flight:not([hidden]) + #hint{bottom:6%;font-size:clamp(11px,min(3.8vw,2.5vh),24px)}
+#flight:not([hidden]) + #hint{bottom:3%;font-size:clamp(11px,min(3.8vw,2.5vh),24px)}
 @media(max-height:520px){
- #flight{top:72%;width:55vh}
+ #flight{top:80%;width:55vh}
  #flight:not([hidden]) + #hint{bottom:4%}
  .flightStats{font-size:clamp(10px,3vh,14px)}
 }
@@ -269,4 +269,15 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 @media(max-height:520px){
  .characters .item:not(.guardian,.voidKing) canvas{width:min(7vh,5vw)}
  .grid.characters :is(.guardian,.voidKing){min-height:34px;font-size:12px}
+}
+
+/* Keep the flight meter clear of the underground route on wide screens. */
+@media(min-aspect-ratio: 3/4){
+ #flight{top:85%}
+ #flight:not([hidden]) + #hint{bottom:1.6%}
+}
+@media(max-height:520px) and (min-aspect-ratio: 3/4){
+ #flight{display:flex;align-items:center;gap:3vw;width:80vw}
+ .flightStats,.battery{flex:1;margin:0}
+ #charge{background-size:calc(38.5vw - 8px) 100%}
 }

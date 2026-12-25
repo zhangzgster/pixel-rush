@@ -175,7 +175,7 @@ function progress(){
   if(run.course.flight){
     const three=run.course.world===2;
     const lane=run.lane||selectedLane(run);
-    const name=lane===2?'Middle':lane===1?'Upper':'Lower';
+    const name=lane===2?'Middle':lane===1?'Sky':'Underground';
     const hint=forkAhead(run)?(three?'Tap top ↑ / middle → / bottom ↓':'Tap top ↑ or bottom ↓')+' · '+name:
       run.lane?name+' passage · Match the tap rate':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
@@ -441,7 +441,11 @@ function track(c){
   if(right>start)floorStrip(c,start,0,right-start,depth,60,start+run.x);
   if(run.course.flight){
     const first=Math.floor((run.x+left)/40)*40;
-    for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40)spike(c,a-run.x,0,40,42);
+    for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40){
+      const time=(a+20)/run.course.speed;
+      if(forks.some(start=>Math.abs(time-start)<.48||Math.abs(time-start-passageLength)<.54))continue;
+      spike(c,a-run.x,0,40,42);
+    }
   }
   for(let i=0;i<run.course.sawSpikes.length;i++){
     const s=run.course.sawSpikes[i],x=s.x-run.x;
