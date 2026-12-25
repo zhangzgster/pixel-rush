@@ -252,7 +252,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      localStorage.setItem(key,JSON.stringify(profile));
    });
    await p.reload();await click('#shop');
-   assert.deepEqual(await p.locator('.item span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000']);
+   assert.deepEqual(await p.locator('.item:not(.guardian) span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000']);
+   assert.ok(await p.locator('.guardian').isDisabled());
    for(const [id,balance] of [[9,11000],[10,10000],[11,0]]){
      await click('.item:nth-child('+(id+1)+')');
      assert.equal((await getSave()).coins,balance);
@@ -297,7 +298,23 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      await click('#prev');await waitTrack(12*w+11);await click('#next');
      await snap('world'+w);
      await click('#play');await finish(12*w);
-     for(let i=1;i<12;i++){await click('#retry');await finish(12*w+i)}
+     for(let i=1;i<12;i++){
+       if(w===2&&i===11){
+         await click('#openStore');
+         assert.ok(await p.locator('.guardian').isDisabled());
+         assert.equal(await p.textContent('.guardian span'),'35 / 36');
+         await click('#close');
+       }
+       await click('#retry');await finish(12*w+i);
+     }
+     if(w===2){
+       assert.ok(await p.locator('.guardianPrize').isVisible());
+       const coins=(await getSave()).coins;
+       await click('#openStore');await click('.guardian');
+       assert.equal((await getSave()).coins,coins);
+       assert.equal((await getSave()).selected,12);
+       await click('#close');
+     }
      await click('#levels');await p.reload();
      assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 12');
      await click('#worlds');
@@ -305,6 +322,16 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.ok((await getSave()).best.every(x=>x===100));
    assert.equal(backgrounds.size,36);
    await p.locator('.worldCard').first().click();
+   assert.equal((await getSave()).selected,12);
+   await snap('guardian');
+   await p.evaluate(()=>{
+     const s=window.gameTest.save;
+     s.selected=0;s.owned=s.owned.filter(id=>id!==12);
+     localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+   });
+   await p.reload();await click('#shop');
+   assert.ok(await p.locator('.guardian').isEnabled());
+   await click('.guardian');await click('#close');
    assert.ok((await getSave()).level<12);
    assert.equal((await getSave()).trailId,1);
    // An old save in a locked world must keep items but resume at the missing level.
@@ -314,6 +341,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
    });
    await p.reload();assert.equal((await getSave()).level,2);
+   assert.ok(!(await getSave()).owned.includes(12));
    assert.equal((await getSave()).trailId,1);
    await click('#dots button:last-child');await click('#play');await finish(11);
    assert.equal(await p.textContent('#retry'),'Play level 3');
@@ -323,6 +351,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#levels');await click('#worlds');
    assert.equal(await p.locator('.worldCard:disabled').count(),1);
    await click('#close');await click('#dots button:nth-child(5)');await click('#play');await finish(16);
+   assert.ok((await getSave()).owned.includes(12));
    assert.equal(await p.textContent('#retry'),'Next world');
    await click('#retry');await finish(24);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');

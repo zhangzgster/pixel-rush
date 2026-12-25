@@ -55,12 +55,44 @@ const cast=[
  ['King',170,'#ffe042','#e88718','#ffffba'],
  ['ALIEN',500,'#56ffa4','#099574','#d3ff94'],
  ['MONSTER',1000,'#ff4565','#a81b59','#ff9888'],
- ['KNIGHT',10000,'#a9c7ef','#455e9a','#f4fcff']
+ ['KNIGHT',10000,'#a9c7ef','#455e9a','#f4fcff'],
+ ['Void Guardian',null,'#b672ff','#5526dc','#70fff9']
 ];
+const guardianId=cast.length-1;
+function guardianSprite(c,r,main,low,hi){
+  const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
+  const ink='#080423',violet='#34136e';
+  const aura=c.createRadialGradient(10,9,8,10,9,18+pulse*4);
+  aura.addColorStop(0,'#edfcff');
+  aura.addColorStop(.24,'#b48bffef');
+  aura.addColorStop(.56,'#8932ff99');
+  aura.addColorStop(1,'#7d28ff00');
+  r(-13,-14,46,46,aura);
+  // Mirrored, stepped pauldrons and a split crown around a hollow visor.
+  for(let side=0;side<2;side++){
+    c.save();
+    if(side){c.translate(20,0);c.scale(-1,1)}
+    r(1,0,9,20,hi);r(0,1,2,17,main);r(1,1,9,18,ink);
+    r(2,2,8,5,low);r(2,3,6,2,main);
+    r(-1,-5,3,9,ink);r(0,-2,4,8,ink);r(2,1,4,6,ink);
+    r(0,-5,1,6,hi);r(1,-2,2,5,main);r(2,2,2,3,low);
+    r(4,5,3,2,main);r(6,6,2,2,violet);
+    r(1,7,2,10,low);r(2,13,2,5,main);r(4,16,3,2,low);
+    r(4,9,3,2,hi);r(6,10,3,2,hi);r(5,9,2,1,'white');
+    r(7,14,3,1,violet);r(8,15,2,2,main);
+    r(3,0,4,2,'#edd2ff');
+    c.restore();
+  }
+  glow(c,10,2,7,'#f13bffdf');
+  r(9,-3,2,10,ink);r(7,0,6,4,ink);r(8,0,4,4,hi);r(9,-2,2,8,hi);r(9,0,2,3,'white');
+  for(const x of [6,14])glow(c,x,10,4,'#4affff88');
+  for(const x of [-3,23])star(c,x,5+(x<0?pulse:1-pulse)*5,1,'#fcf1ff');
+}
 function sprite(c,id,x,y,size,angle=0){
   const [,,main,low,hi]=cast[id],dark='#090b27',white='#fff';
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size/20,size/20);c.translate(-10,-10);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w+.018,h+.018)};
+  if(id===guardianId){guardianSprite(c,r,main,low,hi);c.restore();return}
   r(1,0,18,20,dark);r(0,1,20,18,dark);r(1.3,1.3,17.4,17.4,low);r(1.3,1.3,16,15.4,main);
   r(2,1.4,15,1.3,hi);r(1.4,2,1.3,12,hi);r(3,3,3,1,white);r(3,4,1,1,white);
   const eyes=(y=7,clr=dark)=>{for(let a of [6,14]){r(a,y,2.8,4.5,clr);r(a+.3,y+.4,1,1,white)}};

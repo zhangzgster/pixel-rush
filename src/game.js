@@ -20,6 +20,17 @@ function firstUnfinished(index){
 function unlocked(index){
   return save.best.slice(0,index*worldSize).every(p=>p===100);
 }
+function syncGuardian(){
+  const complete=save.best.every(p=>p===100);
+  const owned=save.owned.includes(guardianId);
+  if(complete&&!owned)save.owned.push(guardianId);
+  if(!complete&&owned){
+    save.owned=save.owned.filter(id=>id!==guardianId);
+    if(save.selected===guardianId)save.selected=0;
+  }
+  return complete&&!owned;
+}
+syncGuardian();
 // Older saves could select any world. Keep their records and resume at the first gap.
 if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
 function persist(){
@@ -31,6 +42,7 @@ let held=false,pointer=null,retryTime=0,particles=[],trail=[],lastSky=-1,dialogM
 const themes=['none','hue-rotate(42deg)','hue-rotate(-55deg)','hue-rotate(-9deg)','hue-rotate(81deg)','hue-rotate(-88deg)',
   'hue-rotate(-109deg)','hue-rotate(-27deg)','hue-rotate(85deg) saturate(1.35)',
   'hue-rotate(-67deg)','saturate(.52) brightness(.65)','hue-rotate(20deg) saturate(1.3)'];
+icons.lock='<path d="M5 1h6v1h1v1h1v4h2v8H1V7h2V3h1V2h1zm1 2v1H5v3h6V4h-1V3zM7 9v4h2V9z" fill-rule="evenodd"/>';
 icons.speaker='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" fill="none" stroke-width="1.7" d="M9 5q3 3 0 6m2-9q6 6 0 12"/>';
 icons.muted='<path d="M0 6h3l4-4v12l-4-4H0z"/><path stroke="currentColor" stroke-width="2" d="m10 6 5 5m0-5-5 5"/>';
 icons.gear='<path fill-rule="evenodd" d="M6 0h4v2l1 .5 2-1 2 2-1.2 2 .5 1H16v3h-1.7l-.5 1 1.2 2-2 2-2-1-1 .5v2H6v-2l-1-.5-2 1-2-2 1.2-2-.5-1H0v-3h1.7l.5-1-1.2-2 2-2 2 1L6 2zM8 5a3 3 0 1 0 .001 0Z"/>';
@@ -60,7 +72,6 @@ function browse(delta){
   lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
 }
 function openWorlds(){
-  icons.lock='<path d="M5 1h6v1h1v1h1v4h2v8H1V7h2V3h1V2h1zm1 2v1H5v3h6V4h-1V3zM7 9v4h2V9z" fill-rule="evenodd"/>';
   returnFocus=$('#worlds');
   effect('tap');
   modal.className='worldPicker';
@@ -181,7 +192,7 @@ function result(){
   const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
   const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
     !won?'Retry':run.course.flight?'Play again':'Next level';
-  const message=run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
+  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian unlocked!</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
@@ -229,19 +240,31 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?'Choose a trail to buy or equip. Classic is free.':'Finish levels to earn coins. Select a character to buy or equip.';
+  $('#storeNote').textContent=trailShop?'Choose a trail to buy or equip. Classic is free.':'';
+  $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
     const b=document.createElement('button');
     b.className='item'+(owned?' owned':'')+(active?' selected':'');
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
-    if(trailShop){
+    if(!trailShop&&i===guardianId){
+      const cleared=save.best.filter(p=>p===100).length;
+      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+courses.length;
+      b.classList.add('guardian');
+      b.disabled=!owned;
+      b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
+        (owned?'All worlds cleared':'Clear all 36 levels')+'</small></strong><span>'+
+        (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 36 levels cleared'));
+      sprite(b.firstChild.getContext('2d'),i,90,100,112);
+    }else if(trailShop){
       b.firstChild.width=280;b.firstChild.className='swatch';
       swatches.push(b.firstChild.getContext('2d'));
     }else sprite(b.firstChild.getContext('2d'),i,72,80,108);
     b.onclick=()=>{
       if(!owned){
+        if(price===null)return;
         if(save.coins<price){
           $('#storeNote').textContent='Earn '+(price-save.coins)+' more coins to unlock '+name+'.';return;
         }
@@ -285,6 +308,7 @@ function update(){
       const firstClear=save.best[level]!==100;
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
+        run.guardianEarned=firstClear&&syncGuardian();
         run.unlockedNext=firstClear&&run.course.world+1<worlds.length&&unlocked(run.course.world+1);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
         save.coins+=run.course.reward;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);

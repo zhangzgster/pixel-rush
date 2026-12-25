@@ -229,3 +229,28 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
  .worldCard small,.worldCard span{font-size:3.1vh}
  .worldCard+.worldCard{margin-top:1.6vh}
 }
+
+#storeNote:empty{display:none}
+.guardianPrize{color:#91fff8;font-size:19px;text-shadow:0 0 12px #bd58ff}
+.grid.characters .guardian{
+ grid-column:1/-1;flex-direction:row;gap:1em;justify-content:center;
+ background:radial-gradient(ellipse at 30% 120%,#7036ba,transparent 61%),linear-gradient(115deg,#141137,#32105d,#151038);
+ border-color:#bb80ff;color:white;padding:0 3%;min-height:44px
+}
+.guardian strong{text-align:left;letter-spacing:.035em;text-shadow:0 0 9px #ab62ff}
+.guardian small{display:block;color:#dbcbff;font-size:.75em;margin-top:.15em;letter-spacing:0}
+.guardian canvas{filter:drop-shadow(0 0 6px #ae46ff);width:min(8vh,14vw)}
+.guardian:disabled{cursor:default;translate:none;filter:none;opacity:1}
+.guardian:disabled span{color:#dbbdff}
+.guardian.selected{border-color:#67ffde}
+.characters .item:not(.guardian){padding:.55vh 0;gap:.32vh}
+.characters .item:not(.guardian) canvas{width:min(7.7vh,14vw)}
+@media(max-width:699px){
+ .characters .item:not(.guardian) canvas{width:min(6vh,14vw)}
+ .grid.characters .guardian{gap:2vw;font-size:clamp(12px,3.8vw,16px)}
+}
+@media(max-height:520px){
+ .characters .item:not(.guardian) canvas{width:min(7vh,5vw)}
+ .grid.characters .guardian{min-height:34px;font-size:12px}
+ .guardian small{display:inline;margin-left:.7em;font-size:.9em}
+}
