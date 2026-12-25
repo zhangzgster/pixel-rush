@@ -395,3 +395,50 @@ function drawFlightCeiling(c,run,left,right){
   }
   c.restore();
 }
+
+// Neon channels follow the same slope and lane centers as the jetpack.
+function drawPassages(c,p,left,right){
+  const {course,x}=p;
+  const lanes=course.world===2?[1,2,-1]:[1,-1];
+  forks.forEach((time,index)=>{
+    const start=time*course.speed,end=start+passageLength*course.speed;
+    if(start-x>right+100||end-x<left)return;
+    const active=index===p.fork&&(forkAhead(p)||p.lane)?p.lane||selectedLane(p):0;
+    const top=passageRoof(course,start),bottom=passageRoof(course,end);
+    const width=end-start;
+    c.save();c.translate(start-x,0);
+    function band(a,b,h,fill){
+      c.fillStyle=fill;c.beginPath();c.moveTo(0,-a);c.lineTo(width,-b);
+      c.lineTo(width,-b+h);c.lineTo(0,-a+h);c.closePath();c.fill();
+    }
+    lanes.forEach((lane,i)=>{
+      const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
+      const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
+      const half=(top-42)/lanes.length/2,tail=(bottom-42)/lanes.length/2;
+      const chosen=active===lane;
+      c.fillStyle=chosen?'#090e32d9':'#120c30ac';
+      c.beginPath();c.moveTo(0,-a-half);c.lineTo(width,-b-tail);
+      c.lineTo(width,-b+tail);c.lineTo(0,-a+half);c.closePath();c.fill();
+      if(chosen)band(a+half,b+tail,Math.min(half,tail)*2,color+'28');
+      band(a+half,b+tail,3,color);
+      band(a-half,b-tail,-3,color);
+      if(i)band(a+half+2,b+tail+2,4,'#161330');
+      for(let dx=28;dx<width;dx+=86){
+        const y=-a+(a-b)*dx/width;
+        c.globalAlpha=chosen||dx===28?1:.42;
+        if(chosen)glow(c,dx,y,30,color+'75');
+        c.strokeStyle=color;c.lineWidth=5;
+        c.beginPath();c.moveTo(dx-7,y-10);c.lineTo(dx+4,y);c.lineTo(dx-7,y+10);c.stroke();
+        c.globalAlpha=1;
+      }
+      if(index===p.fork&&forkAhead(p)){
+        c.save();c.translate(-34,-a);c.rotate(lane===2?0:-lane*Math.PI/2);
+        glow(c,0,0,30,color+'99');rect(c,-17,-17,34,34,'#110e36');
+        c.strokeStyle=color;c.lineWidth=3;c.strokeRect(-17,-17,34,34);
+        c.beginPath();c.moveTo(-9,0);c.lineTo(9,0);c.moveTo(1,-8);c.lineTo(9,0);c.lineTo(1,8);c.stroke();
+        c.restore();
+      }
+    });
+    c.restore();
+  });
+}

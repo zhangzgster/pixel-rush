@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,forkAhead,passageCenter}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -145,6 +145,25 @@ for(const course of courses){
     }
     step(p,false);
     assert.equal(p.status,'dead',course.name+' missed saw collision');
+  }
+}
+// Every combination must enter the selected passage, rejoin and finish.
+for(const course of courses.filter(c=>c.flight)){
+  const lanes=course.world===2?[1,2,-1]:[1,-1];
+  for(const a of lanes)for(const b of lanes)for(const c of lanes){
+    const choices=[a,b,c],p=freshRun(course);
+    let seen=0;
+    for(let i=0;i<3600&&p.status==='running';i++){
+      if(i%15===0)press(p,forkAhead(p)?choices[p.fork]:0);
+      step(p,false);
+      if(p.flightTicks===(forks[seen]+1)*120){
+        assert.equal(p.lane,choices[seen++]);
+        assert.ok(Math.abs(p.y+22-passageCenter(course,p.x,p.lane))<10);
+      }
+    }
+    assert.equal(p.status,'won',course.name+' '+choices);
+    assert.equal(seen,3);
+    assert.equal(p.lane,0);
   }
 }
 const finale=courses[11];

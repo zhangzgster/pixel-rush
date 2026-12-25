@@ -97,6 +97,22 @@ for(let world=1;world<worlds.length;world++){
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
 }
+const forks=[6,14,22],passageLength=1.75;
+function passageRoof(course,x){
+  return course.world?flightCeiling(course,x):300;
+}
+function passageCenter(course,x,lane){
+  const roof=passageRoof(course,x);
+  const fraction=course.world===2?(lane===2?.5:lane===1?5/6:1/6):(lane===1?.75:.25);
+  return 42+(roof-42)*fraction;
+}
+// Leave room to enter and merge without crossing a moving obstacle.
+function obstacleTime(fraction){
+  const gap=passageLength+1.65;
+  let time=2+fraction*(27-forks.length*gap);
+  for(const start of forks)if(time>start-.8)time+=gap;
+  return time;
+}
 function trapTiming(course,progress){
   const hidden=course.world===2&&course.slot>=7;
   return {hidden,trigger:.62-.23*progress+(hidden?.1:0)};
@@ -105,7 +121,7 @@ for(const course of courses){
   if(course.flight){
     const count=7*worlds[course.world].factor;
     for(let i=0;i<count;i++){
-      const time=2+(i+.5)*27/count;
+      const time=obstacleTime((i+.5)/count);
       course.obstacles.push(saw(time*course.speed,78+3*(i%3)-12*time/30-2*course.world,24));
     }
     continue;
@@ -230,29 +246,68 @@ function flightCeiling(course,x){
   const finish=course.world===1?201:186;
   return 305-(305-finish)*Math.max(0,Math.min(x/course.end,1));
 }
-function press(p){
+function forkAhead(p){
+  const start=forks[p.fork];
+  const remaining=start-p.flightTicks*DT;
+  return remaining<=(p.course.world===2?1.7:2.1)&&remaining>.45;
+}
+function selectedLane(p){
+  if(p.choice)return p.choice;
+  if(p.course.world===2&&Math.abs(p.pace)<.85)return 2;
+  return p.pace>0?1:-1;
+}
+function routeFlight(p){
+  const start=forks[p.fork];
+  if(start===undefined)return;
+  const elapsed=p.flightTicks*DT-start;
+  if(elapsed<-.45)return;
+  if(!p.lane)p.lane=selectedLane(p);
+  if(elapsed>passageLength+.5){
+    p.fork++;p.choice=p.lane=p.pace=0;
+    return;
+  }
+  // The fork guides the jetpack to the chosen lane while taps power it.
+  const blend=Math.min(1,(elapsed+.45)/.36,(passageLength+.5-elapsed)/.4);
+  const center=passageCenter(p.course,p.x,p.lane);
+  const drift=p.course.world===2?p.lift*.29+(Math.min(40,p.charge)-40)*.5:0;
+  const target=center-SIZE/2+drift;
+  if(elapsed>=0&&elapsed<=passageLength&&p.course.world===2){
+    const clearance=(passageRoof(p.course,p.x)-42)/6-SIZE/2+2;
+    if(Math.abs(drift)>clearance){p.hitRail=true;p.status='dead'}
+  }
+  p.y+=(target-p.y)*blend*blend*(3-2*blend);
+}
+function press(p,direction=0){
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
+    if(forkAhead(p)){
+      if(direction)p.choice=direction;
+      p.pace++;
+    }
     if(p.course.world)p.lift+=12;
     p.boost=.13;
   }else p.buffer=.12;
 }
 function fly(p){
   const rate=tapRate(p);
+  if(forkAhead(p))p.pace-=rate*DT;
   p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
   const roof=flightCeiling(p.course,p.x);
+  if(p.lane)p.y=p.freeY;
   if(Number.isFinite(roof)){
     // Matching the displayed rate centers the jetpack. Extra taps build lift,
     // independent of the much larger battery refills in the third world.
     p.lift-=(12*rate+1.65*p.lift)*DT;
     const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
     p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
-    if(p.y+SIZE>=roof||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
+  p.freeY=p.y;
+  routeFlight(p);
+  if(p.y+SIZE>=roof||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
@@ -263,7 +318,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+          flightTicks:0,fork:0,lane:0,choice:0,pace:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -317,4 +372,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,passageCenter};

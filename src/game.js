@@ -160,6 +160,11 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
+  if(run.course.flight){
+    run.flightHint=$('#hint').textContent;
+    const three=run.course.world===2;
+    world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap the desired screen section or use '+(three?'Up, Right for middle, or Down':'Up or Down'));
+  }
   $('#hint').hidden=false;
   progress();
   if(change)resize();else render();
@@ -168,6 +173,12 @@ function progress(){
   const pct=Math.min(100,Math.floor(run.x/run.course.end*100));
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
   if(run.course.flight){
+    const three=run.course.world===2;
+    const lane=run.lane||selectedLane(run);
+    const name=lane===2?'Middle':lane===1?'Upper':'Lower';
+    const hint=forkAhead(run)?(three?'Tap top ↑ / middle → / bottom ↓':'Tap top ↑ or bottom ↓')+' · '+name:
+      run.lane?name+' passage · Match the tap rate':run.flightHint;
+    if($('#hint').textContent!==hint)$('#hint').textContent=hint;
     const amount=Math.ceil(run.charge);
     $('#charge').style.width=amount+'%';
     $('.battery').setAttribute('aria-valuenow',amount);
@@ -211,7 +222,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -444,6 +455,7 @@ function track(c){
     rect(c,finish-4,-208,8,208,'#60ffdb');
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
+  if(run.course.flight)drawPassages(c,run,left,right);
   if(run.course.flight&&run.course.world)drawFlightCeiling(c,run,left,right);
   for(const o of run.course.drops){
     const x=o.x-run.x;
@@ -493,9 +505,9 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-function jump(){
+function jump(direction=0){
   if(mode!=='play')return;
-  press(run);
+  press(run,direction);
   if(run.course.flight){
     effect('tap');
     burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
@@ -505,7 +517,18 @@ function release(){held=false;pointer=null}
 world.addEventListener('pointerdown',e=>{
   if(e.button!==0||mode!=='play')return;
   e.preventDefault();
-  if(run.course.flight){jump();return}
+  if(run.course.flight){
+    const start=forks[run.fork]*run.course.speed;
+    if(forkAhead(run)&&Math.abs((e.clientX-px)/scale-(start-run.x-34))<48){
+      const height=(ground-e.clientY)/scale;
+      const lanes=run.course.world===2?[1,2,-1]:[1,-1];
+      const lane=lanes.find(id=>Math.abs(height-passageCenter(run.course,start,id))<27);
+      if(lane){jump(lane);return}
+    }
+    const y=e.clientY/H;
+    jump(run.course.world===2?(y<1/3?1:y<2/3?2:-1):(y<.5?1:-1));
+    return;
+  }
   if(pointer!==null)return;
   pointer=e.pointerId;world.setPointerCapture(pointer);jump();
 });
@@ -522,7 +545,10 @@ window.addEventListener('keydown',e=>{
     if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();browse(e.code==='ArrowRight'?1:-1)}
     if((e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){e.preventDefault();start()}
   }else if(mode==='play'){
-    if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
+    const direction={ArrowUp:1,ArrowDown:-1,ArrowRight:2}[e.code];
+    if(run.course.flight&&direction&&(direction!==2||run.course.world===2)){
+      e.preventDefault();jump(direction);
+    }else if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
     else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
     else if(e.code==='KeyR')start();
   }
