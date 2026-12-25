@@ -35,15 +35,15 @@ courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightS
 
 const worldSize=12;
 const worlds=[
-  {name:'Neon District',factor:1,color:'#54fff0',filter:'none'},
-  {name:'Prism Drift',factor:2,color:'#ffc465',filter:'hue-rotate(20deg) saturate(1.15)'},
-  {name:'Void Core',factor:6,color:'#ff79bd',filter:'hue-rotate(-18deg) saturate(1.35) brightness(.92)'}
+  {name:'Neon District',factor:1,color:'#54fff0'},
+  {name:'Prism Drift',factor:2,color:'#ffc465'},
+  {name:'Void Core',factor:6,color:'#ff79bd'}
 ];
 const routes=[
   ['Flux Bay','Sun Vault','Glass Reef','Ion Rush','Gold Spire','Heat Wave','Star Forge','Jet Stream','Pulse Lake','Wild Fire','Shockwave','Tap Storm'],
   ['Dark Tide','Red Moon','Void Gate','Ash Fall','Nova Rift','Zero Hour','Warp Drive','Dusk Peak','Star Burn','Last Light','Oblivion','Tap Havoc']
 ];
-courses.forEach((c,i)=>Object.assign(c,{world:0,slot:i,theme:i,boostSize:10}));
+courses.forEach((c,i)=>Object.assign(c,{world:0,slot:i,boostSize:10}));
 for(let world=1;world<worlds.length;world++){
   const factor=worlds[world].factor;
   routes[world-1].forEach((name,slot)=>{
@@ -51,7 +51,7 @@ for(let world=1;world<worlds.length;world++){
     const speed=Math.round(base.speed*(1+.085*world));
     const course={...base,id,slot,name,speed,world,reward:base.reward*factor,
       difficulty:base.flight?base.difficulty:['Hard','Expert','Extreme','Insane','Savage','Brutal','Nightmare'][Math.floor(slot/3)+3*(world-1)],
-      theme:(slot+(world===1?4:10))%worldSize,obstacles:[]};
+      obstacles:[]};
     if(base.flight){
       course.boostSize=10*factor;
       course.end=speed*stageSeconds*flightRates.length;

@@ -52,8 +52,7 @@ function resize(){
   }
   // Keep enough track visible to react in portrait and wide windows.
   scale=Math.min(H/660,W/665);ground=Math.round(.685*H);px=W*(W<H?.163:.203);
-  $('#sky').style.filter=worlds[courses[level].world].filter;
-  prepareSky(W,H,courses[level].theme);lastSky=-1;
+  prepareSky(W,H,level);lastSky=-1;
   render();
 }
 function browse(delta){
@@ -67,7 +66,7 @@ function openWorlds(){
   modal.className='worldPicker';
   show('worlds','<div class="storeHead">'+title('Worlds')+'<button class="navBtn close square" id="close" aria-label="Close worlds">'+icon('cross')+'</button></div>');
   $('#close').onclick=dismiss;
-  worlds.forEach(({name,factor,color,filter},index)=>{
+  worlds.forEach(({name,factor,color},index)=>{
     const first=index*worldSize;
     const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
     const card=document.createElement('button');
@@ -79,11 +78,8 @@ function openWorlds(){
       '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
       '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / 12 cleared')+'</span>'+
       '<i aria-hidden="true">'+icon(card.disabled?'lock':'check')+'</i>';
-    const view=card.firstChild,context=view.getContext('2d'),theme=courses[first].theme;
-    view.style.filter=filter;
-    context.drawImage(sky(330,170,theme),0,-30);
-    for(let layer=0;layer<4;layer++)context.drawImage(towers(330,196,layer,theme),0,-4);
-    if(index)context.drawImage(horizon(330,196,courses[first]),0,-4);
+    const context=card.firstChild.getContext('2d');
+    for(const layer of backgroundLayers(330,244,first))context.drawImage(layer,0,-35);
     card.onclick=()=>{
       recordEvent('world_select',{world_number:index+1,world_name:name});
       lobby(first+save.worldSlots[index]);
@@ -340,7 +336,8 @@ function preview(c){
     c.save();c.translate(W*.44,ground);c.scale(s/44,s/44);launchPad(c,0);c.restore();
   }
   if(courses[level].world===2){
-    c.save();c.translate(W*.475,ground);c.scale(s/60,s/60);ceiling(c,0,128,72);c.restore();
+    const unit=Math.min(s/60,W*.00138);
+    c.save();c.translate(W*.405,ground);c.scale(unit,unit);ceiling(c,0,128,72);c.restore();
     floorStrip(c,0,ground,W,H-ground,Math.round(s*.93));
     return;
   }

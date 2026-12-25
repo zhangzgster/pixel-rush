@@ -5,7 +5,7 @@ const clips=Object.fromEntries(['jump','crash','reward'].map(name=>[
   name,fs.readFileSync('src/sound/'+name+'.wav').toString('base64')
 ]));
 const html=read('page.html').replace('/*STYLES*/',()=>read('style.css'))
-  .replace('/*CODE*/',()=>['engine.js','art.js','scene.js','audio.js','analytics.js','game.js'].map(read).join('\n'))
+  .replace('/*CODE*/',()=>['engine.js','art.js','scene.js','landscapes.js','audio.js','analytics.js','game.js'].map(read).join('\n'))
   .replace('/*CLIPS*/{}',()=>JSON.stringify(clips));
 fs.writeFileSync('index.html',html);
 

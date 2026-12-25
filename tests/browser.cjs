@@ -108,11 +108,18 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        return samples.some(value=>Math.abs(value)>.001);
      };
    });
+   const backgrounds=new Set();
    const waitTrack=async id=>{
      await p.waitForFunction(id=>window.gameTest.music?.id===id&&window.gameTest.music.source.loop,id);
      const path=await p.evaluate(()=>performance.getEntriesByType('resource')
        .filter(r=>r.name.endsWith('.mp3')).at(-1)?.name);
      assert.equal(path,testURL+'music/'+String(id+1).padStart(2,'0')+'.mp3');
+     backgrounds.add(await p.evaluate(()=>{
+       const small=document.createElement('canvas');
+       small.width=64;small.height=36;
+       small.getContext('2d').drawImage(document.querySelector('#sky'),0,0,64,36);
+       return small.toDataURL();
+     }));
    };
    await waitTrack(0);
    await p.evaluate(()=>{
@@ -296,6 +303,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      await click('#worlds');
    }
    assert.ok((await getSave()).best.every(x=>x===100));
+   assert.equal(backgrounds.size,36);
    await p.locator('.worldCard').first().click();
    assert.ok((await getSave()).level<12);
    assert.equal((await getSave()).trailId,1);

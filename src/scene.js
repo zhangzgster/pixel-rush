@@ -153,7 +153,7 @@ function sky(w,h,level){
   cloud(Math.floor(w*.108),Math.floor(h*.493),Math.floor(w*.18),16,'#b348cc','#fc89cd');
   cloud(Math.floor(w*.897),Math.floor(h*.535),Math.floor(w*.19),10,'#cf51c3','#ff99bf');
   cloud(Math.floor(w*.35),Math.floor(h*.565),Math.floor(w*.20),7,'#d34dc7','#ffabbd');
-  c.globalAlpha=1;terrain(c,w,h,level,rng);
+  c.globalAlpha=1;terrain(c,w,h,level,rng);district(c,w,h,level);
   return c.canvas;
 }
 function towers(w,h,layer,level){
@@ -228,16 +228,18 @@ function nearCity(w,h){
   return c.canvas;
 }
 let skyline;
-function prepareSky(W,H,id){
-  const unit=Math.max(1,Math.min(H/288,W/202)),w=Math.ceil(W/unit),h=Math.ceil(H/unit);
+function backgroundLayers(w,h,id){
+  if(id>=worldSize)return landscape(w,h,id);
   const layers=[0,1,2,3].map(i=>towers(w,h,i,id));
-  const course=courses[level];
-  if(course.world)layers[3]=horizon(w,h,course);
-  layers.push(course.world?sheet(w,h).canvas:nearCity(w,h));
-  skyline=[sky(w,h,id),...layers.map(layer=>{
+  layers.push(nearCity(w,h));
+  return [sky(w,h,id),...layers.map(layer=>{
     if(!id)return layer;
     const c=sheet(w,h);c.filter=themes[id];c.drawImage(layer,0,0);return c.canvas;
   })];
+}
+function prepareSky(W,H,id){
+  const unit=Math.max(1,Math.min(H/288,W/202));
+  skyline=backgroundLayers(Math.ceil(W/unit),Math.ceil(H/unit),id);
 }
 function drawSky(c,W,H,travel){
   c.imageSmoothingEnabled=false;
@@ -294,40 +296,6 @@ function thruster(c,x,y,size,power){
   c.restore();
 }
 
-// The two outer worlds have their own foreground silhouettes.
-function horizon(w,h,course){
-  const c=sheet(w,h),random=randomSource(course.id*311);
-  const base=.72*h;
-  for(let x=0;x<w;){
-    const r=Math.round((.025+.045*random())*h);
-    const y=Math.round(h*(.43+.2*random()));
-    if(course.world===1){
-      for(let i=0;i<base-y;i++){
-        const d=Math.round(Math.min(r,i*.38));
-        rect(c,x-d,y+i,d,1,'#74298d');
-        rect(c,x,y+i,d,1,'#391872');
-        rect(c,x-d,y+i,2,1,'#ffbd61');
-        rect(c,x,y+i,1,1,'#ff7299');
-        if(i<r*2)rect(c,x+d,y+i,1,1,'#fff087');
-      }
-    }else{
-      rect(c,x-r,y,2*r,base-y,'#0a0826');
-      rect(c,x-r,y,r*2,2,'#e157ff');
-      for(let j=3;j<base-y;j+=6)rect(c,x-r+2,y+j,r,2,'#4c1355');
-      if(r>h*.045){
-        glow(c,x,y-r*1.6,2*r,'#fd38fa88');
-        for(let j=-r;j<=r;j++){
-          const d=Math.round(Math.sqrt(r*r-j*j));
-          rect(c,x-d,Math.round(y-r*1.6)+j,d*2,1,'#06051a');
-          rect(c,x+d,Math.round(y-r*1.6)+j,2,1,'#ff68d8');
-        }
-        rect(c,x-r*1.4,y-r*1.6,r*2.8,1,'#86ffff');
-      }
-    }
-    x+=Math.round(r*2.5+random()*h*.13);
-  }
-  return c.canvas;
-}
 function launchPad(c,x){
   glow(c,x,-14,44,'#ffdf3777');
   rect(c,x-27,-8,54,8,'#ff9b28');

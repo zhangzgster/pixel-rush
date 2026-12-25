@@ -85,7 +85,7 @@ The browser tests cover keyboard and pointer input, audio, all 36 finishes, coin
 
 - `src/engine.js` defines courses, jump physics, and collisions.
 - `src/game.js` runs the game, shop, and local saves.
-- `src/art.js` and `src/scene.js` draw the characters, lettering, and scenery.
+- `src/art.js` draws characters and lettering. `src/scene.js` and `src/landscapes.js` draw the scrolling layers and landmarks for 36 distinct backgrounds.
 - `src/audio.js` plays arcade effects from `src/sound/`.
 - `src/page.html` and `src/style.css` define the menus and responsive layout.
 
