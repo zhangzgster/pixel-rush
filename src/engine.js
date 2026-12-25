@@ -97,7 +97,7 @@ for(let world=1;world<worlds.length;world++){
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
 }
-const forks=[6,14,22],passageLength=1.75;
+const forks=[6,14,22],passageLength=1.75,approachTime=1.2;
 function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
@@ -165,13 +165,13 @@ function rampMix(elapsed){
 // The same openings cut the ceiling in the scenery and collision model.
 function passageOpen(course,x){
   const time=x/course.speed;
-  return forks.some(start=>time>=start-.53&&time<=start+passageLength+.58);
+  return forks.some(start=>time>=start-approachTime-.08&&time<=start+passageLength+.58);
 }
 // Leave room to enter and merge without crossing a moving obstacle.
 function obstacleTime(fraction){
-  const gap=passageLength+1.65;
+  const gap=passageLength+approachTime+1.25;
   let time=2+fraction*(27-forks.length*gap);
-  for(const start of forks)if(time>start-.8)time+=gap;
+  for(const start of forks)if(time>start-approachTime-.4)time+=gap;
   return time;
 }
 function trapTiming(course,progress){
@@ -308,32 +308,42 @@ function flightCeiling(course,x){
   return 305-(305-finish)*Math.max(0,Math.min(x/course.end,1));
 }
 function forkAhead(p){
-  const start=forks[p.fork];
-  const remaining=start-p.flightTicks*DT;
-  return remaining<=(p.course.world===2?1.7:2.1)&&remaining>.45;
+  const remaining=forks[p.fork]-p.flightTicks*DT;
+  return remaining>0&&remaining<=approachTime+1e-9;
 }
-function selectedLane(p){
-  if(p.choice)return p.choice;
-  if(p.course.world===2&&Math.abs(p.pace)<.85)return 2;
-  return p.pace>0?1:-1;
+function openingAt(p){
+  const x=forks[p.fork]*p.course.speed;
+  const lanes=p.course.world===2?[1,2,-1]:[1,-1];
+  return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
+}
+// The ceiling and floor open into a shaft. Thrust changes height directly;
+// no passage is committed until the jetpack reaches an actual opening.
+function steerFlight(p){
+  const {course,x}=p;
+  p.vy+=(-300-p.vy)*10*DT;
+  p.y+=p.vy*DT;
+  p.y=Math.max(passageCenter(course,x,-1)-SIZE/2,Math.min(passageCenter(course,x,1)-SIZE/2,p.y));
+  if(p.flightTicks*DT===forks[p.fork]){
+    p.lane=openingAt(p);
+    if(!p.lane){p.missedGate=true;p.status='dead';return}
+    p.routeY=p.y;p.routeV=0;
+    p.freeY=course.world?(flightCeiling(course,x)-SIZE+98)/2:207;
+    p.lift=p.vy=0;
+    p.charge=100;
+  }
 }
 function routeFlight(p,rate){
-  const start=forks[p.fork];
-  if(start===undefined)return;
-  const elapsed=p.flightTicks*DT-start;
-  if(elapsed<-.45)return;
-  if(!p.lane){
-    p.lane=selectedLane(p);
-    p.routeY=passageCenter(p.course,start*p.course.speed,p.lane)-SIZE/2;
-    p.routeV=0;
-  }
+  if(!p.lane)return;
+  const elapsed=p.flightTicks*DT-forks[p.fork];
   if(elapsed>passageLength+.5){
-    p.fork++;p.choice=p.lane=p.pace=0;
+    p.fork++;p.lane=0;
     return;
   }
-  // Only the ramps blend into free flight. Inside, taps supply thrust
+  // Only the exit blends into free flight. Inside, taps supply thrust
   // and gravity pulls the player down independently of the tunnel walls.
   if(elapsed>=0&&elapsed<=passageLength){
+    // Dampen entry momentum as the jetpack passes through the mouth.
+    if(elapsed<.23)p.routeY+=(passageCenter(p.course,p.x,p.lane)-SIZE/2-p.routeY)*12*DT;
     p.routeV-=(rate*180+15*p.routeV)*DT;
     p.routeY+=p.routeV*DT;
     const center=routeCenter(p.course,p.fork,p.lane,p.x);
@@ -348,15 +358,12 @@ function routeFlight(p,rate){
   }
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
 }
-function press(p,direction=0){
+function press(p){
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
-    if(forkAhead(p)){
-      if(direction)p.choice=direction;
-      p.pace++;
-    }
-    if(p.course.world)p.lift+=12;
+    if(forkAhead(p))p.vy+=650;
+    else if(p.course.world)p.lift+=12;
     const elapsed=p.flightTicks*DT-forks[p.fork];
     if(p.lane&&elapsed>=0&&elapsed<passageLength){
       // Reduce thrust near the top of the flight band at high tap rates.
@@ -368,11 +375,12 @@ function press(p,direction=0){
 }
 function fly(p){
   const rate=tapRate(p);
-  if(forkAhead(p))p.pace-=rate*DT;
-  p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
+  const steering=forkAhead(p);
+  if(!steering)p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
+  if(steering){steerFlight(p);p.angle=.14-p.boost*2;return}
   const roof=flightCeiling(p.course,p.x);
   if(p.lane)p.y=p.freeY;
   if(Number.isFinite(roof)){
@@ -395,7 +403,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,fork:0,lane:0,choice:0,pace:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+          flightTicks:0,fork:0,lane:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -449,4 +457,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};

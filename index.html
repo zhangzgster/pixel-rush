@@ -430,7 +430,7 @@ for(let world=1;world<worlds.length;world++){
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
 }
-const forks=[6,14,22],passageLength=1.75;
+const forks=[6,14,22],passageLength=1.75,approachTime=1.2;
 function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
@@ -498,13 +498,13 @@ function rampMix(elapsed){
 // The same openings cut the ceiling in the scenery and collision model.
 function passageOpen(course,x){
   const time=x/course.speed;
-  return forks.some(start=>time>=start-.53&&time<=start+passageLength+.58);
+  return forks.some(start=>time>=start-approachTime-.08&&time<=start+passageLength+.58);
 }
 // Leave room to enter and merge without crossing a moving obstacle.
 function obstacleTime(fraction){
-  const gap=passageLength+1.65;
+  const gap=passageLength+approachTime+1.25;
   let time=2+fraction*(27-forks.length*gap);
-  for(const start of forks)if(time>start-.8)time+=gap;
+  for(const start of forks)if(time>start-approachTime-.4)time+=gap;
   return time;
 }
 function trapTiming(course,progress){
@@ -641,32 +641,42 @@ function flightCeiling(course,x){
   return 305-(305-finish)*Math.max(0,Math.min(x/course.end,1));
 }
 function forkAhead(p){
-  const start=forks[p.fork];
-  const remaining=start-p.flightTicks*DT;
-  return remaining<=(p.course.world===2?1.7:2.1)&&remaining>.45;
+  const remaining=forks[p.fork]-p.flightTicks*DT;
+  return remaining>0&&remaining<=approachTime+1e-9;
 }
-function selectedLane(p){
-  if(p.choice)return p.choice;
-  if(p.course.world===2&&Math.abs(p.pace)<.85)return 2;
-  return p.pace>0?1:-1;
+function openingAt(p){
+  const x=forks[p.fork]*p.course.speed;
+  const lanes=p.course.world===2?[1,2,-1]:[1,-1];
+  return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
+}
+// The ceiling and floor open into a shaft. Thrust changes height directly;
+// no passage is committed until the jetpack reaches an actual opening.
+function steerFlight(p){
+  const {course,x}=p;
+  p.vy+=(-300-p.vy)*10*DT;
+  p.y+=p.vy*DT;
+  p.y=Math.max(passageCenter(course,x,-1)-SIZE/2,Math.min(passageCenter(course,x,1)-SIZE/2,p.y));
+  if(p.flightTicks*DT===forks[p.fork]){
+    p.lane=openingAt(p);
+    if(!p.lane){p.missedGate=true;p.status='dead';return}
+    p.routeY=p.y;p.routeV=0;
+    p.freeY=course.world?(flightCeiling(course,x)-SIZE+98)/2:207;
+    p.lift=p.vy=0;
+    p.charge=100;
+  }
 }
 function routeFlight(p,rate){
-  const start=forks[p.fork];
-  if(start===undefined)return;
-  const elapsed=p.flightTicks*DT-start;
-  if(elapsed<-.45)return;
-  if(!p.lane){
-    p.lane=selectedLane(p);
-    p.routeY=passageCenter(p.course,start*p.course.speed,p.lane)-SIZE/2;
-    p.routeV=0;
-  }
+  if(!p.lane)return;
+  const elapsed=p.flightTicks*DT-forks[p.fork];
   if(elapsed>passageLength+.5){
-    p.fork++;p.choice=p.lane=p.pace=0;
+    p.fork++;p.lane=0;
     return;
   }
-  // Only the ramps blend into free flight. Inside, taps supply thrust
+  // Only the exit blends into free flight. Inside, taps supply thrust
   // and gravity pulls the player down independently of the tunnel walls.
   if(elapsed>=0&&elapsed<=passageLength){
+    // Dampen entry momentum as the jetpack passes through the mouth.
+    if(elapsed<.23)p.routeY+=(passageCenter(p.course,p.x,p.lane)-SIZE/2-p.routeY)*12*DT;
     p.routeV-=(rate*180+15*p.routeV)*DT;
     p.routeY+=p.routeV*DT;
     const center=routeCenter(p.course,p.fork,p.lane,p.x);
@@ -681,15 +691,12 @@ function routeFlight(p,rate){
   }
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
 }
-function press(p,direction=0){
+function press(p){
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
-    if(forkAhead(p)){
-      if(direction)p.choice=direction;
-      p.pace++;
-    }
-    if(p.course.world)p.lift+=12;
+    if(forkAhead(p))p.vy+=650;
+    else if(p.course.world)p.lift+=12;
     const elapsed=p.flightTicks*DT-forks[p.fork];
     if(p.lane&&elapsed>=0&&elapsed<passageLength){
       // Reduce thrust near the top of the flight band at high tap rates.
@@ -701,11 +708,12 @@ function press(p,direction=0){
 }
 function fly(p){
   const rate=tapRate(p);
-  if(forkAhead(p))p.pace-=rate*DT;
-  p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
+  const steering=forkAhead(p);
+  if(!steering)p.charge=Math.max(0,p.charge-rate*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
+  if(steering){steerFlight(p);p.angle=.14-p.boost*2;return}
   const roof=flightCeiling(p.course,p.x);
   if(p.lane)p.y=p.freeY;
   if(Number.isFinite(roof)){
@@ -728,7 +736,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,fork:0,lane:0,choice:0,pace:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+          flightTicks:0,fork:0,lane:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -782,7 +790,7 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -1465,7 +1473,7 @@ function drawFlightCeiling(c,run,left,right){
   c.beginPath();
   let from=left;
   for(const start of forks){
-    const edge=(start-.53)*course.speed-x;
+    const edge=(start-approachTime-.08)*course.speed-x;
     if(edge>from)c.rect(from,-400,edge-from,500);
     from=Math.max(from,(start+passageLength+.58)*course.speed-x);
   }
@@ -1498,20 +1506,42 @@ function drawPassages(c,p,left,right){
   const lanes=course.world===2?[1,2,-1]:[1,-1];
   forks.forEach((time,index)=>{
     const start=time*course.speed,end=start+passageLength*course.speed;
-    if(start-x>right+course.speed*.5||end-x+course.speed*.5<left)return;
-    const active=index===p.fork&&(forkAhead(p)||p.lane)?p.lane||selectedLane(p):0;
+    if(start-x>right+course.speed*approachTime||end-x+course.speed*.5<left)return;
+    const steering=index===p.fork&&forkAhead(p);
+    const active=index===p.fork?(steering?openingAt(p):p.lane):0;
     const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
+    // Open the ground for the full approach, so the low route is flyable.
+    const shaft=course.speed*approachTime;
+    const low=passageCenter(course,start,-1)-half;
+    rect(c,-shaft,-5,shaft,5-low,'#100928');
+    rect(c,-shaft,-low,shaft,3,'#ff73ec');
+    if(steering){
+      const y=-p.y-SIZE/2;
+      c.save();c.setLineDash([6,7]);c.lineWidth=2;
+      c.strokeStyle=active?'#9affcf':'#ff898e';
+      c.beginPath();c.moveTo(x-start+23,y);c.lineTo(0,y);c.stroke();c.restore();
+    }
+    // The solid bands between openings are impassable.
+    const borders=lanes.map(l=>-passageCenter(course,start,l));
+    for(let i=1;i<borders.length;i++){
+      const y=borders[i-1]+half,h=borders[i]-half-y;
+      rect(c,-5,y,10,h,'#471438');
+      rect(c,-4,y,4,h,'#ff567a');
+      for(let k=4;k<h-5;k+=13)rect(c,-4,y+k,8,4,'#fff1c9');
+    }
     lanes.forEach(lane=>{
       const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
       const chosen=active===lane;
-      // All branches share the same split and merge points.
-      for(const entering of [true,false]){
-        const edge=entering?0:width;
-        const distance=(entering?-.45:.5)*course.speed;
-        const y=entering?a:b,r=entering?half:tail;
+      if(steering){
+        glow(c,0,-a,half*1.3,color+(chosen?'99':'33'));
+        rect(c,-21,-a-half,24,5,color);rect(c,-21,-a+half-5,24,5,color);
+      }
+      // Draw just the exit ramp. Entry is controlled by actual altitude.
+      {
+        const edge=width,distance=.5*course.speed,y=b,r=tail;
         const junction=course.world?(passageRoof(course,start+edge+distance)+98)/2:218;
         const ramp=new Path2D();
         for(let i=0;i<=24;i++){
@@ -1567,13 +1597,7 @@ function drawPassages(c,p,left,right){
           c.restore();
         }
       }
-      if(index===p.fork&&forkAhead(p)){
-        c.save();c.translate(-34,-a);c.rotate(lane===2?0:-lane*Math.PI/2);
-        glow(c,0,0,30,color+'99');rect(c,-17,-17,34,34,'#110e36');
-        c.strokeStyle=color;c.lineWidth=3;c.strokeRect(-17,-17,34,34);
-        c.beginPath();c.moveTo(-9,0);c.lineTo(9,0);c.moveTo(1,-8);c.lineTo(9,0);c.lineTo(1,8);c.stroke();
-        c.restore();
-      }
+
     });
     c.restore();
   });
@@ -2331,8 +2355,7 @@ function start(id=level){
   }
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
-    const three=run.course.world===2;
-    world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap the desired screen section or use '+(three?'Up, Right for middle, or Down':'Up or Down'));
+    world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap to rise or ease off to descend. Fly into a passage.');
   }
   $('#hint').hidden=false;
   progress();
@@ -2342,17 +2365,16 @@ function progress(){
   const pct=Math.min(100,Math.floor(run.x/run.course.end*100));
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
   if(run.course.flight){
-    const three=run.course.world===2;
-    const lane=run.lane||selectedLane(run);
-    const name=lane===2?'Middle':lane===1?'Sky':'Underground';
-    const hint=forkAhead(run)?(three?'Tap top ↑ / middle → / bottom ↓':'Tap top ↑ or bottom ↓')+' · '+name:
+    const steering=forkAhead(run);
+    const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
+    const hint=steering?'Fly into a gap · Tap to rise, release to drop':
       run.lane?name+' · Keep tapping to fly':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
     const amount=Math.ceil(run.charge);
     $('#charge').style.width=amount+'%';
     $('.battery').setAttribute('aria-valuenow',amount);
     $('#flight').classList.toggle('low',amount<30);
-    $('#tapTarget').textContent=(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
+    $('#tapTarget').textContent=steering?'Steer':(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
     $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
   }else if(run.x/run.course.speed>3.3)$('#hint').hidden=true;
@@ -2391,7 +2413,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -2612,7 +2634,7 @@ function track(c){
     const first=Math.floor((run.x+left)/40)*40;
     for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40){
       const time=(a+20)/run.course.speed;
-      if(forks.some(start=>Math.abs(time-start)<.48||Math.abs(time-start-passageLength)<.54))continue;
+      if(forks.some(start=>(time>=start-approachTime-.08&&time<start+.1)||Math.abs(time-start-passageLength)<.54))continue;
       spike(c,a-run.x,0,40,42);
     }
   }
@@ -2678,9 +2700,9 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-function jump(direction=0){
+function jump(){
   if(mode!=='play')return;
-  press(run,direction);
+  press(run);
   if(run.course.flight){
     effect('tap');
     burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
@@ -2690,18 +2712,7 @@ function release(){held=false;pointer=null}
 world.addEventListener('pointerdown',e=>{
   if(e.button!==0||mode!=='play')return;
   e.preventDefault();
-  if(run.course.flight){
-    const start=forks[run.fork]*run.course.speed;
-    if(forkAhead(run)&&Math.abs((e.clientX-px)/scale-(start-run.x-34))<48){
-      const height=(ground-e.clientY)/scale;
-      const lanes=run.course.world===2?[1,2,-1]:[1,-1];
-      const lane=lanes.find(id=>Math.abs(height-passageCenter(run.course,start,id))<27);
-      if(lane){jump(lane);return}
-    }
-    const y=e.clientY/H;
-    jump(run.course.world===2?(y<1/3?1:y<2/3?2:-1):(y<.5?1:-1));
-    return;
-  }
+  if(run.course.flight){jump();return}
   if(pointer!==null)return;
   pointer=e.pointerId;world.setPointerCapture(pointer);jump();
 });
@@ -2718,10 +2729,7 @@ window.addEventListener('keydown',e=>{
     if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();browse(e.code==='ArrowRight'?1:-1)}
     if((e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){e.preventDefault();start()}
   }else if(mode==='play'){
-    const direction={ArrowUp:1,ArrowDown:-1,ArrowRight:2}[e.code];
-    if(run.course.flight&&direction&&(direction!==2||run.course.world===2)){
-      e.preventDefault();jump(direction);
-    }else if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
+    if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
     else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
     else if(e.code==='KeyR')start();
   }

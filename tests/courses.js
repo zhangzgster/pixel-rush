@@ -175,7 +175,10 @@ for(const course of courses.filter(c=>c.flight)){
     const choices=[a,b,c],p=freshRun(course);
     let seen=0;
     for(let i=0;i<3600&&p.status==='running';i++){
-      if(i%15===0)press(p,forkAhead(p)?choices[p.fork]:0);
+      // Identical one-button input, varying only the rhythm in the shaft.
+      const desired=choices[p.fork];
+      const interval=!forkAhead(p)||desired===1?15:desired===2?26:0;
+      if(interval&&i%interval===0)press(p);
       step(p,false);
       if(p.flightTicks===(forks[seen]+.25)*120){
         // Stop pressing mid-passage with a fresh charge. Coasting cannot
@@ -235,12 +238,20 @@ for(let world=1;world<=2;world++){
     assert.equal(c.boostSize,10*factor);
     assert.ok(flightCeiling(c,0)>flightCeiling(c,c.end/2));
     assert.ok(flightCeiling(c,c.end/2)>flightCeiling(c,c.end));
-    // Follow each rate change, including transitions between stages.
+    // A flight aimed at the divider must crash, never auto-select a lane.
+    const missed=freshRun(c);
+    while(missed.flightTicks<720&&missed.status==='running'){
+      if(missed.flightTicks%(forkAhead(missed)?24:15)===0)press(missed);
+      step(missed,false);
+    }
+    assert.ok(missed.missedGate);
+    assert.equal(missed.lane,0);
+    // Follow the charge rate between forks and steer high at each entrance.
     const paced=freshRun(c);
     let credit=120;
     for(let tick=0;tick<3600&&paced.status==='running';tick++){
       if(credit>=120){press(paced);credit-=120}
-      credit+=tapRate(paced);
+      credit+=forkAhead(paced)?8:tapRate(paced);
       step(paced,false);
     }
     assert.equal(paced.status,'won');

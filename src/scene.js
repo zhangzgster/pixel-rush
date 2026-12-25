@@ -378,7 +378,7 @@ function drawFlightCeiling(c,run,left,right){
   c.beginPath();
   let from=left;
   for(const start of forks){
-    const edge=(start-.53)*course.speed-x;
+    const edge=(start-approachTime-.08)*course.speed-x;
     if(edge>from)c.rect(from,-400,edge-from,500);
     from=Math.max(from,(start+passageLength+.58)*course.speed-x);
   }
@@ -411,20 +411,42 @@ function drawPassages(c,p,left,right){
   const lanes=course.world===2?[1,2,-1]:[1,-1];
   forks.forEach((time,index)=>{
     const start=time*course.speed,end=start+passageLength*course.speed;
-    if(start-x>right+course.speed*.5||end-x+course.speed*.5<left)return;
-    const active=index===p.fork&&(forkAhead(p)||p.lane)?p.lane||selectedLane(p):0;
+    if(start-x>right+course.speed*approachTime||end-x+course.speed*.5<left)return;
+    const steering=index===p.fork&&forkAhead(p);
+    const active=index===p.fork?(steering?openingAt(p):p.lane):0;
     const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
+    // Open the ground for the full approach, so the low route is flyable.
+    const shaft=course.speed*approachTime;
+    const low=passageCenter(course,start,-1)-half;
+    rect(c,-shaft,-5,shaft,5-low,'#100928');
+    rect(c,-shaft,-low,shaft,3,'#ff73ec');
+    if(steering){
+      const y=-p.y-SIZE/2;
+      c.save();c.setLineDash([6,7]);c.lineWidth=2;
+      c.strokeStyle=active?'#9affcf':'#ff898e';
+      c.beginPath();c.moveTo(x-start+23,y);c.lineTo(0,y);c.stroke();c.restore();
+    }
+    // The solid bands between openings are impassable.
+    const borders=lanes.map(l=>-passageCenter(course,start,l));
+    for(let i=1;i<borders.length;i++){
+      const y=borders[i-1]+half,h=borders[i]-half-y;
+      rect(c,-5,y,10,h,'#471438');
+      rect(c,-4,y,4,h,'#ff567a');
+      for(let k=4;k<h-5;k+=13)rect(c,-4,y+k,8,4,'#fff1c9');
+    }
     lanes.forEach(lane=>{
       const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
       const chosen=active===lane;
-      // All branches share the same split and merge points.
-      for(const entering of [true,false]){
-        const edge=entering?0:width;
-        const distance=(entering?-.45:.5)*course.speed;
-        const y=entering?a:b,r=entering?half:tail;
+      if(steering){
+        glow(c,0,-a,half*1.3,color+(chosen?'99':'33'));
+        rect(c,-21,-a-half,24,5,color);rect(c,-21,-a+half-5,24,5,color);
+      }
+      // Draw just the exit ramp. Entry is controlled by actual altitude.
+      {
+        const edge=width,distance=.5*course.speed,y=b,r=tail;
         const junction=course.world?(passageRoof(course,start+edge+distance)+98)/2:218;
         const ramp=new Path2D();
         for(let i=0;i<=24;i++){
@@ -480,13 +502,7 @@ function drawPassages(c,p,left,right){
           c.restore();
         }
       }
-      if(index===p.fork&&forkAhead(p)){
-        c.save();c.translate(-34,-a);c.rotate(lane===2?0:-lane*Math.PI/2);
-        glow(c,0,0,30,color+'99');rect(c,-17,-17,34,34,'#110e36');
-        c.strokeStyle=color;c.lineWidth=3;c.strokeRect(-17,-17,34,34);
-        c.beginPath();c.moveTo(-9,0);c.lineTo(9,0);c.moveTo(1,-8);c.lineTo(9,0);c.lineTo(1,8);c.stroke();
-        c.restore();
-      }
+
     });
     c.restore();
   });
