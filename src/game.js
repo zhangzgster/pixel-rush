@@ -270,6 +270,11 @@ function populate(){
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
       b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 36 levels cleared'));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
+    }else if(!trailShop&&i===voidKingId){
+      b.classList.add('voidKing');
+      b.firstChild.width=b.firstChild.height=180;
+      b.childNodes[1].replaceWith(Object.assign(document.createElement('strong'),{textContent:name}));
+      sprite(b.firstChild.getContext('2d'),i,90,100,112);
     }else if(trailShop){
       if(i===voidTrailId){
         b.classList.add('voidTrail');

@@ -56,9 +56,36 @@ const cast=[
  ['ALIEN',500,'#56ffa4','#099574','#d3ff94'],
  ['MONSTER',1000,'#ff4565','#a81b59','#ff9888'],
  ['KNIGHT',10000,'#a9c7ef','#455e9a','#f4fcff'],
- ['Void Guardian',null,'#b672ff','#5526dc','#70fff9']
+ ['Void Guardian',null,'#b672ff','#5526dc','#70fff9'],
+ ['VOID KING',50000,'#bc74ff','#6020bd','#ffcf38']
 ];
-const guardianId=cast.length-1;
+// Character IDs are stored in player saves.
+const guardianId=12,voidKingId=13;
+function voidKingSprite(c,r,main,low,gold){
+  const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
+  const ink='#100523',amber='#c46913',shine='#fff5a2';
+  glow(c,10,12,17+3*pulse,'#ad35ffff');
+  glow(c,10,2,16-2*pulse,'#ffbe36ed');
+  r(1,1,18,19,ink);r(0,3,20,15,ink);
+  for(let side=0;side<2;side++){
+    c.save();
+    if(side){c.translate(20,0);c.scale(-1,1)}
+    // A gold crown with amethysts above the visor.
+    r(0,-3,3,8,amber);r(0,-3,2,5,shine);r(1,-2,2,5,gold);
+    r(2,0,8,6,amber);r(3,0,7,4,gold);r(4,-2,2,5,gold);
+    r(4,-2,2,1,shine);r(3,2,3,2,low);r(4,2,1,1,main);
+    r(1,5,8,1,shine);
+    r(1,6,2,11,low);r(1,6,1,8,main);
+    r(2,14,2,4,gold);r(4,16,3,2,amber);r(4,16,2,1,shine);
+    r(6,17,4,2,low);r(8,16,2,2,main);
+    glow(c,6,11,5,'#9523ffdd');
+    r(4,9,2,3,main);r(6,10,3,3,main);r(5,10,1,2,'white');r(6,11,2,1,'white');
+    c.restore();
+  }
+  r(9,-5,2,12,shine);r(8,-3,4,9,gold);r(7,0,6,5,shine);
+  r(9,-1,2,7,low);r(8,1,4,3,main);r(9,1,2,2,'white');
+  star(c,-2,6+pulse*4,1,shine);star(c,22,14-pulse*4,1,gold);
+}
 function guardianSprite(c,r,main,low,hi){
   const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
   const ink='#080423',violet='#34136e';
@@ -92,6 +119,7 @@ function sprite(c,id,x,y,size,angle=0){
   const [,,main,low,hi]=cast[id],dark='#090b27',white='#fff';
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size/20,size/20);c.translate(-10,-10);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w+.018,h+.018)};
+  if(id===voidKingId){voidKingSprite(c,r,main,low,hi);c.restore();return}
   if(id===guardianId){guardianSprite(c,r,main,low,hi);c.restore();return}
   r(1,0,18,20,dark);r(0,1,20,18,dark);r(1.3,1.3,17.4,17.4,low);r(1.3,1.3,16,15.4,main);
   r(2,1.4,15,1.3,hi);r(1.4,2,1.3,12,hi);r(3,3,3,1,white);r(3,4,1,1,white);

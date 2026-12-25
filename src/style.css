@@ -233,8 +233,8 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #storeNote:empty{display:none}
 .guardianPrize{color:#91fff8;font-size:19px;text-shadow:0 0 12px #bd58ff}
 .doubleCoins{background:#641bad;color:#fff;border:1px solid #ca90ff;border-radius:.45em;font-size:.73em;padding:.15em .3em;line-height:1;text-shadow:0 1px #260740}
-.grid.characters .guardian{
- grid-column:1/-1;flex-direction:row;gap:1em;justify-content:center;
+.grid.characters :is(.guardian,.voidKing){
+ grid-column:span 2;flex-direction:row;gap:.65em;font-size:min(1.95vh,1.9vw,17px);justify-content:center;
  background:radial-gradient(ellipse at 30% 120%,#7036ba,transparent 61%),linear-gradient(115deg,#141137,#32105d,#151038);
  border-color:#bb80ff;color:white;padding:0 3%;min-height:44px
 }
@@ -243,18 +243,30 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 .guardian canvas{filter:drop-shadow(0 0 6px #ae46ff);width:min(8vh,14vw)}
 .guardian:disabled{cursor:default;translate:none;filter:none;opacity:1}
 .guardian:disabled span{color:#dbbdff}
-.guardian.selected{border-color:#67ffde}
+.grid.characters .voidKing{
+ background:radial-gradient(ellipse at 25% 110%,#9138cf,transparent 65%),linear-gradient(115deg,#39135c,#15082c);
+ border-color:#ffcf42;color:#fff1a0;text-shadow:0 0 9px #ffae37
+}
+.voidKing canvas{filter:drop-shadow(0 0 5px #ffbe49)}
+.grid.characters :is(.guardian,.voidKing).selected{border-color:#67ffde}
 .item.voidTrail:not(.selected){background:radial-gradient(ellipse at 50% 26%,#582285,#1c103e 75%);border-color:#b476ff}
 .voidTrail:disabled{cursor:default;opacity:1;filter:none;translate:none}
 .voidTrail:disabled span{color:#e2bcff}
-.characters .item:not(.guardian){padding:.55vh 0;gap:.32vh}
-.characters .item:not(.guardian) canvas{width:min(7.7vh,14vw)}
+.characters .item:not(.guardian,.voidKing){padding:.55vh 0;gap:.32vh}
+.characters .item:not(.guardian,.voidKing) canvas{width:min(7.7vh,14vw)}
 @media(max-width:699px){
- .characters .item:not(.guardian) canvas{width:min(6vh,14vw)}
- .grid.characters .guardian{gap:2vw;font-size:clamp(12px,3.8vw,16px)}
+ .characters .item:not(.guardian,.voidKing) canvas{width:min(6vh,14vw)}
+ .grid.characters{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .characters .item{grid-column:span 2}
+ .grid.characters :is(.guardian,.voidKing){
+  grid-column:span 3;display:grid;grid-template-columns:auto auto;gap:2px;
+  font-size:min(3.25vw,16px);padding:4px 0
+ }
+ .grid.characters :is(.guardian,.voidKing) canvas{grid-row:span 2;width:min(13vw,7vh)}
+ .guardian strong{text-align:center}
+ .grid.characters :is(.guardian,.voidKing) span{justify-self:center;padding:.25em .5em}
 }
 @media(max-height:520px){
- .characters .item:not(.guardian) canvas{width:min(7vh,5vw)}
- .grid.characters .guardian{min-height:34px;font-size:12px}
- .guardian small{display:inline;margin-left:.7em;font-size:.9em}
+ .characters .item:not(.guardian,.voidKing) canvas{width:min(7vh,5vw)}
+ .grid.characters :is(.guardian,.voidKing){min-height:34px;font-size:12px}
 }

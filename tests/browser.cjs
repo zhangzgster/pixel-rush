@@ -252,7 +252,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      localStorage.setItem(key,JSON.stringify(profile));
    });
    await p.reload();await click('#shop');
-   assert.deepEqual(await p.locator('.item:not(.guardian) span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000']);
+   assert.deepEqual(await p.locator('.item:not(.guardian) span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000','50000']);
    assert.ok(await p.locator('.guardian').isDisabled());
    for(const [id,balance] of [[9,11000],[10,10000],[11,0]]){
      await click('.item:nth-child('+(id+1)+')');
@@ -387,6 +387,24 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.ok((await getSave()).ownedTrails.includes(11));
    assert.equal(await p.textContent('#retry'),'Next world');
    await click('#retry');await finish(24);
+   for(const coins of [49999,50000]){
+     await p.evaluate(coins=>{
+       const s=window.gameTest.save;
+       s.best.fill(0);s.coins=coins;
+       localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+     },coins);
+     await p.reload();await click('#shop');await click('.voidKing');
+     const profile=await getSave();
+     assert.equal(profile.coins,coins===50000?0:49999);
+     assert.equal(profile.owned.includes(13),coins===50000);
+     assert.ok(!profile.owned.includes(12));
+   }
+   await p.reload();assert.equal((await getSave()).selected,13);
+   await click('#shop');await click('.item:first-child');await click('.voidKing');
+   assert.equal((await getSave()).coins,0);
+   assert.equal((await getSave()).selected,13);
+   await click('#close');await snap('voidking');
+   await click('#play');await p.waitForTimeout(350);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
