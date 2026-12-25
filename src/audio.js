@@ -140,9 +140,7 @@ async function selectMusic(){
   stopTrack();
   loadingLevel=-1;
   if(!musicLevel())return;
-  const {world,slot,flight}=courses[id];
-  const songIndex=flight?slot:(slot+world*3)%11;
-  const path='music/'+String(songIndex+1).padStart(2,'0')+'.mp3';
+  const path='music/'+String(id+1).padStart(2,'0')+'.mp3';
   // Local file URLs cannot use fetch. The optional offline build embeds all tracks.
   if(location.protocol==='file:'&&!bundledMusic){
     const element=new Audio(path);
@@ -152,7 +150,7 @@ async function selectMusic(){
   loadingLevel=id;
   try{
     let bytes;
-    if(bundledMusic)bytes=Uint8Array.from(atob(bundledMusic[songIndex]),ch=>ch.charCodeAt(0)).buffer;
+    if(bundledMusic)bytes=Uint8Array.from(atob(bundledMusic[id]),ch=>ch.charCodeAt(0)).buffer;
     else{
       download=new AbortController();
       const response=await fetch(path,{signal:download.signal});

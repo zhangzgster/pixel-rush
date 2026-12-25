@@ -33,7 +33,9 @@ The published GitHub Pages game uses Google Analytics for Firebase in the [pixel
 
 ## Soundtrack
 
-The three worlds share 12 original instrumental cyberpunk loops created with Sound, with a different running order in each world. Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
+All 36 levels have their own instrumental cyberpunk loops created with Sound. Neon District starts with retro synthwave, Prism Drift brings bright electro and breakbeats, and Void Core moves into darker industrial bass. The numbered MP3s in `music/` follow the course order, including the three different rapid-tap finales.
+
+Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
 
 ## Trails
 
@@ -59,7 +61,7 @@ Keep the yellow charge meter above zero for 30 seconds to earn 250, 500 or 1,500
 
 ## Run and build
 
-Open `index.html` in a browser to play offline. Keep the `music/` folder beside it for the soundtrack, or use `node build.js --offline` to create a self-contained `Bloc City.html` with all 12 tracks embedded.
+Open `index.html` in a browser to play offline. Keep the `music/` folder beside it for the soundtrack, or use `node build.js --offline` to create a self-contained `Bloc City.html` with all 36 tracks embedded.
 
 Edit the files in `src/`, then run the following commands with Node.js.
 

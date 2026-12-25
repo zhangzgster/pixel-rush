@@ -108,7 +108,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        return samples.some(value=>Math.abs(value)>.001);
      };
    });
-   const waitTrack=id=>p.waitForFunction(id=>window.gameTest.music?.id===id&&window.gameTest.music.source.loop,id);
+   const waitTrack=async id=>{
+     await p.waitForFunction(id=>window.gameTest.music?.id===id&&window.gameTest.music.source.loop,id);
+     const path=await p.evaluate(()=>performance.getEntriesByType('resource')
+       .filter(r=>r.name.endsWith('.mp3')).at(-1)?.name);
+     assert.equal(path,testURL+'music/'+String(id+1).padStart(2,'0')+'.mp3');
+   };
    await waitTrack(0);
    await p.evaluate(()=>{
      const ctx=window.gameTest.mixer,meter=ctx.createAnalyser();
@@ -281,6 +286,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      await p.locator('.worldCard').nth(w).click();
      await waitTrack(12*w);
      assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 01');
+     for(let i=1;i<=12;i++){await click('#next');await waitTrack(12*w+i%12)}
      await click('#prev');await waitTrack(12*w+11);await click('#next');
      await snap('world'+w);
      await click('#play');await finish(12*w);
