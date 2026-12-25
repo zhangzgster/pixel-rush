@@ -2,9 +2,21 @@
 
 **[Play Bloc City](https://zhangzgster.github.io/pixel-rush/)**
 
-Jump over spikes, clear gaps, and land on platforms through 11 increasingly difficult courses. Level 12, **Tap Frenzy**, swaps jumps for a jetpack flight above a field of spikes. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 12 characters, including ALIEN (500 coins), MONSTER (1,000), and KNIGHT (10,000). Every finish pays out, including replays.
+Jump over spikes, clear gaps, and land on platforms across 36 levels in three worlds. Each world’s last level swaps jumps for a jetpack flight above a field of spikes. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 12 characters, including ALIEN (500 coins), MONSTER (1,000), and KNIGHT (10,000). Every finish pays out, including replays.
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
+
+## Worlds
+
+Open **Worlds** next to Shop and choose any world. Each remembers your last level and best results. Your coins and purchases travel with you.
+
+| World | Levels | Obstacles and rewards | Full charge at 8 taps/sec |
+| --- | --- | --- | --- |
+| Neon District | 12 | 1× | 1.25 seconds |
+| Prism Drift | 12 | 2× | 0.625 seconds |
+| Void Core | 12 | 6× | 0.208 seconds |
+
+The multipliers compare corresponding courses with the original world. New courses also scroll faster. Each finale uses the same target rates and gives you less time to recover between presses.
 
 ## Analytics
 
@@ -12,6 +24,7 @@ The published GitHub Pages game uses Google Analytics for Firebase in the [pixel
 
 | Event | What it counts |
 | --- | --- |
+| `world_select` | World picked from the Worlds menu |
 | `level_start` | Each attempt, including retries |
 | `level_end` | Wins (success 1) and crashes (success 0), with progress percentage |
 | `earn_virtual_currency` | Coins awarded per completion |
@@ -20,7 +33,7 @@ The published GitHub Pages game uses Google Analytics for Firebase in the [pixel
 
 ## Soundtrack
 
-Each level has its own original instrumental cyberpunk loop created with Sound. Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
+The three worlds share 12 original instrumental cyberpunk loops created with Sound, with a different running order in each world. Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
 
 ## Trails
 
@@ -42,7 +55,7 @@ Your browser stores coins, characters, best scores, and settings locally. The ho
 
 ## Tap Frenzy
 
-Keep the yellow charge meter above zero for 30 seconds to earn 250 coins. Each press adds 10% charge. Start at 4 taps per second and add one tap per second every 6 seconds, reaching 8 taps per second for the last stretch. You can alternate fingers on a touchscreen.
+Keep the yellow charge meter above zero for 30 seconds to earn 250, 500 or 1,500 coins. Each press adds 10%, 20% or 60% charge respectively. Start at 4 taps per second and add one tap per second every 6 seconds, reaching 8 taps per second for the last stretch. You can alternate fingers on a touchscreen.
 
 ## Run and build
 
@@ -64,7 +77,7 @@ npm install --no-save --package-lock=false playwright
 node tests/browser.cjs
 ```
 
-The browser tests cover keyboard and pointer input, audio, all twelve finishes, coin rewards, character purchases, saved progress, and screen layouts.
+The browser tests cover keyboard and pointer input, audio, all 36 finishes, coin rewards, character purchases, saved progress, and screen layouts.
 
 ## Project files
 

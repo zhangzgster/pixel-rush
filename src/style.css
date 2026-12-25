@@ -195,3 +195,35 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
  .item canvas.swatch{width:min(11vh,5.6vw)}
  .shopTabs{margin-bottom:1vh}
 }
+
+#worlds .icon{width:1.55em;height:1.55em;overflow:visible}
+dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
+.worldCard{position:relative;isolation:isolate;overflow:hidden;width:100%;height:clamp(88px,17vh,136px);flex-direction:column;align-items:flex-start;gap:.28em;padding:0 5%;background:#100c31;border:2px solid #70649f;border-radius:14px;box-shadow:0 4px #0b0725}
+.worldCard+.worldCard{margin-top:clamp(9px,1.7vh,16px)}
+.worldCard canvas,.worldCard:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
+.worldCard:after{content:'';background:linear-gradient(90deg,#0d082dfc 5%,#110c35df 34%,transparent 78%)}
+.worldCard strong{font-size:clamp(20px,5.9vw,29px);text-shadow:0 3px 0 #160f36}
+.worldCard small{color:var(--tint);letter-spacing:.14em;font-size:12px}
+.worldCard span{font-size:13px;color:#e0dcff}
+.worldCard i{display:none}
+.worldCard[aria-pressed=true]{border-color:var(--tint)}
+.worldCard[aria-pressed=true] i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
+@media(max-aspect-ratio: 6/5){
+ header{--side:3vw;gap:1.5vw}
+ header .brand{height:4.3vw}
+ header .wallet{font-size:3.2vw;padding:0 .38em;gap:3px;min-width:0}
+ header #shop{width:var(--h);padding:0}
+ header #shop .word,#worlds .icon{display:none}
+ header #worlds{width:21vw;padding:0}
+ #worlds .word{width:86%;height:auto}
+ .eyebrow{letter-spacing:.12em;gap:.55em}
+ .eyebrow b{width:8vw}
+}
+@media(max-height:465px){
+ dialog.worldPicker{padding:10px 16px}
+ .worldPicker .storeHead{margin-bottom:1vh}
+ .worldCard{height:20vh;gap:0}
+ .worldCard strong{font-size:5vh}
+ .worldCard small,.worldCard span{font-size:3.1vh}
+ .worldCard+.worldCard{margin-top:1.6vh}
+}

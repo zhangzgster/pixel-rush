@@ -27,10 +27,57 @@ const courses = [
   return {name,difficulty,reward,speed,id,obstacles,end:(time+1.5)*speed};
 });
 
-// Each fresh press restores ten points. Each stage lasts six seconds.
+// The first world restores ten points per press. Each stage lasts six seconds.
 const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
 courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
   id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
+
+const worldSize=12;
+const worlds=[
+  {name:'Neon District',factor:1,color:'#54fff0',filter:'none'},
+  {name:'Prism Drift',factor:2,color:'#ffc465',filter:'hue-rotate(20deg) saturate(1.15)'},
+  {name:'Void Core',factor:6,color:'#ff79bd',filter:'hue-rotate(-18deg) saturate(1.35) brightness(.92)'}
+];
+const routes=[
+  ['Flux Bay','Sun Vault','Glass Reef','Ion Rush','Gold Spire','Heat Wave','Star Forge','Jet Stream','Pulse Lake','Wild Fire','Shockwave','Tap Storm'],
+  ['Dark Tide','Red Moon','Void Gate','Ash Fall','Nova Rift','Zero Hour','Warp Drive','Dusk Peak','Star Burn','Last Light','Oblivion','Tap Havoc']
+];
+courses.forEach((c,i)=>Object.assign(c,{world:0,slot:i,theme:i,boostSize:10}));
+for(let world=1;world<worlds.length;world++){
+  const factor=worlds[world].factor;
+  routes[world-1].forEach((name,slot)=>{
+    const base=courses[slot],id=courses.length;
+    const speed=Math.round(base.speed*(1+.085*world));
+    const course={...base,id,slot,name,speed,world,reward:base.reward*factor,
+      difficulty:base.flight?base.difficulty:['Hard','Expert','Extreme','Insane','Savage','Brutal','Nightmare'][Math.floor(slot/3)+3*(world-1)],
+      theme:(slot+(world===1?4:10))%worldSize,obstacles:[]};
+    if(base.flight){
+      course.boostSize=10*factor;
+      course.end=speed*stageSeconds*flightRates.length;
+    }else{
+      // Seeded groups alternate short chains, pits and elevated landings.
+      // Preserve a longer landing beat before and after raised blocks.
+      let seed=id*971+37,time=1.8;
+      const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      const count=base.obstacles.length*factor;
+      for(let i=0;i<count;i++){
+        const progress=i/(count-1),roll=random();
+        const block=i>0&&i<count-1&&roll<.14;
+        const gap=!block&&i<count-1&&roll<.36;
+        const last=course.obstacles[i-1];
+        const beat=.79+(.44-.12*world)*(1-slot/12)*(1-progress)+random()*.115;
+        if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0);
+        const maxSpikes=Math.floor((.41+.035*world+.08*progress)*speed/38);
+        const n=block||gap?0:Math.max(2,maxSpikes-Math.floor(random()*3));
+        const w=n?n*38:speed*(block?.42:.4+world*.045+progress*.08);
+        const h=block?(slot+world>7?102:84):gap?0:40;
+        course.obstacles.push({type:block?'block':gap?'gap':'spikes',x:time*speed-w/2,w,h,n});
+      }
+      course.end=(time+1.4)*speed;
+    }
+    courses.push(course);
+  });
+}
 
 function tapRate(p){
   const stage=Math.floor(p.flightTicks*DT/stageSeconds);
@@ -38,13 +85,13 @@ function tapRate(p){
 }
 function press(p){
   if(p.course.flight){
-    p.charge=Math.min(100,p.charge+10);
+    p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
     p.boost=.13;
   }else p.buffer=.12;
 }
 function fly(p){
-  p.charge=Math.max(0,p.charge-tapRate(p)*10*DT);
+  p.charge=Math.max(0,p.charge-tapRate(p)*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
@@ -103,4 +150,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,DT,step,freshRun,press,tapRate};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate};

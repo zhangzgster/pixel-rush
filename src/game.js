@@ -9,6 +9,10 @@ try{
 for(const field of ['best','attempts']){
   save[field]=courses.map((_,i)=>Number.isFinite(save[field]?.[i])?save[field][i]:0);
 }
+save.worldSlots=worlds.map((_,i)=>{
+  const slot=save.worldSlots?.[i];
+  return Number.isInteger(slot)&&slot>=0&&slot<worldSize?slot:0;
+});
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -24,6 +28,9 @@ icons.gear='<path fill-rule="evenodd" d="M6 0h4v2l1 .5 2-1 2 2-1.2 2 .5 1H16v3h-
 $('.brand').innerHTML=letters('Bloc')+letters('City','mint');
 $('#prev').innerHTML=$('#next').innerHTML=icon('left');
 $('#play').innerHTML=icon('play')+letters('Play','ink');
+icons.planet='<circle cx="8" cy="8" r="6" fill="#59eafa"/><path d="M4 12L13 6v5l-4 3H6z" fill="#7586ff"/><ellipse cx="8" cy="8" rx="8.5" ry="2.6" transform="rotate(-31 8 8)" stroke="white" stroke-width="1.4" fill="none"/>';
+$('#worlds').innerHTML=icon('planet')+letters('Worlds');
+$('#worlds').onclick=openWorlds;
 $('#shop').innerHTML=icon('shop')+letters('Shop');
 $('#settings').innerHTML=icon('gear');
 $('#pause').innerHTML=icon('pause');
@@ -36,27 +43,62 @@ function resize(){
   }
   // Keep enough track visible to react in portrait and wide windows.
   scale=Math.min(H/660,W/665);ground=Math.round(.685*H);px=W*(W<H?.163:.203);
-  prepareSky(W,H,level);lastSky=-1;
+  $('#sky').style.filter=worlds[courses[level].world].filter;
+  prepareSky(W,H,courses[level].theme);lastSky=-1;
   render();
+}
+function browse(delta){
+  const {slot,world}=courses[level];
+  lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
+}
+function openWorlds(){
+  returnFocus=$('#worlds');
+  effect('tap');
+  modal.className='worldPicker';
+  show('worlds','<div class="storeHead">'+title('Worlds')+'<button class="navBtn close square" id="close" aria-label="Close worlds">'+icon('cross')+'</button></div>');
+  $('#close').onclick=dismiss;
+  worlds.forEach(({name,factor,color,filter},index)=>{
+    const first=index*worldSize;
+    const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
+    const card=document.createElement('button');
+    card.className='worldCard';
+    card.style.setProperty('--tint',color);
+    card.setAttribute('aria-pressed',courses[level].world===index);
+    card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
+      '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
+      '<span>'+cleared+' / 12 cleared</span><i aria-hidden="true">'+icon('check')+'</i>';
+    const view=card.firstChild,context=view.getContext('2d'),theme=courses[first].theme;
+    view.style.filter=filter;
+    context.drawImage(sky(330,170,theme),0,-30);
+    for(let layer=0;layer<4;layer++)context.drawImage(towers(330,196,layer,theme),0,-4);
+    card.onclick=()=>{
+      recordEvent('world_select',{world_number:index+1,world_name:name});
+      lobby(first+save.worldSlots[index]);
+      returnFocus.focus({preventScroll:true});
+    };
+    modal.append(card);
+  });
 }
 function lobby(id=level){
   if(id!==level)effect('tap');
-  closeModal();mode='lobby';level=save.level=(id+courses.length)%courses.length;persist();selectMusic();
+  closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
-  $('#number').textContent='LEVEL '+String(level+1).padStart(2,'0');
+  $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
   $('#title').innerHTML=letters(course.name);
   let bars='';
-  for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<(level<2?2:level<4?3:4)?1:.24)+'"></b>';
-  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][level]);
+  for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<Math.min(4,course.world+(course.slot<2?2:course.slot<4?3:4))?1:.24)+'"></b>';
+  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][course.slot]);
   $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+icon('coin')+'+'+course.reward+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
   $('#dots').replaceChildren();
-  courses.forEach((course,i)=>{
+  const first=course.world*worldSize;
+  courses.slice(first,first+worldSize).forEach((course,slot)=>{
+    const i=first+slot;
     const b=document.createElement('button');
-    b.title='Level '+(i+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
+    b.title='Level '+(slot+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
     b.setAttribute('aria-label',b.title);if(i===level)b.setAttribute('aria-current','true');
     if(save.best[i]===100)b.className='done';b.onclick=()=>lobby(i);$('#dots').append(b);
   });
@@ -66,9 +108,9 @@ function start(id=level){
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
-  level=save.level=id;save.attempts[level]++;persist();
+  level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
-  recordEvent('level_start',{level_name:run.course.name,level_number:level+1});
+  recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
@@ -124,7 +166,7 @@ function result(){
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+icon('coin')+'+'+run.course.reward+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
-    report+btn(won&&next?'Next level':won?'Play again':'Retry','retry',true)+
+    report+btn(won&&next?(run.course.flight?'Next world':'Next level'):won?'Play again':'Retry','retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(level+Number(won&&next));
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
@@ -218,7 +260,7 @@ function update(){
       release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
       const percent=progress();
-      recordEvent('level_end',{level_name:run.course.name,level_number:level+1,success:mode==='won'?1:0,progress_percent:percent});
+      recordEvent('level_end',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1,success:mode==='won'?1:0,progress_percent:percent});
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
@@ -357,7 +399,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.repeat){if(jumpKeys.includes(e.code))e.preventDefault();return}
   if(mode==='lobby'){
-    if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();lobby(level+(e.code==='ArrowRight'?1:-1))}
+    if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();browse(e.code==='ArrowRight'?1:-1)}
     if((e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){e.preventDefault();start()}
   }else if(mode==='play'){
     if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
@@ -369,7 +411,7 @@ window.addEventListener('keyup',e=>{if(jumpKeys.includes(e.code))release()});
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);
-$('#play').onclick=()=>start();$('#prev').onclick=()=>lobby(level-1);$('#next').onclick=()=>lobby(level+1);
+$('#play').onclick=()=>start();$('#prev').onclick=()=>browse(-1);$('#next').onclick=()=>browse(1);
 $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=settings;
 // Queue the saved level's loop on entry. The input listeners resume blocked audio.
 if(musicLevel())enableAudio();

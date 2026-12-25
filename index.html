@@ -202,6 +202,38 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
  .item canvas.swatch{width:min(11vh,5.6vw)}
  .shopTabs{margin-bottom:1vh}
 }
+
+#worlds .icon{width:1.55em;height:1.55em;overflow:visible}
+dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
+.worldCard{position:relative;isolation:isolate;overflow:hidden;width:100%;height:clamp(88px,17vh,136px);flex-direction:column;align-items:flex-start;gap:.28em;padding:0 5%;background:#100c31;border:2px solid #70649f;border-radius:14px;box-shadow:0 4px #0b0725}
+.worldCard+.worldCard{margin-top:clamp(9px,1.7vh,16px)}
+.worldCard canvas,.worldCard:after{position:absolute;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
+.worldCard:after{content:'';background:linear-gradient(90deg,#0d082dfc 5%,#110c35df 34%,transparent 78%)}
+.worldCard strong{font-size:clamp(20px,5.9vw,29px);text-shadow:0 3px 0 #160f36}
+.worldCard small{color:var(--tint);letter-spacing:.14em;font-size:12px}
+.worldCard span{font-size:13px;color:#e0dcff}
+.worldCard i{display:none}
+.worldCard[aria-pressed=true]{border-color:var(--tint)}
+.worldCard[aria-pressed=true] i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
+@media(max-aspect-ratio: 6/5){
+ header{--side:3vw;gap:1.5vw}
+ header .brand{height:4.3vw}
+ header .wallet{font-size:3.2vw;padding:0 .38em;gap:3px;min-width:0}
+ header #shop{width:var(--h);padding:0}
+ header #shop .word,#worlds .icon{display:none}
+ header #worlds{width:21vw;padding:0}
+ #worlds .word{width:86%;height:auto}
+ .eyebrow{letter-spacing:.12em;gap:.55em}
+ .eyebrow b{width:8vw}
+}
+@media(max-height:465px){
+ dialog.worldPicker{padding:10px 16px}
+ .worldPicker .storeHead{margin-bottom:1vh}
+ .worldCard{height:20vh;gap:0}
+ .worldCard strong{font-size:5vh}
+ .worldCard small,.worldCard span{font-size:3.1vh}
+ .worldCard+.worldCard{margin-top:1.6vh}
+}
 </style>
 </head>
 <body>
@@ -212,7 +244,8 @@ dialog.store{width:min(820px,93vw);padding:clamp(14px,3vh,27px)}
   <header>
     <div class="brand" aria-label="Bloc City"></div>
     <div class="wallet" aria-label="Coins"></div>
-    <button class="navBtn" id="shop">Shop</button>
+    <button class="navBtn" id="worlds" aria-label="Worlds">Worlds</button>
+    <button class="navBtn" id="shop" aria-label="Shop">Shop</button>
     <button class="navBtn square" id="settings" aria-label="Settings"></button>
   </header>
   <div id="heading" aria-live="polite">
@@ -273,10 +306,57 @@ const courses = [
   return {name,difficulty,reward,speed,id,obstacles,end:(time+1.5)*speed};
 });
 
-// Each fresh press restores ten points. Each stage lasts six seconds.
+// The first world restores ten points per press. Each stage lasts six seconds.
 const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
 courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
   id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
+
+const worldSize=12;
+const worlds=[
+  {name:'Neon District',factor:1,color:'#54fff0',filter:'none'},
+  {name:'Prism Drift',factor:2,color:'#ffc465',filter:'hue-rotate(20deg) saturate(1.15)'},
+  {name:'Void Core',factor:6,color:'#ff79bd',filter:'hue-rotate(-18deg) saturate(1.35) brightness(.92)'}
+];
+const routes=[
+  ['Flux Bay','Sun Vault','Glass Reef','Ion Rush','Gold Spire','Heat Wave','Star Forge','Jet Stream','Pulse Lake','Wild Fire','Shockwave','Tap Storm'],
+  ['Dark Tide','Red Moon','Void Gate','Ash Fall','Nova Rift','Zero Hour','Warp Drive','Dusk Peak','Star Burn','Last Light','Oblivion','Tap Havoc']
+];
+courses.forEach((c,i)=>Object.assign(c,{world:0,slot:i,theme:i,boostSize:10}));
+for(let world=1;world<worlds.length;world++){
+  const factor=worlds[world].factor;
+  routes[world-1].forEach((name,slot)=>{
+    const base=courses[slot],id=courses.length;
+    const speed=Math.round(base.speed*(1+.085*world));
+    const course={...base,id,slot,name,speed,world,reward:base.reward*factor,
+      difficulty:base.flight?base.difficulty:['Hard','Expert','Extreme','Insane','Savage','Brutal','Nightmare'][Math.floor(slot/3)+3*(world-1)],
+      theme:(slot+(world===1?4:10))%worldSize,obstacles:[]};
+    if(base.flight){
+      course.boostSize=10*factor;
+      course.end=speed*stageSeconds*flightRates.length;
+    }else{
+      // Seeded groups alternate short chains, pits and elevated landings.
+      // Preserve a longer landing beat before and after raised blocks.
+      let seed=id*971+37,time=1.8;
+      const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      const count=base.obstacles.length*factor;
+      for(let i=0;i<count;i++){
+        const progress=i/(count-1),roll=random();
+        const block=i>0&&i<count-1&&roll<.14;
+        const gap=!block&&i<count-1&&roll<.36;
+        const last=course.obstacles[i-1];
+        const beat=.79+(.44-.12*world)*(1-slot/12)*(1-progress)+random()*.115;
+        if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0);
+        const maxSpikes=Math.floor((.41+.035*world+.08*progress)*speed/38);
+        const n=block||gap?0:Math.max(2,maxSpikes-Math.floor(random()*3));
+        const w=n?n*38:speed*(block?.42:.4+world*.045+progress*.08);
+        const h=block?(slot+world>7?102:84):gap?0:40;
+        course.obstacles.push({type:block?'block':gap?'gap':'spikes',x:time*speed-w/2,w,h,n});
+      }
+      course.end=(time+1.4)*speed;
+    }
+    courses.push(course);
+  });
+}
 
 function tapRate(p){
   const stage=Math.floor(p.flightTicks*DT/stageSeconds);
@@ -284,13 +364,13 @@ function tapRate(p){
 }
 function press(p){
   if(p.course.flight){
-    p.charge=Math.min(100,p.charge+10);
+    p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
     p.boost=.13;
   }else p.buffer=.12;
 }
 function fly(p){
-  p.charge=Math.max(0,p.charge-tapRate(p)*10*DT);
+  p.charge=Math.max(0,p.charge-tapRate(p)*p.course.boostSize*DT);
   p.boost=Math.max(0,p.boost-DT);
   p.flightTicks++;
   p.x=p.course.speed*(p.flightTicks*DT);
@@ -349,7 +429,7 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,DT,step,freshRun,press,tapRate};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -976,7 +1056,9 @@ async function selectMusic(){
   stopTrack();
   loadingLevel=-1;
   if(!musicLevel())return;
-  const path='music/'+String(id+1).padStart(2,'0')+'.mp3';
+  const {world,slot,flight}=courses[id];
+  const songIndex=flight?slot:(slot+world*3)%11;
+  const path='music/'+String(songIndex+1).padStart(2,'0')+'.mp3';
   // Local file URLs cannot use fetch. The optional offline build embeds all tracks.
   if(location.protocol==='file:'&&!bundledMusic){
     const element=new Audio(path);
@@ -986,7 +1068,7 @@ async function selectMusic(){
   loadingLevel=id;
   try{
     let bytes;
-    if(bundledMusic)bytes=Uint8Array.from(atob(bundledMusic[id]),ch=>ch.charCodeAt(0)).buffer;
+    if(bundledMusic)bytes=Uint8Array.from(atob(bundledMusic[songIndex]),ch=>ch.charCodeAt(0)).buffer;
     else{
       download=new AbortController();
       const response=await fetch(path,{signal:download.signal});
@@ -1072,6 +1154,10 @@ try{
 for(const field of ['best','attempts']){
   save[field]=courses.map((_,i)=>Number.isFinite(save[field]?.[i])?save[field][i]:0);
 }
+save.worldSlots=worlds.map((_,i)=>{
+  const slot=save.worldSlots?.[i];
+  return Number.isInteger(slot)&&slot>=0&&slot<worldSize?slot:0;
+});
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -1087,6 +1173,9 @@ icons.gear='<path fill-rule="evenodd" d="M6 0h4v2l1 .5 2-1 2 2-1.2 2 .5 1H16v3h-
 $('.brand').innerHTML=letters('Bloc')+letters('City','mint');
 $('#prev').innerHTML=$('#next').innerHTML=icon('left');
 $('#play').innerHTML=icon('play')+letters('Play','ink');
+icons.planet='<circle cx="8" cy="8" r="6" fill="#59eafa"/><path d="M4 12L13 6v5l-4 3H6z" fill="#7586ff"/><ellipse cx="8" cy="8" rx="8.5" ry="2.6" transform="rotate(-31 8 8)" stroke="white" stroke-width="1.4" fill="none"/>';
+$('#worlds').innerHTML=icon('planet')+letters('Worlds');
+$('#worlds').onclick=openWorlds;
 $('#shop').innerHTML=icon('shop')+letters('Shop');
 $('#settings').innerHTML=icon('gear');
 $('#pause').innerHTML=icon('pause');
@@ -1099,27 +1188,62 @@ function resize(){
   }
   // Keep enough track visible to react in portrait and wide windows.
   scale=Math.min(H/660,W/665);ground=Math.round(.685*H);px=W*(W<H?.163:.203);
-  prepareSky(W,H,level);lastSky=-1;
+  $('#sky').style.filter=worlds[courses[level].world].filter;
+  prepareSky(W,H,courses[level].theme);lastSky=-1;
   render();
+}
+function browse(delta){
+  const {slot,world}=courses[level];
+  lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
+}
+function openWorlds(){
+  returnFocus=$('#worlds');
+  effect('tap');
+  modal.className='worldPicker';
+  show('worlds','<div class="storeHead">'+title('Worlds')+'<button class="navBtn close square" id="close" aria-label="Close worlds">'+icon('cross')+'</button></div>');
+  $('#close').onclick=dismiss;
+  worlds.forEach(({name,factor,color,filter},index)=>{
+    const first=index*worldSize;
+    const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
+    const card=document.createElement('button');
+    card.className='worldCard';
+    card.style.setProperty('--tint',color);
+    card.setAttribute('aria-pressed',courses[level].world===index);
+    card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
+      '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
+      '<span>'+cleared+' / 12 cleared</span><i aria-hidden="true">'+icon('check')+'</i>';
+    const view=card.firstChild,context=view.getContext('2d'),theme=courses[first].theme;
+    view.style.filter=filter;
+    context.drawImage(sky(330,170,theme),0,-30);
+    for(let layer=0;layer<4;layer++)context.drawImage(towers(330,196,layer,theme),0,-4);
+    card.onclick=()=>{
+      recordEvent('world_select',{world_number:index+1,world_name:name});
+      lobby(first+save.worldSlots[index]);
+      returnFocus.focus({preventScroll:true});
+    };
+    modal.append(card);
+  });
 }
 function lobby(id=level){
   if(id!==level)effect('tap');
-  closeModal();mode='lobby';level=save.level=(id+courses.length)%courses.length;persist();selectMusic();
+  closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
-  $('#number').textContent='LEVEL '+String(level+1).padStart(2,'0');
+  $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
   $('#title').innerHTML=letters(course.name);
   let bars='';
-  for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<(level<2?2:level<4?3:4)?1:.24)+'"></b>';
-  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][level]);
+  for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<Math.min(4,course.world+(course.slot<2?2:course.slot<4?3:4))?1:.24)+'"></b>';
+  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][course.slot]);
   $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+icon('coin')+'+'+course.reward+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
   $('#dots').replaceChildren();
-  courses.forEach((course,i)=>{
+  const first=course.world*worldSize;
+  courses.slice(first,first+worldSize).forEach((course,slot)=>{
+    const i=first+slot;
     const b=document.createElement('button');
-    b.title='Level '+(i+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
+    b.title='Level '+(slot+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
     b.setAttribute('aria-label',b.title);if(i===level)b.setAttribute('aria-current','true');
     if(save.best[i]===100)b.className='done';b.onclick=()=>lobby(i);$('#dots').append(b);
   });
@@ -1129,9 +1253,9 @@ function start(id=level){
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
-  level=save.level=id;save.attempts[level]++;persist();
+  level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
-  recordEvent('level_start',{level_name:run.course.name,level_number:level+1});
+  recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
@@ -1187,7 +1311,7 @@ function result(){
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+icon('coin')+'+'+run.course.reward+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
-    report+btn(won&&next?'Next level':won?'Play again':'Retry','retry',true)+
+    report+btn(won&&next?(run.course.flight?'Next world':'Next level'):won?'Play again':'Retry','retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(level+Number(won&&next));
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
@@ -1281,7 +1405,7 @@ function update(){
       release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
       const percent=progress();
-      recordEvent('level_end',{level_name:run.course.name,level_number:level+1,success:mode==='won'?1:0,progress_percent:percent});
+      recordEvent('level_end',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1,success:mode==='won'?1:0,progress_percent:percent});
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
@@ -1420,7 +1544,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.repeat){if(jumpKeys.includes(e.code))e.preventDefault();return}
   if(mode==='lobby'){
-    if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();lobby(level+(e.code==='ArrowRight'?1:-1))}
+    if(['ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();browse(e.code==='ArrowRight'?1:-1)}
     if((e.code==='Space'||e.code==='Enter')&&!e.target.closest('button')){e.preventDefault();start()}
   }else if(mode==='play'){
     if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
@@ -1432,7 +1556,7 @@ window.addEventListener('keyup',e=>{if(jumpKeys.includes(e.code))release()});
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);
-$('#play').onclick=()=>start();$('#prev').onclick=()=>lobby(level-1);$('#next').onclick=()=>lobby(level+1);
+$('#play').onclick=()=>start();$('#prev').onclick=()=>browse(-1);$('#next').onclick=()=>browse(1);
 $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=settings;
 // Queue the saved level's loop on entry. The input listeners resume blocked audio.
 if(musicLevel())enableAudio();

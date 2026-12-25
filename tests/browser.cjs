@@ -22,7 +22,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      const result=await p.evaluate(()=>{
        const {modal,run,save,update,render}=window.gameTest;
        let j=0;
-       for(let i=0;i<5000&&!modal.open;i++){
+       for(let i=0;i<30000&&!modal.open;i++){
          const o=run.course.obstacles[j];
          if(run.course.flight?i%15===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
            for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
@@ -88,7 +88,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      localStorage.setItem(key,JSON.stringify(old));
    });
    await p.reload();
-   assert.deepEqual((await getSave()).best,[0,10,20,30,40,50,0,0,0,0,0,0]);
+   assert.deepEqual((await getSave()).best,[0,10,20,30,40,50,...Array(30).fill(0)]);
    assert.equal((await getSave()).attempts[5],5);
    await click('#settings');
    await p.waitForFunction(()=>window.gameTest.mixer?.state==='running');
@@ -183,7 +183,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#levels');
    for(let i=7;i<=12;i++){
      await click('#dots button:nth-child('+i+')');
-     assert.equal(await p.innerText('#number'),'LEVEL '+String(i).padStart(2,'0'));
+     assert.equal(await p.innerText('#number'),'WORLD 1 · LEVEL '+String(i).padStart(2,'0'));
      await snap('level'+i);
    }
    await click('#play');
@@ -269,6 +269,25 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.locator('.selected').getAttribute('aria-label'),'Rainbow equipped');
    await click('.item:first-child');await click('.item:nth-child(2)');
    assert.equal((await getSave()).coins,0);
+   assert.equal((await getSave()).trailId,1);
+   await click('#close');await click('#worlds');await snap('worldmobile');
+   assert.equal(await p.locator('.worldCard').count(),3);
+   await p.setViewportSize({width:1366,height:768});await snap('worlds');
+   for(const w of [1,2]){
+     await p.locator('.worldCard').nth(w).click();
+     await waitTrack(12*w);
+     assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 01');
+     await click('#prev');await waitTrack(12*w+11);await click('#next');
+     await snap('world'+w);
+     await click('#play');await finish(12*w);
+     for(let i=1;i<12;i++){await click('#retry');await finish(12*w+i)}
+     await click('#levels');await p.reload();
+     assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 12');
+     await click('#worlds');
+   }
+   assert.ok((await getSave()).best.every(x=>x===100));
+   await p.locator('.worldCard').first().click();
+   assert.ok((await getSave()).level<12);
    assert.equal((await getSave()).trailId,1);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
