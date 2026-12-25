@@ -13,6 +13,15 @@ save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
   return Number.isInteger(slot)&&slot>=0&&slot<worldSize?slot:0;
 });
+function firstUnfinished(index){
+  const first=index*worldSize;
+  return save.best.findIndex((p,i)=>i>=first&&i<first+worldSize&&p!==100);
+}
+function unlocked(index){
+  return save.best.slice(0,index*worldSize).every(p=>p===100);
+}
+// Older saves could select any world. Keep their records and resume at the first gap.
+if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -52,6 +61,7 @@ function browse(delta){
   lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
 }
 function openWorlds(){
+  icons.lock='<path d="M5 1h6v1h1v1h1v4h2v8H1V7h2V3h1V2h1zm1 2v1H5v3h6V4h-1V3zM7 9v4h2V9z" fill-rule="evenodd"/>';
   returnFocus=$('#worlds');
   effect('tap');
   modal.className='worldPicker';
@@ -62,15 +72,18 @@ function openWorlds(){
     const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
     const card=document.createElement('button');
     card.className='worldCard';
+    card.disabled=!unlocked(index);
     card.style.setProperty('--tint',color);
     card.setAttribute('aria-pressed',courses[level].world===index);
     card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
       '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
-      '<span>'+cleared+' / 12 cleared</span><i aria-hidden="true">'+icon('check')+'</i>';
+      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / 12 cleared')+'</span>'+
+      '<i aria-hidden="true">'+icon(card.disabled?'lock':'check')+'</i>';
     const view=card.firstChild,context=view.getContext('2d'),theme=courses[first].theme;
     view.style.filter=filter;
     context.drawImage(sky(330,170,theme),0,-30);
     for(let layer=0;layer<4;layer++)context.drawImage(towers(330,196,layer,theme),0,-4);
+    if(index)context.drawImage(horizon(330,196,courses[first]),0,-4);
     card.onclick=()=>{
       recordEvent('world_select',{world_number:index+1,world_name:name});
       lobby(first+save.worldSlots[index]);
@@ -80,6 +93,7 @@ function openWorlds(){
   });
 }
 function lobby(id=level){
+  if(!unlocked(courses[id].world))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
@@ -105,6 +119,7 @@ function lobby(id=level){
   resize();
 }
 function start(id=level){
+  if(!unlocked(courses[id].world))return;
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
@@ -119,6 +134,8 @@ function start(id=level){
   $('#hint').textContent=run.course.flight
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
     :(touch?'Tap to jump · Hold to repeat':'Space or click to jump · Hold to repeat');
+  if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
+  if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   $('#hint').hidden=false;
   progress();
   if(change)resize();else render();
@@ -161,14 +178,22 @@ function resume(){
   closeModal();mode='play';adjustMusic();last=performance.now();accum=0;
 }
 function result(){
-  const won=mode==='won',next=level<courses.length-1;
+  const won=mode==='won',index=run.course.world;
+  const missing=firstUnfinished(index);
+  const advance=won&&index+1<worlds.length&&unlocked(index+1)&&(run.course.flight||run.unlockedNext);
+  const catchUp=won&&run.course.flight&&missing!==-1;
+  const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
+  const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
+    !won?'Retry':run.course.flight?'Play again':'Next level';
+  const message=run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
+    catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+icon('coin')+'+'+run.course.reward+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
-    report+btn(won&&next?(run.course.flight?'Next world':'Next level'):won?'Play again':'Retry','retry',true)+
+    report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
-  $('#retry').onclick=()=>start(level+Number(won&&next));
+  $('#retry').onclick=()=>start(target);
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
 }
 function dismiss(){
@@ -259,10 +284,12 @@ function update(){
     if(run.status!=='running'){
       release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
-      const percent=progress();
+      const percent=Math.min(mode==='won'?100:99,progress());
       recordEvent('level_end',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1,success:mode==='won'?1:0,progress_percent:percent});
+      const firstClear=save.best[level]!==100;
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
+        run.unlockedNext=firstClear&&run.course.world+1<worlds.length&&unlocked(run.course.world+1);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
         save.coins+=run.course.reward;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);
       }else burst(run.x,run.y+22,42,[cast[save.selected][2],'white',cast[save.selected][3]]);
@@ -309,6 +336,14 @@ function preview(c){
     return;
   }
   sprite(c,save.selected,x,y,s,-.20+Math.sin(tick*2.9)*.049);
+  if(courses[level].world===1){
+    c.save();c.translate(W*.44,ground);c.scale(s/44,s/44);launchPad(c,0);c.restore();
+  }
+  if(courses[level].world===2){
+    c.save();c.translate(W*.475,ground);c.scale(s/60,s/60);ceiling(c,0,128,72);c.restore();
+    floorStrip(c,0,ground,W,H-ground,Math.round(s*.93));
+    return;
+  }
   const count=level<3?2:3,sp=s*(count===2?.68:.62);
   for(let i=0;i<count;i++)spike(c,W*.542+i*sp-(count===3?sp*.5:0),ground,sp,sp*1.04);
   const bw=Math.round(s*.93);
@@ -322,7 +357,9 @@ function track(c){
   let start=left;
   for(const o of run.course.obstacles){
     const x=o.x-run.x;
+    if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
+    if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){
       if(x>start)floorStrip(c,start,0,x-start,depth,60,start+run.x);
       start=x+o.w;

@@ -214,7 +214,9 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 .worldCard span{font-size:13px;color:#e0dcff}
 .worldCard i{display:none}
 .worldCard[aria-pressed=true]{border-color:var(--tint)}
-.worldCard[aria-pressed=true] i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
+.worldCard:disabled{cursor:default;translate:none;filter:none;--tint:#d6d3eb!important}
+.worldCard:disabled canvas{opacity:.4}
+.worldCard[aria-pressed=true] i,.worldCard:disabled i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
 @media(max-aspect-ratio: 6/5){
  header{--side:3vw;gap:1.5vw}
  header .brand{height:4.3vw}
@@ -308,6 +310,7 @@ const courses = [
 
 // The first world restores ten points per press. Each stage lasts six seconds.
 const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
+const flightPatterns=[flightRates,[5,7,6,8,7,8],[6,8,7,8,6,7,8,7,8,8]];
 courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
   id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
 
@@ -345,7 +348,20 @@ for(let world=1;world<worlds.length;world++){
         const gap=!block&&i<count-1&&roll<.36;
         const last=course.obstacles[i-1];
         const beat=.79+(.44-.12*world)*(1-slot/12)*(1-progress)+random()*.115;
-        if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0);
+        const special=i===0||(i<count-1&&i%(6-slot%3)===1+slot%3&&i>2);
+        const pad=world===1&&special;
+        if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0,
+          last.type==='pad'||pad?1.13:0);
+        if(special){
+          if(pad){
+            const n=Math.ceil(speed*.72/38),w=n*38;
+            course.obstacles.push({type:'pad',padX:(time-.51)*speed,x:time*speed-w/2,w,n,h:40});
+          }else{
+            const w=speed*(.32+.15*progress);
+            course.obstacles.push({type:'ceiling',x:time*speed-w/2,w,h:72});
+          }
+          continue;
+        }
         const maxSpikes=Math.floor((.41+.035*world+.08*progress)*speed/38);
         const n=block||gap?0:Math.max(2,maxSpikes-Math.floor(random()*3));
         const w=n?n*38:speed*(block?.42:.4+world*.045+progress*.08);
@@ -359,8 +375,9 @@ for(let world=1;world<worlds.length;world++){
 }
 
 function tapRate(p){
-  const stage=Math.floor(p.flightTicks*DT/stageSeconds);
-  return flightRates[Math.min(stage,flightRates.length-1)];
+  const rates=flightPatterns[p.course.world];
+  const stage=Math.floor(p.flightTicks*DT*rates.length/30);
+  return rates[Math.min(stage,rates.length-1)];
 }
 function press(p){
   if(p.course.flight){
@@ -390,8 +407,10 @@ function step(p,held){
   if(p.course.flight)return fly(p);
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
-  if((held||p.buffer>0)&&(p.grounded||p.grace>0)){
-    p.vy=668; p.spinning=true; p.grounded=false; p.jumped=true;
+  const next=obstacles[p.head];
+  const launch=next?.type==='pad'&&p.x<next.padX&&p.x+speed*DT>=next.padX&&p.grounded;
+  if(launch||((held||p.buffer>0)&&(p.grounded||p.grace>0))){
+    p.vy=launch?940:668; p.spinning=true; p.grounded=false; p.jumped=true;
     p.buffer=p.grace=0;
   }
   p.buffer-=DT;
@@ -405,7 +424,9 @@ function step(p,held){
   while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w<left) p.head++;
   for(let i=p.head;i<obstacles.length&&obstacles[i].x<right;i++){
     const o=obstacles[i];
-    if(o.type==='gap'){
+    if(o.type==='ceiling'){
+      if(p.y+SIZE>o.h)p.status='dead';
+    }else if(o.type==='gap'){
       if(left>=o.x&&right<=o.x+o.w) floor=-Infinity;
     }else if(o.type==='block'){
       if(prev<o.h-.01) p.status='dead';
@@ -853,7 +874,9 @@ let skyline;
 function prepareSky(W,H,id){
   const unit=Math.max(1,Math.min(H/288,W/202)),w=Math.ceil(W/unit),h=Math.ceil(H/unit);
   const layers=[0,1,2,3].map(i=>towers(w,h,i,id));
-  layers.push(nearCity(w,h));
+  const course=courses[level];
+  if(course.world)layers[3]=horizon(w,h,course);
+  layers.push(course.world?sheet(w,h).canvas:nearCity(w,h));
   skyline=[sky(w,h,id),...layers.map(layer=>{
     if(!id)return layer;
     const c=sheet(w,h);c.filter=themes[id];c.drawImage(layer,0,0);return c.canvas;
@@ -911,6 +934,58 @@ function thruster(c,x,y,size,power){
     rect(c,offset-1,2,2,h+2,'#ffd637');
     rect(c,offset-1,2,2,h*.65,'#fffcc9');
   }
+  c.restore();
+}
+
+// The two outer worlds have their own foreground silhouettes.
+function horizon(w,h,course){
+  const c=sheet(w,h),random=randomSource(course.id*311);
+  const base=.72*h;
+  for(let x=0;x<w;){
+    const r=Math.round((.025+.045*random())*h);
+    const y=Math.round(h*(.43+.2*random()));
+    if(course.world===1){
+      for(let i=0;i<base-y;i++){
+        const d=Math.round(Math.min(r,i*.38));
+        rect(c,x-d,y+i,d,1,'#74298d');
+        rect(c,x,y+i,d,1,'#391872');
+        rect(c,x-d,y+i,2,1,'#ffbd61');
+        rect(c,x,y+i,1,1,'#ff7299');
+        if(i<r*2)rect(c,x+d,y+i,1,1,'#fff087');
+      }
+    }else{
+      rect(c,x-r,y,2*r,base-y,'#0a0826');
+      rect(c,x-r,y,r*2,2,'#e157ff');
+      for(let j=3;j<base-y;j+=6)rect(c,x-r+2,y+j,r,2,'#4c1355');
+      if(r>h*.045){
+        glow(c,x,y-r*1.6,2*r,'#fd38fa88');
+        for(let j=-r;j<=r;j++){
+          const d=Math.round(Math.sqrt(r*r-j*j));
+          rect(c,x-d,Math.round(y-r*1.6)+j,d*2,1,'#06051a');
+          rect(c,x+d,Math.round(y-r*1.6)+j,2,1,'#ff68d8');
+        }
+        rect(c,x-r*1.4,y-r*1.6,r*2.8,1,'#86ffff');
+      }
+    }
+    x+=Math.round(r*2.5+random()*h*.13);
+  }
+  return c.canvas;
+}
+function launchPad(c,x){
+  glow(c,x,-14,44,'#ffdf3777');
+  rect(c,x-27,-8,54,8,'#ff9b28');
+  rect(c,x-27,-10,54,5,'#fff983');
+  for(const y of [-21,-32]){
+    for(let i=-3;i<=3;i++)rect(c,x+i*4-2,y+Math.abs(i)*3,4,5,'#fff573');
+  }
+}
+function ceiling(c,x,w,h){
+  rect(c,x,-216,w,104,'#170b38');
+  for(let i=0;i<4;i++)rect(c,x+5,-206+i*22,w-10,7,'#62248a');
+  rect(c,x,-119,w,7,'#ff76de');
+  c.save();c.scale(1,-1);
+  const count=Math.ceil(w/38);
+  for(let k=0;k<count;k++)spike(c,x+k*w/count,h+40,w/count,40);
   c.restore();
 }
 
@@ -1158,6 +1233,15 @@ save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
   return Number.isInteger(slot)&&slot>=0&&slot<worldSize?slot:0;
 });
+function firstUnfinished(index){
+  const first=index*worldSize;
+  return save.best.findIndex((p,i)=>i>=first&&i<first+worldSize&&p!==100);
+}
+function unlocked(index){
+  return save.best.slice(0,index*worldSize).every(p=>p===100);
+}
+// Older saves could select any world. Keep their records and resume at the first gap.
+if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -1197,6 +1281,7 @@ function browse(delta){
   lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
 }
 function openWorlds(){
+  icons.lock='<path d="M5 1h6v1h1v1h1v4h2v8H1V7h2V3h1V2h1zm1 2v1H5v3h6V4h-1V3zM7 9v4h2V9z" fill-rule="evenodd"/>';
   returnFocus=$('#worlds');
   effect('tap');
   modal.className='worldPicker';
@@ -1207,15 +1292,18 @@ function openWorlds(){
     const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
     const card=document.createElement('button');
     card.className='worldCard';
+    card.disabled=!unlocked(index);
     card.style.setProperty('--tint',color);
     card.setAttribute('aria-pressed',courses[level].world===index);
     card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
       '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
-      '<span>'+cleared+' / 12 cleared</span><i aria-hidden="true">'+icon('check')+'</i>';
+      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / 12 cleared')+'</span>'+
+      '<i aria-hidden="true">'+icon(card.disabled?'lock':'check')+'</i>';
     const view=card.firstChild,context=view.getContext('2d'),theme=courses[first].theme;
     view.style.filter=filter;
     context.drawImage(sky(330,170,theme),0,-30);
     for(let layer=0;layer<4;layer++)context.drawImage(towers(330,196,layer,theme),0,-4);
+    if(index)context.drawImage(horizon(330,196,courses[first]),0,-4);
     card.onclick=()=>{
       recordEvent('world_select',{world_number:index+1,world_name:name});
       lobby(first+save.worldSlots[index]);
@@ -1225,6 +1313,7 @@ function openWorlds(){
   });
 }
 function lobby(id=level){
+  if(!unlocked(courses[id].world))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
@@ -1250,6 +1339,7 @@ function lobby(id=level){
   resize();
 }
 function start(id=level){
+  if(!unlocked(courses[id].world))return;
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
@@ -1264,6 +1354,8 @@ function start(id=level){
   $('#hint').textContent=run.course.flight
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
     :(touch?'Tap to jump · Hold to repeat':'Space or click to jump · Hold to repeat');
+  if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
+  if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   $('#hint').hidden=false;
   progress();
   if(change)resize();else render();
@@ -1306,14 +1398,22 @@ function resume(){
   closeModal();mode='play';adjustMusic();last=performance.now();accum=0;
 }
 function result(){
-  const won=mode==='won',next=level<courses.length-1;
+  const won=mode==='won',index=run.course.world;
+  const missing=firstUnfinished(index);
+  const advance=won&&index+1<worlds.length&&unlocked(index+1)&&(run.course.flight||run.unlockedNext);
+  const catchUp=won&&run.course.flight&&missing!==-1;
+  const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
+  const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
+    !won?'Retry':run.course.flight?'Play again':'Next level';
+  const message=run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
+    catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+icon('coin')+'+'+run.course.reward+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
-    report+btn(won&&next?(run.course.flight?'Next world':'Next level'):won?'Play again':'Retry','retry',true)+
+    report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
-  $('#retry').onclick=()=>start(level+Number(won&&next));
+  $('#retry').onclick=()=>start(target);
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
 }
 function dismiss(){
@@ -1404,10 +1504,12 @@ function update(){
     if(run.status!=='running'){
       release();mode=run.status;adjustMusic();
       effect(mode==='won'?'reward':'crash');
-      const percent=progress();
+      const percent=Math.min(mode==='won'?100:99,progress());
       recordEvent('level_end',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1,success:mode==='won'?1:0,progress_percent:percent});
+      const firstClear=save.best[level]!==100;
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
+        run.unlockedNext=firstClear&&run.course.world+1<worlds.length&&unlocked(run.course.world+1);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
         save.coins+=run.course.reward;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);
       }else burst(run.x,run.y+22,42,[cast[save.selected][2],'white',cast[save.selected][3]]);
@@ -1454,6 +1556,14 @@ function preview(c){
     return;
   }
   sprite(c,save.selected,x,y,s,-.20+Math.sin(tick*2.9)*.049);
+  if(courses[level].world===1){
+    c.save();c.translate(W*.44,ground);c.scale(s/44,s/44);launchPad(c,0);c.restore();
+  }
+  if(courses[level].world===2){
+    c.save();c.translate(W*.475,ground);c.scale(s/60,s/60);ceiling(c,0,128,72);c.restore();
+    floorStrip(c,0,ground,W,H-ground,Math.round(s*.93));
+    return;
+  }
   const count=level<3?2:3,sp=s*(count===2?.68:.62);
   for(let i=0;i<count;i++)spike(c,W*.542+i*sp-(count===3?sp*.5:0),ground,sp,sp*1.04);
   const bw=Math.round(s*.93);
@@ -1467,7 +1577,9 @@ function track(c){
   let start=left;
   for(const o of run.course.obstacles){
     const x=o.x-run.x;
+    if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
+    if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){
       if(x>start)floorStrip(c,start,0,x-start,depth,60,start+run.x);
       start=x+o.w;

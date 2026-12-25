@@ -7,7 +7,7 @@ function play(course,offset,skip=false) {
     const obstacle=course.obstacles[index];
     const delta=typeof offset==='function'?offset(index):offset;
     if(!skip && obstacle && p.x>=obstacle.x+obstacle.w/2-course.speed*((obstacle.type==='block'?.505:.36)+delta)){
-      press(p);
+      if(!['ceiling','pad'].includes(obstacle.type))press(p);
       index++;
     }
     step(p,false);

@@ -207,7 +207,9 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 .worldCard span{font-size:13px;color:#e0dcff}
 .worldCard i{display:none}
 .worldCard[aria-pressed=true]{border-color:var(--tint)}
-.worldCard[aria-pressed=true] i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
+.worldCard:disabled{cursor:default;translate:none;filter:none;--tint:#d6d3eb!important}
+.worldCard:disabled canvas{opacity:.4}
+.worldCard[aria-pressed=true] i,.worldCard:disabled i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
 @media(max-aspect-ratio: 6/5){
  header{--side:3vw;gap:1.5vw}
  header .brand{height:4.3vw}

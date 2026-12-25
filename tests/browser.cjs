@@ -25,7 +25,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        for(let i=0;i<30000&&!modal.open;i++){
          const o=run.course.obstacles[j];
          if(run.course.flight?i%15===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
-           for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
+           if(!o||!['ceiling','pad'].includes(o.type))for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
            j++;
          }
          update();
@@ -57,6 +57,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.locator('#dots button').count(),12);
    assert.equal(await p.evaluate(()=>window.t),123);
    await snap('home');
+   await click('#worlds');
+   assert.equal(await p.locator('.worldCard:disabled').count(),2);
+   await snap('locked');await click('#close');
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8').replace('})();\n</script>',`
      window.gameTest={update,render,modal,save,sounds,
@@ -274,6 +277,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.locator('.worldCard').count(),3);
    await p.setViewportSize({width:1366,height:768});await snap('worlds');
    for(const w of [1,2]){
+     assert.equal(await p.locator('.worldCard:disabled').count(),2-w);
      await p.locator('.worldCard').nth(w).click();
      await waitTrack(12*w);
      assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 01');
@@ -289,6 +293,24 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.locator('.worldCard').first().click();
    assert.ok((await getSave()).level<12);
    assert.equal((await getSave()).trailId,1);
+   // An old save in a locked world must keep items but resume at the missing level.
+   await p.evaluate(()=>{
+     const s=window.gameTest.save;
+     s.level=32;s.best[2]=99;s.best[11]=0;s.best[16]=0;
+     localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+   });
+   await p.reload();assert.equal((await getSave()).level,2);
+   assert.equal((await getSave()).trailId,1);
+   await click('#dots button:last-child');await click('#play');await finish(11);
+   assert.equal(await p.textContent('#retry'),'Play level 3');
+   await click('#retry');await finish(2);
+   assert.equal(await p.textContent('#retry'),'Next world');
+   await click('#retry');await finish(12);
+   await click('#levels');await click('#worlds');
+   assert.equal(await p.locator('.worldCard:disabled').count(),1);
+   await click('#close');await click('#dots button:nth-child(5)');await click('#play');await finish(16);
+   assert.equal(await p.textContent('#retry'),'Next world');
+   await click('#retry');await finish(24);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

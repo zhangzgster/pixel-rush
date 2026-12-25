@@ -29,6 +29,7 @@ const courses = [
 
 // The first world restores ten points per press. Each stage lasts six seconds.
 const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
+const flightPatterns=[flightRates,[5,7,6,8,7,8],[6,8,7,8,6,7,8,7,8,8]];
 courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
   id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
 
@@ -66,7 +67,20 @@ for(let world=1;world<worlds.length;world++){
         const gap=!block&&i<count-1&&roll<.36;
         const last=course.obstacles[i-1];
         const beat=.79+(.44-.12*world)*(1-slot/12)*(1-progress)+random()*.115;
-        if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0);
+        const special=i===0||(i<count-1&&i%(6-slot%3)===1+slot%3&&i>2);
+        const pad=world===1&&special;
+        if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0,
+          last.type==='pad'||pad?1.13:0);
+        if(special){
+          if(pad){
+            const n=Math.ceil(speed*.72/38),w=n*38;
+            course.obstacles.push({type:'pad',padX:(time-.51)*speed,x:time*speed-w/2,w,n,h:40});
+          }else{
+            const w=speed*(.32+.15*progress);
+            course.obstacles.push({type:'ceiling',x:time*speed-w/2,w,h:72});
+          }
+          continue;
+        }
         const maxSpikes=Math.floor((.41+.035*world+.08*progress)*speed/38);
         const n=block||gap?0:Math.max(2,maxSpikes-Math.floor(random()*3));
         const w=n?n*38:speed*(block?.42:.4+world*.045+progress*.08);
@@ -80,8 +94,9 @@ for(let world=1;world<worlds.length;world++){
 }
 
 function tapRate(p){
-  const stage=Math.floor(p.flightTicks*DT/stageSeconds);
-  return flightRates[Math.min(stage,flightRates.length-1)];
+  const rates=flightPatterns[p.course.world];
+  const stage=Math.floor(p.flightTicks*DT*rates.length/30);
+  return rates[Math.min(stage,rates.length-1)];
 }
 function press(p){
   if(p.course.flight){
@@ -111,8 +126,10 @@ function step(p,held){
   if(p.course.flight)return fly(p);
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
-  if((held||p.buffer>0)&&(p.grounded||p.grace>0)){
-    p.vy=668; p.spinning=true; p.grounded=false; p.jumped=true;
+  const next=obstacles[p.head];
+  const launch=next?.type==='pad'&&p.x<next.padX&&p.x+speed*DT>=next.padX&&p.grounded;
+  if(launch||((held||p.buffer>0)&&(p.grounded||p.grace>0))){
+    p.vy=launch?940:668; p.spinning=true; p.grounded=false; p.jumped=true;
     p.buffer=p.grace=0;
   }
   p.buffer-=DT;
@@ -126,7 +143,9 @@ function step(p,held){
   while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w<left) p.head++;
   for(let i=p.head;i<obstacles.length&&obstacles[i].x<right;i++){
     const o=obstacles[i];
-    if(o.type==='gap'){
+    if(o.type==='ceiling'){
+      if(p.y+SIZE>o.h)p.status='dead';
+    }else if(o.type==='gap'){
       if(left>=o.x&&right<=o.x+o.w) floor=-Infinity;
     }else if(o.type==='block'){
       if(prev<o.h-.01) p.status='dead';

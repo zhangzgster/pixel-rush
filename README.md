@@ -8,7 +8,7 @@ Jump over spikes, clear gaps, and land on platforms across 36 levels in three wo
 
 ## Worlds
 
-Open **Worlds** next to Shop and choose any world. Each remembers your last level and best results. Your coins and purchases travel with you.
+Open **Worlds** next to Shop. Clear all 12 levels in Neon District to unlock Prism Drift, then all 12 in Prism Drift to unlock Void Core. You can finish a world's levels in any order. Each world remembers your last level and best results. Your coins and purchases travel with you.
 
 | World | Levels | Obstacles and rewards | Full charge at 8 taps/sec |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Open **Worlds** next to Shop and choose any world. Each remembers your last leve
 | Prism Drift | 12 | 2× | 0.625 seconds |
 | Void Core | 12 | 6× | 0.208 seconds |
 
-The multipliers compare corresponding courses with the original world. New courses also scroll faster. Each finale uses the same target rates and gives you less time to recover between presses.
+The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto the gold launch pads in Prism Drift to clear extra-wide spike rows. In Void Core, release jump and stay low beneath hanging spikes.
 
 ## Analytics
 
@@ -53,9 +53,9 @@ Open **Shop → Trails** to preview 10 trails with your current character. Price
 
 Your browser stores coins, characters, best scores, and settings locally. The hosted and downloaded games have separate saves.
 
-## Tap Frenzy
+## Rapid-tap finales
 
-Keep the yellow charge meter above zero for 30 seconds to earn 250, 500 or 1,500 coins. Each press adds 10%, 20% or 60% charge respectively. Start at 4 taps per second and add one tap per second every 6 seconds, reaching 8 taps per second for the last stretch. You can alternate fingers on a touchscreen.
+Keep the yellow charge meter above zero for 30 seconds to earn 250, 500 or 1,500 coins. Each press adds 10%, 20% or 60% charge respectively. Tap Frenzy ramps up from 4 to 8 taps per second. Tap Storm changes pace in five-second waves. Tap Havoc switches between bursts every three seconds. You can alternate fingers on a touchscreen.
 
 ## Run and build
 
