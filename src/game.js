@@ -156,8 +156,8 @@ function start(id=level){
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   if(run.course.flight&&run.course.world){
-    $('#hint').textContent='Match the tap rate · Avoid the lowering ceiling';
-    world.setAttribute('aria-label','Match the tap rate to fly between saws and a lowering ceiling');
+    $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
+    world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
   $('#hint').hidden=false;
   progress();
@@ -440,6 +440,21 @@ function track(c){
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
   if(run.course.flight&&run.course.world)drawFlightCeiling(c,run,left,right);
+  for(const o of run.course.drops){
+    const x=o.x-run.x;
+    if(x>right)break;
+    if(x+o.w<left)continue;
+    c.save();
+    c.translate(x,-o.roof);
+    c.scale(1,-1);
+    if(!run.course.flight){
+      rect(c,-14,-31,o.w+28,31,'#190e3b');
+      rect(c,-10,-27,o.w+20,15,'#613875');
+      rect(c,-14,-5,o.w+28,5,'#ff559a');
+    }
+    popSpike(c,0,o,popHeight(run,o));
+    c.restore();
+  }
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){

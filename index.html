@@ -476,6 +476,31 @@ for(const course of courses){
   }
 }
 
+// Put drops just beyond high saws where running is safe. In flight,
+// stagger them between the saws and the next tall floor spike.
+for(const course of courses){
+  course.drops=[];
+  if(!course.world)continue;
+  const anchors=course.obstacles.filter(o=>o.type==='saw'&&(course.flight||o.passUnder));
+  anchors.forEach((o,i)=>{
+    const progress=i/Math.max(1,anchors.length-1);
+    const center=o.x+o.w/2+(course.flight?course.speed*.18:86);
+    const roof=course.flight?flightCeiling(course,center):204;
+    const h=course.flight?(course.world===1?24:18):136;
+    course.drops.push({x:center-32,w:64,h,roof,trigger:.62-.23*progress,
+      riseTime:(.21-.13*progress)*(course.world===2?.85:1)});
+  });
+}
+
+function hitsDrop(p){
+  const drops=p.course.drops;
+  while(drops[p.dropHead]&&drops[p.dropHead].x+64<p.x-16)p.dropHead++;
+  const o=drops[p.dropHead];
+  if(!o||o.x>p.x+16)return false;
+  const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-13);
+  return p.y+SIZE-4>o.roof-popHeight(p,o)+dx*2*o.h/o.w;
+}
+
 function hitsSawSpike(p){
   const spikes=p.course.sawSpikes;
   while(p.spikeHead<spikes.length){
@@ -544,7 +569,7 @@ function fly(p){
     p.lift-=(12*rate+1.65*p.lift)*DT;
     const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
     p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
-    if(p.y+SIZE>=roof){p.hitRoof=true;p.status='dead';return}
+    if(p.y+SIZE>=roof||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
@@ -556,7 +581,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0};
+          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -599,7 +624,7 @@ function step(p,held){
       }
     }
   }
-  if(hitsSawSpike(p) || p.y< -110 || (prev< -2 && floor===0))p.status='dead';
+  if(hitsDrop(p) || hitsSawSpike(p) || p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;
@@ -1190,6 +1215,9 @@ function floorStrip(c,x,y,width,depth,tile,scroll=0,block=false){
 function popSpike(c,x,o,height){
   const center=x+o.w/2;
   glow(c,center,-8,54,'#ff791480');
+  const slot=o.roof?0:-9;
+  rect(c,x-4,slot,o.w+8,9,'#230d30');
+  for(let i=0;i<6;i++)rect(c,x-1+12*i,slot+2,7,5,'#ffb62e');
   if(height>0){
     // Reveal a rigid blade from below the slot.
     c.save();
@@ -1197,13 +1225,19 @@ function popSpike(c,x,o,height){
     spike(c,x,o.h-height,o.w,o.h);
     c.restore();
   }else{
+    c.save();
+    if(o.roof)c.translate(0,30);
     c.beginPath();
     c.moveTo(center,-48);c.lineTo(center+21,-12);c.lineTo(center-21,-12);c.closePath();
     c.fillStyle='#ffce38';c.fill();c.strokeStyle='#2c1033';c.lineWidth=3;c.stroke();
-    rect(c,center-3,-36,6,12,'#2c1033');rect(c,center-3,-22,6,5,'#2c1033');
+    if(o.roof){
+      c.beginPath();c.moveTo(center-8,-21);c.lineTo(center,-29);c.lineTo(center+8,-21);
+      c.lineWidth=5;c.stroke();
+    }else{
+      rect(c,center-3,-36,6,12,'#2c1033');rect(c,center-3,-22,6,5,'#2c1033');
+    }
+    c.restore();
   }
-  rect(c,x-4,-9,o.w+8,9,'#230d30');
-  for(let i=0;i<6;i++)rect(c,x-1+12*i,-7,7,5,'#ffb62e');
 }
 
 function spike(c,x,y,w,h){
@@ -2046,8 +2080,8 @@ function start(id=level){
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   if(run.course.flight&&run.course.world){
-    $('#hint').textContent='Match the tap rate · Avoid the lowering ceiling';
-    world.setAttribute('aria-label','Match the tap rate to fly between saws and a lowering ceiling');
+    $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
+    world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
   $('#hint').hidden=false;
   progress();
@@ -2330,6 +2364,21 @@ function track(c){
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
   }
   if(run.course.flight&&run.course.world)drawFlightCeiling(c,run,left,right);
+  for(const o of run.course.drops){
+    const x=o.x-run.x;
+    if(x>right)break;
+    if(x+o.w<left)continue;
+    c.save();
+    c.translate(x,-o.roof);
+    c.scale(1,-1);
+    if(!run.course.flight){
+      rect(c,-14,-31,o.w+28,31,'#190e3b');
+      rect(c,-10,-27,o.w+20,15,'#613875');
+      rect(c,-14,-5,o.w+28,5,'#ff559a');
+    }
+    popSpike(c,0,o,popHeight(run,o));
+    c.restore();
+  }
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){

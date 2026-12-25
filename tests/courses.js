@@ -57,6 +57,29 @@ let previousRate=0;
 for(const course of courses){
   const saws=course.obstacles.filter(o=>o.type==='saw');
   assert.ok(saws.length>=2,course.name);
+  if(!course.world)assert.equal(course.drops.length,0);
+  else assert.ok(course.drops.length>=2,course.name);
+  for(const [index,o] of course.drops.entries()){
+    if(index){
+      const prev=course.drops[index-1];
+      assert.ok(o.riseTime<prev.riseTime&&o.trigger<prev.trigger);
+    }
+    const center=o.x+o.w/2;
+    const probe=freshRun(course);
+    probe.x=center-course.speed*(o.trigger+DT);
+    assert.equal(popHeight(probe,o),0);
+    probe.x=center-course.speed*(o.trigger-o.riseTime/2);
+    assert.ok(popHeight(probe,o)>0&&popHeight(probe,o)<o.h);
+    for(const clear of [true,false]){
+      const p=freshRun({...course,obstacles:[],sawSpikes:[],drops:[o]});
+      p.x=center-course.speed*DT;
+      p.flightTicks=Math.floor(p.x/course.speed/DT);
+      p.y=o.roof-o.h-44+(clear?-12:13);
+      p.grounded=false;
+      step(p,false);
+      assert.equal(p.status,clear?'running':'dead',course.name+' ceiling spike '+index);
+    }
+  }
   const spikes=course.sawSpikes;
   assert.equal(spikes.length>0,course.world!==0);
   for(const [index,s] of spikes.entries()){

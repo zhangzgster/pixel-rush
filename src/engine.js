@@ -154,6 +154,31 @@ for(const course of courses){
   }
 }
 
+// Put drops just beyond high saws where running is safe. In flight,
+// stagger them between the saws and the next tall floor spike.
+for(const course of courses){
+  course.drops=[];
+  if(!course.world)continue;
+  const anchors=course.obstacles.filter(o=>o.type==='saw'&&(course.flight||o.passUnder));
+  anchors.forEach((o,i)=>{
+    const progress=i/Math.max(1,anchors.length-1);
+    const center=o.x+o.w/2+(course.flight?course.speed*.18:86);
+    const roof=course.flight?flightCeiling(course,center):204;
+    const h=course.flight?(course.world===1?24:18):136;
+    course.drops.push({x:center-32,w:64,h,roof,trigger:.62-.23*progress,
+      riseTime:(.21-.13*progress)*(course.world===2?.85:1)});
+  });
+}
+
+function hitsDrop(p){
+  const drops=p.course.drops;
+  while(drops[p.dropHead]&&drops[p.dropHead].x+64<p.x-16)p.dropHead++;
+  const o=drops[p.dropHead];
+  if(!o||o.x>p.x+16)return false;
+  const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-13);
+  return p.y+SIZE-4>o.roof-popHeight(p,o)+dx*2*o.h/o.w;
+}
+
 function hitsSawSpike(p){
   const spikes=p.course.sawSpikes;
   while(p.spikeHead<spikes.length){
@@ -222,7 +247,7 @@ function fly(p){
     p.lift-=(12*rate+1.65*p.lift)*DT;
     const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
     p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
-    if(p.y+SIZE>=roof){p.hitRoof=true;p.status='dead';return}
+    if(p.y+SIZE>=roof||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
@@ -234,7 +259,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0};
+          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -277,7 +302,7 @@ function step(p,held){
       }
     }
   }
-  if(hitsSawSpike(p) || p.y< -110 || (prev< -2 && floor===0))p.status='dead';
+  if(hitsDrop(p) || hitsSawSpike(p) || p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;

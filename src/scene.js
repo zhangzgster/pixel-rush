@@ -275,6 +275,9 @@ function floorStrip(c,x,y,width,depth,tile,scroll=0,block=false){
 function popSpike(c,x,o,height){
   const center=x+o.w/2;
   glow(c,center,-8,54,'#ff791480');
+  const slot=o.roof?0:-9;
+  rect(c,x-4,slot,o.w+8,9,'#230d30');
+  for(let i=0;i<6;i++)rect(c,x-1+12*i,slot+2,7,5,'#ffb62e');
   if(height>0){
     // Reveal a rigid blade from below the slot.
     c.save();
@@ -282,13 +285,19 @@ function popSpike(c,x,o,height){
     spike(c,x,o.h-height,o.w,o.h);
     c.restore();
   }else{
+    c.save();
+    if(o.roof)c.translate(0,30);
     c.beginPath();
     c.moveTo(center,-48);c.lineTo(center+21,-12);c.lineTo(center-21,-12);c.closePath();
     c.fillStyle='#ffce38';c.fill();c.strokeStyle='#2c1033';c.lineWidth=3;c.stroke();
-    rect(c,center-3,-36,6,12,'#2c1033');rect(c,center-3,-22,6,5,'#2c1033');
+    if(o.roof){
+      c.beginPath();c.moveTo(center-8,-21);c.lineTo(center,-29);c.lineTo(center+8,-21);
+      c.lineWidth=5;c.stroke();
+    }else{
+      rect(c,center-3,-36,6,12,'#2c1033');rect(c,center-3,-22,6,5,'#2c1033');
+    }
+    c.restore();
   }
-  rect(c,x-4,-9,o.w+8,9,'#230d30');
-  for(let i=0;i<6;i++)rect(c,x-1+12*i,-7,7,5,'#ffb62e');
 }
 
 function spike(c,x,y,w,h){
