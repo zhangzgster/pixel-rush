@@ -80,6 +80,13 @@ for(const course of courses){
       assert.equal(p.status,clear?'running':'dead',course.name+' ceiling spike '+index);
     }
   }
+  for(const traps of [course.drops,course.obstacles.filter(o=>o.type==='popSpike')]){
+    if(!traps.length)continue;
+    const hidden=course.id>=31&&course.id<=35;
+    assert.ok(traps.every(o=>o.hidden===hidden));
+    assert.ok(Math.abs(traps[0].trigger-(hidden?.72:.62))<1e-8);
+    assert.ok(Math.abs(traps.at(-1).trigger-(hidden?.49:.39))<1e-8);
+  }
   const spikes=course.sawSpikes;
   assert.equal(spikes.length>0,course.world!==0);
   for(const [index,s] of spikes.entries()){

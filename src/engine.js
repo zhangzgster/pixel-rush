@@ -97,6 +97,10 @@ for(let world=1;world<worlds.length;world++){
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
 }
+function trapTiming(course,progress){
+  const hidden=course.world===2&&course.slot>=7;
+  return {hidden,trigger:.62-.23*progress+(hidden?.1:0)};
+}
 for(const course of courses){
   if(course.flight){
     const count=7*worlds[course.world].factor;
@@ -123,7 +127,7 @@ for(const course of courses){
     const o=eligible[Math.round(progress*(eligible.length-1))];
     o.x+=(o.w-64)/2;
     Object.assign(o,{type:'popSpike',w:64,h:90+6*course.world,
-      trigger:.62-.23*progress,riseTime:.18-.11*progress});
+      ...trapTiming(course,progress),riseTime:.18-.11*progress});
   }
 }
 
@@ -165,7 +169,7 @@ for(const course of courses){
     const center=o.x+o.w/2+(course.flight?course.speed*.18:86);
     const roof=course.flight?flightCeiling(course,center):204;
     const h=course.flight?(course.world===1?24:18):136;
-    course.drops.push({x:center-32,w:64,h,roof,trigger:.62-.23*progress,
+    course.drops.push({x:center-32,w:64,h,roof,...trapTiming(course,progress),
       riseTime:(.21-.13*progress)*(course.world===2?.85:1)});
   });
 }

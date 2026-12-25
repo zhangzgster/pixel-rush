@@ -150,6 +150,7 @@ function start(id=level){
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
   world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes and saws':'Jump over spikes and gaps and onto raised blocks. Yellow warnings mark rising spikes. Follow the arrows to dodge saws');
+  if(run.course.world===2&&run.course.slot>=7)world.setAttribute('aria-label','Jump over rising spikes and stay low under dropping spikes');
   $('#hint').textContent=run.course.flight
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
     :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
@@ -411,7 +412,11 @@ function track(c){
     const x=o.x-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
-    if(o.type==='popSpike'){popSpike(c,x,o,popHeight(run,o));continue}
+    if(o.type==='popSpike'){
+      const height=popHeight(run,o);
+      if(!o.hidden||height>0)popSpike(c,x,o,height);
+      continue;
+    }
     if(o.type==='saw'){hoverSaw(c,x,o,sawHeight(run,o));continue}
     if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){
@@ -444,6 +449,8 @@ function track(c){
     const x=o.x-run.x;
     if(x>right)break;
     if(x+o.w<left)continue;
+    const height=popHeight(run,o);
+    if(o.hidden&&!height)continue;
     c.save();
     c.translate(x,-o.roof);
     c.scale(1,-1);
@@ -452,7 +459,7 @@ function track(c){
       rect(c,-10,-27,o.w+20,15,'#613875');
       rect(c,-14,-5,o.w+28,5,'#ff559a');
     }
-    popSpike(c,0,o,popHeight(run,o));
+    popSpike(c,0,o,height);
     c.restore();
   }
   if(mode!=='dead'){
