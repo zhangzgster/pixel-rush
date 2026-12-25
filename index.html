@@ -659,6 +659,8 @@ function steerFlight(p){
   if(p.flightTicks*DT===forks[p.fork]){
     p.lane=openingAt(p);
     if(!p.lane){p.missedGate=true;p.status='dead';return}
+    // Keep the chosen exit visible until it scrolls off screen after merging.
+    p.routes[p.fork]=p.lane;
     p.routeY=p.y;p.routeV=0;
     p.freeY=course.world?(flightCeiling(course,x)-SIZE+98)/2:207;
     p.lift=p.vy=0;
@@ -736,7 +738,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,fork:0,lane:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+          flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -1503,20 +1505,24 @@ function drawFlightCeiling(c,run,left,right){
 // Sample the same curved walls used for passage collisions.
 function drawPassages(c,p,left,right){
   const {course,x}=p;
-  const lanes=course.world===2?[1,2,-1]:[1,-1];
+  const options=course.world===2?[1,2,-1]:[1,-1];
   forks.forEach((time,index)=>{
     const start=time*course.speed,end=start+passageLength*course.speed;
     if(start-x>right+course.speed*approachTime||end-x+course.speed*.5<left)return;
     const steering=index===p.fork&&forkAhead(p);
-    const active=index===p.fork?(steering?openingAt(p):p.lane):0;
+    const entered=p.routes[index];
+    const lanes=entered?[entered]:options;
+    const active=steering?openingAt(p):entered;
     const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
     // Open the ground for the full approach, so the low route is flyable.
     const shaft=course.speed*approachTime;
     const low=passageCenter(course,start,-1)-half;
-    rect(c,-shaft,-5,shaft,5-low,'#100928');
-    rect(c,-shaft,-low,shaft,3,'#ff73ec');
+    if(!entered||entered===-1){
+      rect(c,-shaft,-5,shaft,5-low,'#100928');
+      rect(c,-shaft,-low,shaft,3,'#ff73ec');
+    }
     if(steering){
       const y=-p.y-SIZE/2;
       c.save();c.setLineDash([6,7]);c.lineWidth=2;

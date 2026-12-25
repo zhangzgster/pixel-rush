@@ -408,20 +408,24 @@ function drawFlightCeiling(c,run,left,right){
 // Sample the same curved walls used for passage collisions.
 function drawPassages(c,p,left,right){
   const {course,x}=p;
-  const lanes=course.world===2?[1,2,-1]:[1,-1];
+  const options=course.world===2?[1,2,-1]:[1,-1];
   forks.forEach((time,index)=>{
     const start=time*course.speed,end=start+passageLength*course.speed;
     if(start-x>right+course.speed*approachTime||end-x+course.speed*.5<left)return;
     const steering=index===p.fork&&forkAhead(p);
-    const active=index===p.fork?(steering?openingAt(p):p.lane):0;
+    const entered=p.routes[index];
+    const lanes=entered?[entered]:options;
+    const active=steering?openingAt(p):entered;
     const half=passageHalf(course,start),tail=passageHalf(course,end);
     const width=end-start;
     c.save();c.translate(start-x,0);
     // Open the ground for the full approach, so the low route is flyable.
     const shaft=course.speed*approachTime;
     const low=passageCenter(course,start,-1)-half;
-    rect(c,-shaft,-5,shaft,5-low,'#100928');
-    rect(c,-shaft,-low,shaft,3,'#ff73ec');
+    if(!entered||entered===-1){
+      rect(c,-shaft,-5,shaft,5-low,'#100928');
+      rect(c,-shaft,-low,shaft,3,'#ff73ec');
+    }
     if(steering){
       const y=-p.y-SIZE/2;
       c.save();c.setLineDash([6,7]);c.lineWidth=2;

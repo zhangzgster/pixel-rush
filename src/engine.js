@@ -326,6 +326,8 @@ function steerFlight(p){
   if(p.flightTicks*DT===forks[p.fork]){
     p.lane=openingAt(p);
     if(!p.lane){p.missedGate=true;p.status='dead';return}
+    // Keep the chosen exit visible until it scrolls off screen after merging.
+    p.routes[p.fork]=p.lane;
     p.routeY=p.y;p.routeV=0;
     p.freeY=course.world?(flightCeiling(course,x)-SIZE+98)/2:207;
     p.lift=p.vy=0;
@@ -403,7 +405,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,fork:0,lane:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+          flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);

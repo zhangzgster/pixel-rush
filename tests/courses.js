@@ -202,6 +202,8 @@ for(const course of courses.filter(c=>c.flight)){
     }
     assert.equal(p.status,'won',course.name+' '+choices);
     assert.equal(seen,3);
+    assert.deepEqual(p.routes,choices);
+    assert.deepEqual(freshRun(course).routes,[]);
     assert.equal(p.lane,0);
   }
 }
