@@ -117,6 +117,42 @@ for(const course of courses){
   });
 }
 
+// Keep the path under overhead saws clear. Low saws and their flanking
+// spikes share one jump. Flight spikes sit between saws on the floor grid.
+for(const course of courses){
+  course.sawSpikes=[];
+  if(!course.world)continue;
+  for(const o of course.obstacles){
+    if(o.type!=='saw'||o.passUnder)continue;
+    const center=o.x+o.w/2;
+    if(course.flight){
+      const x=Math.floor((center-course.speed*.29)/40)*40+20;
+      course.sawSpikes.push({x,w:68,h:course.world===2?108:98});
+    }else{
+      const count=course.world===2&&course.speed>=400?2:1;
+      for(let i=-count;i<=count;i++){
+        if(i)course.sawSpikes.push({x:center+Math.sign(i)*(12+38*Math.abs(i)),w:38,h:40});
+      }
+    }
+  }
+}
+
+function hitsSawSpike(p){
+  const spikes=p.course.sawSpikes;
+  while(p.spikeHead<spikes.length){
+    const s=spikes[p.spikeHead];
+    if(s.x+s.w/2>=p.x-16)break;
+    p.spikeHead++;
+  }
+  for(let i=p.spikeHead;i<spikes.length;i++){
+    const s=spikes[i];
+    if(s.x-s.w/2>p.x+16)break;
+    const dx=Math.max(0,Math.abs(p.x-s.x)-13);
+    if(p.y+5<s.h*(1-2*dx/s.w))return true;
+  }
+  return false;
+}
+
 // Distance is the simulation clock, so pauses and retries keep saws in sync.
 function sawHeight(p,o){
   const {world,slot,speed,end,flight}=p.course;
@@ -174,14 +210,14 @@ function fly(p){
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
-  if(p.charge<=0||(saws[p.head]&&hitsSaw(p,saws[p.head])))p.status='dead';
+  if(p.charge<=0||hitsSawSpike(p)||(saws[p.head]&&hitsSaw(p,saws[p.head])))p.status='dead';
   else if(p.x>=p.course.end)p.status='won';
 }
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
   return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
-          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0};
+          flightTicks:0,lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
@@ -221,7 +257,7 @@ function step(p,held){
       }
     }
   }
-  if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
+  if(hitsSawSpike(p) || p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;

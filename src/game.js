@@ -210,7 +210,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to stay above the saws.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -425,6 +425,12 @@ function track(c){
   if(run.course.flight){
     const first=Math.floor((run.x+left)/40)*40;
     for(let a=first;a<Math.min(run.course.end,run.x+right);a+=40)spike(c,a-run.x,0,40,42);
+  }
+  for(let i=0;i<run.course.sawSpikes.length;i++){
+    const s=run.course.sawSpikes[i],x=s.x-run.x;
+    if(x+s.w/2<left)continue;
+    if(x-s.w/2>right)break;
+    spike(c,x-s.w/2,0,s.w,s.h);
   }
   const finish=run.course.end-run.x;
   if(finish<right){

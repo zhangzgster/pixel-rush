@@ -39,6 +39,21 @@ let previousRate=0;
 for(const course of courses){
   const saws=course.obstacles.filter(o=>o.type==='saw');
   assert.ok(saws.length>=2,course.name);
+  const spikes=course.sawSpikes;
+  assert.equal(spikes.length>0,course.world!==0);
+  for(const [index,s] of spikes.entries()){
+    if(index)assert.ok(s.x>spikes[index-1].x);
+    // Isolate each new spike from the saw to verify its own hitbox.
+    for(const clear of [false,true]){
+      const p=freshRun({...course,obstacles:[],sawSpikes:[s]});
+      p.x=s.x-course.speed*DT;
+      p.flightTicks=Math.floor(p.x/course.speed/DT);
+      p.y=clear?s.h+8:s.h-16;
+      p.grounded=false;
+      step(p,false);
+      assert.equal(p.status,clear?'running':'dead',course.name+' spike at '+s.x);
+    }
+  }
   const sample=freshRun(course);
   const path=Array.from({length:481},(_,tick)=>{
     sample.x=tick*DT*course.speed;
