@@ -25,7 +25,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        for(let i=0;i<30000&&!modal.open;i++){
          const o=run.course.obstacles[j];
          if(run.course.flight?i%15===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
-           if(!o||!['ceiling','pad'].includes(o.type))for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
+           if(!o||!['ceiling','pad'].includes(o.type)&&!o.passUnder)for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
            j++;
          }
          update();
@@ -405,6 +405,13 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).selected,13);
    await click('#close');await snap('voidking');
    await click('#play');await p.waitForTimeout(350);
+   await p.evaluate(()=>{
+     const {run,render}=window.gameTest;
+     const saw=run.course.obstacles.find(o=>o.passUnder);
+     run.x=saw.x-165;
+     render();
+   });
+   await snap('saw');
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

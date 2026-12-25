@@ -7,7 +7,7 @@ function play(course,offset,skip=false) {
     const obstacle=course.obstacles[index];
     const delta=typeof offset==='function'?offset(index):offset;
     if(!skip && obstacle && p.x>=obstacle.x+obstacle.w/2-course.speed*((obstacle.type==='block'?.505:.36)+delta)){
-      if(!['ceiling','pad'].includes(obstacle.type))press(p);
+      if(!['ceiling','pad'].includes(obstacle.type)&&!obstacle.passUnder)press(p);
       index++;
     }
     step(p,false);
@@ -33,6 +33,22 @@ for(const course of courses.filter(c=>!c.flight)) {
   for(const delta of course.world?[-.015,0,.015]:[-.04,0,.04,i=>i%2?.04:-.04,i=>i%2?-.04:.04]){
     const p=play(course,delta);
     assert.equal(p.status,'won',course.name+' at '+p.x/course.speed);
+  }
+}
+for(const course of courses){
+  const saws=course.obstacles.filter(o=>o.type==='saw');
+  assert.ok(saws.length>=2,course.name);
+  for(const o of saws){
+    const p=freshRun(course);
+    p.x=o.x+o.w/2;
+    if(course.flight){
+      p.flightTicks=Math.floor(p.x/course.speed/DT);
+      p.charge=20;
+    }else if(o.passUnder){
+      p.y=118;p.grounded=false;
+    }
+    step(p,false);
+    assert.equal(p.status,'dead',course.name+' missed saw collision');
   }
 }
 const finale=courses[11];

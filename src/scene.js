@@ -313,3 +313,31 @@ function ceiling(c,x,w,h){
   for(let k=0;k<count;k++)spike(c,x+k*w/count,h+40,w/count,40);
   c.restore();
 }
+
+function hoverSaw(c,x,o){
+  const radius=o.w/2;
+  c.save();
+  c.translate(x+radius,-o.h);
+  glow(c,0,0,radius*2,'#ff174fce');
+  c.save();
+  if(!save.reduced)c.rotate(t*3.6);
+  c.beginPath();
+  for(let i=0;i<12;i++){
+    c.lineTo(radius,0);
+    c.lineTo(radius*.65,radius*.26);
+    c.rotate(Math.PI/6);
+  }
+  c.closePath();
+  c.fillStyle='#ff375c';c.fill();
+  c.strokeStyle='#fff0b8';c.lineWidth=2;c.stroke();
+  c.restore();
+  for(const [size,color] of [[.64,'#410d40'],[.51,'#ff3654'],[.39,'#220e35']]){
+    c.beginPath();c.arc(0,0,radius*size,0,Math.PI*2);
+    c.fillStyle=color;c.fill();
+  }
+  // The arrow stays upright while the teeth spin.
+  if(o.passUnder)c.scale(1,-1);
+  c.beginPath();c.moveTo(-6,3);c.lineTo(0,-3);c.lineTo(6,3);
+  c.lineWidth=5;c.strokeStyle='#fffac4';c.stroke();
+  c.restore();
+}

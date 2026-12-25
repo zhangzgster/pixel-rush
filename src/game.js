@@ -149,10 +149,10 @@ function start(id=level){
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
-  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes':'Jump over spikes and gaps and onto raised blocks');
+  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes and saws':'Jump over spikes and gaps and onto raised blocks. Follow the arrows to dodge saws');
   $('#hint').textContent=run.course.flight
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
-    :(touch?'Tap to jump · Hold to repeat':'Space or click to jump · Hold to repeat');
+    :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   $('#hint').hidden=false;
@@ -206,7 +206,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to stay above the saws.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -407,6 +407,7 @@ function track(c){
     const x=o.x-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
+    if(o.type==='saw'){hoverSaw(c,x,o);continue}
     if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){
       if(x>start)floorStrip(c,start,0,x-start,depth,60,start+run.x);

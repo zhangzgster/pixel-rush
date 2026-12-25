@@ -415,6 +415,35 @@ for(let world=1;world<worlds.length;world++){
   });
 }
 
+// Keep the original beat and landing space when swapping spikes for saws.
+function saw(center,h,r,passUnder=false){
+  return {type:'saw',x:center-r,w:2*r,h,passUnder};
+}
+for(const course of courses){
+  if(course.flight){
+    const count=5*worlds[course.world].factor;
+    for(let i=0;i<count;i++){
+      const time=2+(i+.5)*27/count;
+      course.obstacles.push(saw(time*course.speed,71+5*(i%3),24));
+    }
+    continue;
+  }
+  let next=2,high=true;
+  course.obstacles.forEach((o,i)=>{
+    if(i<next||o.type!=='spikes')return;
+    course.obstacles[i]=high?saw(o.x+o.w/2,118,30,true):saw(o.x+o.w/2,44,25);
+    high=!high;
+    next=i+Math.max(3,5-course.world-Math.floor(2*i/course.obstacles.length));
+  });
+}
+
+function hitsSaw(p,o){
+  // Distance from the axle to the nearest point of the player's hitbox.
+  const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-16);
+  const dy=Math.max(0,Math.abs(p.y+SIZE/2-o.h)-SIZE/2+3);
+  return dx*dx+dy*dy<(o.w/2-3)**2;
+}
+
 function tapRate(p){
   const rates=flightPatterns[p.course.world];
   const stage=Math.floor(p.flightTicks*DT*rates.length/30);
@@ -435,7 +464,9 @@ function fly(p){
   // Charge controls clearance above the continuous row of spikes.
   p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
-  if(p.charge<=0)p.status='dead';
+  const saws=p.course.obstacles;
+  while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
+  if(p.charge<=0||(saws[p.head]&&hitsSaw(p,saws[p.head])))p.status='dead';
   else if(p.x>=p.course.end)p.status='won';
 }
 
@@ -465,7 +496,9 @@ function step(p,held){
   while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w<left) p.head++;
   for(let i=p.head;i<obstacles.length&&obstacles[i].x<right;i++){
     const o=obstacles[i];
-    if(o.type==='ceiling'){
+    if(o.type==='saw'){
+      if(hitsSaw(p,o))p.status='dead';
+    }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
       if(left>=o.x&&right<=o.x+o.w) floor=-Infinity;
@@ -1107,6 +1140,34 @@ function ceiling(c,x,w,h){
   c.save();c.scale(1,-1);
   const count=Math.ceil(w/38);
   for(let k=0;k<count;k++)spike(c,x+k*w/count,h+40,w/count,40);
+  c.restore();
+}
+
+function hoverSaw(c,x,o){
+  const radius=o.w/2;
+  c.save();
+  c.translate(x+radius,-o.h);
+  glow(c,0,0,radius*2,'#ff174fce');
+  c.save();
+  if(!save.reduced)c.rotate(t*3.6);
+  c.beginPath();
+  for(let i=0;i<12;i++){
+    c.lineTo(radius,0);
+    c.lineTo(radius*.65,radius*.26);
+    c.rotate(Math.PI/6);
+  }
+  c.closePath();
+  c.fillStyle='#ff375c';c.fill();
+  c.strokeStyle='#fff0b8';c.lineWidth=2;c.stroke();
+  c.restore();
+  for(const [size,color] of [[.64,'#410d40'],[.51,'#ff3654'],[.39,'#220e35']]){
+    c.beginPath();c.arc(0,0,radius*size,0,Math.PI*2);
+    c.fillStyle=color;c.fill();
+  }
+  // The arrow stays upright while the teeth spin.
+  if(o.passUnder)c.scale(1,-1);
+  c.beginPath();c.moveTo(-6,3);c.lineTo(0,-3);c.lineTo(6,3);
+  c.lineWidth=5;c.strokeStyle='#fffac4';c.stroke();
   c.restore();
 }
 
@@ -1847,10 +1908,10 @@ function start(id=level){
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
-  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes':'Jump over spikes and gaps and onto raised blocks');
+  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes and saws':'Jump over spikes and gaps and onto raised blocks. Follow the arrows to dodge saws');
   $('#hint').textContent=run.course.flight
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
-    :(touch?'Tap to jump · Hold to repeat':'Space or click to jump · Hold to repeat');
+    :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   $('#hint').hidden=false;
@@ -1904,7 +1965,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to stay above the saws.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -2105,6 +2166,7 @@ function track(c){
     const x=o.x-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
+    if(o.type==='saw'){hoverSaw(c,x,o);continue}
     if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){
       if(x>start)floorStrip(c,start,0,x-start,depth,60,start+run.x);

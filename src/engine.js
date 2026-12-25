@@ -93,6 +93,35 @@ for(let world=1;world<worlds.length;world++){
   });
 }
 
+// Keep the original beat and landing space when swapping spikes for saws.
+function saw(center,h,r,passUnder=false){
+  return {type:'saw',x:center-r,w:2*r,h,passUnder};
+}
+for(const course of courses){
+  if(course.flight){
+    const count=5*worlds[course.world].factor;
+    for(let i=0;i<count;i++){
+      const time=2+(i+.5)*27/count;
+      course.obstacles.push(saw(time*course.speed,71+5*(i%3),24));
+    }
+    continue;
+  }
+  let next=2,high=true;
+  course.obstacles.forEach((o,i)=>{
+    if(i<next||o.type!=='spikes')return;
+    course.obstacles[i]=high?saw(o.x+o.w/2,118,30,true):saw(o.x+o.w/2,44,25);
+    high=!high;
+    next=i+Math.max(3,5-course.world-Math.floor(2*i/course.obstacles.length));
+  });
+}
+
+function hitsSaw(p,o){
+  // Distance from the axle to the nearest point of the player's hitbox.
+  const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-16);
+  const dy=Math.max(0,Math.abs(p.y+SIZE/2-o.h)-SIZE/2+3);
+  return dx*dx+dy*dy<(o.w/2-3)**2;
+}
+
 function tapRate(p){
   const rates=flightPatterns[p.course.world];
   const stage=Math.floor(p.flightTicks*DT*rates.length/30);
@@ -113,7 +142,9 @@ function fly(p){
   // Charge controls clearance above the continuous row of spikes.
   p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.angle=.14-p.boost*2;
-  if(p.charge<=0)p.status='dead';
+  const saws=p.course.obstacles;
+  while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
+  if(p.charge<=0||(saws[p.head]&&hitsSaw(p,saws[p.head])))p.status='dead';
   else if(p.x>=p.course.end)p.status='won';
 }
 
@@ -143,7 +174,9 @@ function step(p,held){
   while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w<left) p.head++;
   for(let i=p.head;i<obstacles.length&&obstacles[i].x<right;i++){
     const o=obstacles[i];
-    if(o.type==='ceiling'){
+    if(o.type==='saw'){
+      if(hitsSaw(p,o))p.status='dead';
+    }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
       if(left>=o.x&&right<=o.x+o.w) floor=-Infinity;

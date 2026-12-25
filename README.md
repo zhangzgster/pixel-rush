@@ -2,7 +2,7 @@
 
 **[Play Bloc City](https://zhangzgster.github.io/pixel-rush/)**
 
-Jump over spikes, clear gaps, and land on platforms across 36 levels in three worlds. Each world’s last level swaps jumps for a jetpack flight above a field of spikes. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 14 characters, including ALIEN (500 coins), MONSTER (1,000), KNIGHT (10,000), and the purple-and-gold glowing VOID KING (50,000). Every finish pays out, including replays. Clear all 36 levels to earn the glowing Void Guardian. Starting with your next run, every level pays double coins with any character. Equip the Guardian in Shop → Characters for free.
+Jump over spikes, clear gaps, and land on platforms across 36 levels in three worlds. Follow the arrows on spinning saws. Stay on the ground under high saws and jump over low ones. Each world’s last level swaps jumps for a jetpack flight above spikes and airborne saws. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 14 characters, including ALIEN (500 coins), MONSTER (1,000), KNIGHT (10,000), and the purple-and-gold glowing VOID KING (50,000). Every finish pays out, including replays. Clear all 36 levels to earn the glowing Void Guardian. Starting with your next run, every level pays double coins with any character. Equip the Guardian in Shop → Characters for free.
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
