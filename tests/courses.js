@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -18,6 +18,24 @@ assert.equal(courses.length,36);
 for(const course of courses.filter(c=>!c.flight)) {
   assert.ok(course.obstacles.every(o=>o.w>0&&Number.isFinite(o.h)));
 
+  const traps=course.obstacles.filter(o=>o.type==='popSpike');
+  assert.ok(traps.length>=2,course.name);
+  for(const [i,trap] of traps.entries()){
+    if(i){
+      assert.ok(trap.trigger<traps[i-1].trigger);
+      assert.ok(trap.riseTime<traps[i-1].riseTime);
+    }
+    const center=trap.x+trap.w/2;
+    const p=freshRun(course);
+    p.x=center-(trap.trigger+DT)*course.speed;
+    assert.equal(popHeight(p,trap),0);
+    p.x=center-(trap.trigger-trap.riseTime/2)*course.speed;
+    assert.ok(popHeight(p,trap)>0&&popHeight(p,trap)<trap.h);
+    p.x=center-(trap.trigger-trap.riseTime-DT)*course.speed;
+    assert.equal(popHeight(p,trap),trap.h);
+    while(p.x<center&&p.status==='running')step(p,false);
+    assert.equal(p.status,'dead',course.name+' missed trap');
+  }
   const centers=course.obstacles.map(o=>(o.x+o.w/2)/course.speed);
   const gaps=centers.slice(1).map((time,i)=>time-centers[i]);
   const third=Math.floor(gaps.length/3);

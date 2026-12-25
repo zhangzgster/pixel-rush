@@ -115,6 +115,23 @@ for(const course of courses){
     high=!high;
     next=i+(course.world===0&&progress<.55?3:2);
   });
+  // Preserve the jump timing and leave the first two obstacles familiar.
+  const eligible=course.obstacles.filter((o,i)=>i>=2&&o.type==='spikes');
+  const count=Math.min(eligible.length,Math.max(2,Math.ceil(eligible.length/3)));
+  for(let i=0;i<count;i++){
+    const progress=i/Math.max(1,count-1);
+    const o=eligible[Math.round(progress*(eligible.length-1))];
+    o.x+=(o.w-64)/2;
+    Object.assign(o,{type:'popSpike',w:64,h:90+6*course.world,
+      trigger:.62-.23*progress,riseTime:.18-.11*progress});
+  }
+}
+
+// Each successive blade waits longer to spring and travels faster.
+function popHeight(p,o){
+  const seconds=(o.x+o.w/2-p.x)/p.course.speed;
+  const rise=Math.max(0,Math.min(1,(o.trigger-seconds)/o.riseTime));
+  return o.h*rise*(2-rise);
 }
 
 // Keep the path under overhead saws clear. Low saws and their flanking
@@ -242,6 +259,9 @@ function step(p,held){
     const o=obstacles[i];
     if(o.type==='saw'){
       if(hitsSaw(p,o))p.status='dead';
+    }else if(o.type==='popSpike'){
+      const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-13);
+      if(p.y+5<popHeight(p,o)-dx*2*o.h/o.w)p.status='dead';
     }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
@@ -268,4 +288,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight};

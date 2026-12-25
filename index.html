@@ -437,6 +437,23 @@ for(const course of courses){
     high=!high;
     next=i+(course.world===0&&progress<.55?3:2);
   });
+  // Preserve the jump timing and leave the first two obstacles familiar.
+  const eligible=course.obstacles.filter((o,i)=>i>=2&&o.type==='spikes');
+  const count=Math.min(eligible.length,Math.max(2,Math.ceil(eligible.length/3)));
+  for(let i=0;i<count;i++){
+    const progress=i/Math.max(1,count-1);
+    const o=eligible[Math.round(progress*(eligible.length-1))];
+    o.x+=(o.w-64)/2;
+    Object.assign(o,{type:'popSpike',w:64,h:90+6*course.world,
+      trigger:.62-.23*progress,riseTime:.18-.11*progress});
+  }
+}
+
+// Each successive blade waits longer to spring and travels faster.
+function popHeight(p,o){
+  const seconds=(o.x+o.w/2-p.x)/p.course.speed;
+  const rise=Math.max(0,Math.min(1,(o.trigger-seconds)/o.riseTime));
+  return o.h*rise*(2-rise);
 }
 
 // Keep the path under overhead saws clear. Low saws and their flanking
@@ -564,6 +581,9 @@ function step(p,held){
     const o=obstacles[i];
     if(o.type==='saw'){
       if(hitsSaw(p,o))p.status='dead';
+    }else if(o.type==='popSpike'){
+      const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-13);
+      if(p.y+5<popHeight(p,o)-dx*2*o.h/o.w)p.status='dead';
     }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
@@ -590,7 +610,7 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -1167,6 +1187,25 @@ function floorStrip(c,x,y,width,depth,tile,scroll=0,block=false){
   if(!block)rect(c,x,y+4*u,width,5*u,gradient(c,y+4*u,5*u,['#493dbeaa','#3929a300']));
   c.restore();
 }
+function popSpike(c,x,o,height){
+  const center=x+o.w/2;
+  glow(c,center,-8,54,'#ff791480');
+  if(height>0){
+    // Reveal a rigid blade from below the slot.
+    c.save();
+    c.beginPath();c.rect(x-2,-o.h-3,o.w+4,o.h+3);c.clip();
+    spike(c,x,o.h-height,o.w,o.h);
+    c.restore();
+  }else{
+    c.beginPath();
+    c.moveTo(center,-48);c.lineTo(center+21,-12);c.lineTo(center-21,-12);c.closePath();
+    c.fillStyle='#ffce38';c.fill();c.strokeStyle='#2c1033';c.lineWidth=3;c.stroke();
+    rect(c,center-3,-36,6,12,'#2c1033');rect(c,center-3,-22,6,5,'#2c1033');
+  }
+  rect(c,x-4,-9,o.w+8,9,'#230d30');
+  for(let i=0;i<6;i++)rect(c,x-1+12*i,-7,7,5,'#ffb62e');
+}
+
 function spike(c,x,y,w,h){
   function tri(inset,top,col){
     c.fillStyle=col;c.beginPath();c.moveTo(x+inset,y);c.lineTo(x+w*.5,y-top);c.lineTo(x+w-inset,y);c.fill();
@@ -2000,7 +2039,7 @@ function start(id=level){
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
-  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes and saws':'Jump over spikes and gaps and onto raised blocks. Follow the arrows to dodge saws');
+  world.setAttribute('aria-label',run.course.flight?'Tap rapidly to fly over spikes and saws':'Jump over spikes and gaps and onto raised blocks. Yellow warnings mark rising spikes. Follow the arrows to dodge saws');
   $('#hint').textContent=run.course.flight
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
     :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
@@ -2262,6 +2301,7 @@ function track(c){
     const x=o.x-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
+    if(o.type==='popSpike'){popSpike(c,x,o,popHeight(run,o));continue}
     if(o.type==='saw'){hoverSaw(c,x,o,sawHeight(run,o));continue}
     if(o.type==='ceiling'){ceiling(c,x,o.w,o.h);continue}
     if(o.type==='gap'){

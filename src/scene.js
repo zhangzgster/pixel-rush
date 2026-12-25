@@ -272,6 +272,25 @@ function floorStrip(c,x,y,width,depth,tile,scroll=0,block=false){
   if(!block)rect(c,x,y+4*u,width,5*u,gradient(c,y+4*u,5*u,['#493dbeaa','#3929a300']));
   c.restore();
 }
+function popSpike(c,x,o,height){
+  const center=x+o.w/2;
+  glow(c,center,-8,54,'#ff791480');
+  if(height>0){
+    // Reveal a rigid blade from below the slot.
+    c.save();
+    c.beginPath();c.rect(x-2,-o.h-3,o.w+4,o.h+3);c.clip();
+    spike(c,x,o.h-height,o.w,o.h);
+    c.restore();
+  }else{
+    c.beginPath();
+    c.moveTo(center,-48);c.lineTo(center+21,-12);c.lineTo(center-21,-12);c.closePath();
+    c.fillStyle='#ffce38';c.fill();c.strokeStyle='#2c1033';c.lineWidth=3;c.stroke();
+    rect(c,center-3,-36,6,12,'#2c1033');rect(c,center-3,-22,6,5,'#2c1033');
+  }
+  rect(c,x-4,-9,o.w+8,9,'#230d30');
+  for(let i=0;i<6;i++)rect(c,x-1+12*i,-7,7,5,'#ffb62e');
+}
+
 function spike(c,x,y,w,h){
   function tri(inset,top,col){
     c.fillStyle=col;c.beginPath();c.moveTo(x+inset,y);c.lineTo(x+w*.5,y-top);c.lineTo(x+w-inset,y);c.fill();
