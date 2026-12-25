@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,forkAhead,passageCenter,routeCenter,passageHalf}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -150,6 +150,27 @@ for(const course of courses){
 // Every combination must enter the selected passage, rejoin and finish.
 for(const course of courses.filter(c=>c.flight)){
   const lanes=course.world===2?[1,2,-1]:[1,-1];
+  for(const [index,passages] of course.passages.entries()){
+    if(!course.world){assert.deepEqual(passages,{});continue}
+    const patterns=new Set();
+    for(const lane of lanes){
+      const hazards=passages[lane];
+      patterns.add(hazards.map(o=>o.type+o.side).join(','));
+      assert.ok(hazards.some(o=>o.type==='spike')&&hazards.some(o=>o.type==='saw'));
+      for(const o of hazards){
+        const p=freshRun(course);
+        p.x=o.x;
+        assert.ok(passageHalf(course,p.x)>=60);
+        const center=routeCenter(course,index,lane,p.x);
+        const contact=o.type==='saw'?routeSawY(p,o)-o.side*20:o.tip;
+        p.routeY=contact-22;
+        assert.ok(hitsPassageObstacle(p,o));
+        p.routeY=center-22-o.side*20;
+        assert.ok(!hitsPassageObstacle(p,o));
+      }
+    }
+    assert.equal(patterns.size,lanes.length);
+  }
   for(const a of lanes)for(const b of lanes)for(const c of lanes){
     const choices=[a,b,c],p=freshRun(course);
     let seen=0;

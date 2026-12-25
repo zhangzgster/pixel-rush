@@ -75,7 +75,9 @@ function resize(){
     c.setTransform(dpr,0,0,dpr,0,0);
   }
   // Keep enough track visible to react in portrait and wide windows.
-  scale=Math.min(H/660,W/665);ground=Math.round(.685*H);px=W*(W<H?.163:.203);
+  const wideRoutes=courses[level].flight&&courses[level].world;
+  scale=Math.min(H/(wideRoutes?770:660),W/665);
+  ground=Math.round((wideRoutes?.635:.685)*H);px=W*(W<H?.163:.203);
   prepareSky(W,H,level);lastSky=-1;
   render();
 }
@@ -222,7 +224,7 @@ function result(){
     !won?'Retry':run.course.flight?'Play again':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
+  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+

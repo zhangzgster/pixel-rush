@@ -458,7 +458,9 @@ function drawPassages(c,p,left,right){
       c.lineWidth=lane===-1?9:6;c.strokeStyle=lane===-1?'#642565':'#151536';
       c.stroke(top);c.stroke(base);
       c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
+      const hazards=course.passages[index][lane]||[];
       for(let dx=28;dx<width;dx+=86){
+        if(hazards.some(o=>Math.abs(o.x-start-dx)<38))continue;
         const y=-routeCenter(course,index,lane,start+dx);
         const slope=routeCenter(course,index,lane,start+dx-5)-routeCenter(course,index,lane,start+dx+5);
         c.save();c.translate(dx,y);c.rotate(Math.atan2(slope,10));
@@ -467,6 +469,16 @@ function drawPassages(c,p,left,right){
         c.strokeStyle=color;c.lineWidth=5;
         c.beginPath();c.moveTo(-7,-10);c.lineTo(4,0);c.lineTo(-7,10);c.stroke();
         c.restore();
+      }
+      for(const o of hazards){
+        const dx=o.x-start;
+        if(o.type==='saw'){
+          hoverSaw(c,dx-o.w/2,o,routeSawY(p,o));
+        }else{
+          c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
+          spike(c,-o.w/2,0,o.w,Math.abs(o.wall-o.tip));
+          c.restore();
+        }
       }
       if(index===p.fork&&forkAhead(p)){
         c.save();c.translate(-34,-a);c.rotate(lane===2?0:-lane*Math.PI/2);

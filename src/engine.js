@@ -102,12 +102,12 @@ function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
 function passageCenter(course,x,lane){
-  if(lane===1)return 282;
-  if(lane===-1)return -57;
+  if(lane===1)return course.world?310:282;
+  if(lane===-1)return course.world?-76:-57;
   return (42+passageRoof(course,x))/2;
 }
 function passageHalf(course,x){
-  return course.world===2?38+(passageRoof(course,x)-190)/20:46;
+  return course.world===2?61+(passageRoof(course,x)-190)/28:course.world?68:46;
 }
 function routeCenter(course,index,lane,x){
   const u=Math.max(0,Math.min(1,(x/course.speed-forks[index])/passageLength));
@@ -117,6 +117,46 @@ function routeCenter(course,index,lane,x){
     lane===-1?-wave*(5+8*Math.cos(4*Math.PI*u+phase)):
     9*wave*Math.sin(2*Math.PI*u+phase);
   return passageCenter(course,x,lane)+bend;
+}
+// Positive sides hang from the roof, negative sides rise from the floor.
+// Keep the split and merge ramps clear so each route can be entered safely.
+const routePatterns={
+  1:[['saw',1],['spike',-1],['saw',1],['spike',1]],
+  2:[['spike',1],['saw',-1],['spike',-1],['saw',1]],
+  '-1':[['spike',-1],['saw',1],['spike',-1],['saw',-1]]
+};
+for(const course of courses.filter(c=>c.flight)){
+  course.passages=forks.map((start,index)=>{
+    const lanes={};
+    if(!course.world)return lanes;
+    const times=course.world===1?[.36,.88,1.4]:[.27,.67,1.07,1.47];
+    for(const lane of course.world===1?[1,-1]:[1,2,-1]){
+      lanes[lane]=times.map((time,i)=>{
+        const [type,side]=routePatterns[lane][(i+index)%times.length];
+        const x=(start+time+.035*Math.sin(index*2+i+lane))*course.speed;
+        const wall=routeCenter(course,index,lane,x)+side*passageHalf(course,x);
+        const gap=(course.world===1?31:29)-index-(side===-1&&type==='spike'?3:0);
+        const tip=passageCenter(course,x,lane)+side*gap;
+        return {type,side,x,wall,tip,w:type==='saw'?40:50,passUnder:side===1};
+      });
+    }
+    return lanes;
+  });
+}
+function routeSawY(p,o){
+  const phase=(p.x-o.x)/p.course.speed;
+  return o.tip+o.side*(o.w/2+4*Math.sin(phase*9+o.x*.01));
+}
+function hitsPassageObstacle(p,o){
+  const dx=Math.max(0,Math.abs(p.x-o.x)-15);
+  if(dx>=o.w/2)return false;
+  const y=p.routeY+SIZE/2;
+  if(o.type==='saw'){
+    const dy=Math.max(0,Math.abs(y-routeSawY(p,o))-19);
+    return dx*dx+dy*dy<(o.w/2-2)**2;
+  }
+  const edge=o.tip+(o.wall-o.tip)*dx*2/o.w;
+  return (y-edge)*o.side+18>0;
 }
 function rampMix(elapsed){
   const t=Math.max(0,Math.min(1,(elapsed+.45)/.36,(passageLength+.5-elapsed)/.4));
@@ -298,7 +338,11 @@ function routeFlight(p,rate){
     p.routeY+=p.routeV*DT;
     const center=routeCenter(p.course,p.fork,p.lane,p.x);
     const offset=p.routeY+SIZE/2-center;
-    if(Math.abs(offset)>passageHalf(p.course,p.x)-SIZE/2+2){
+    const hazards=p.course.passages[p.fork][p.lane];
+    const hit=hazards?.find(o=>hitsPassageObstacle(p,o));
+    if(hit){
+      p.hitHazard=hit.type;p.status='dead';
+    }else if(Math.abs(offset)>passageHalf(p.course,p.x)-SIZE/2+2){
       p.hitRail=true;p.status='dead';
     }
   }
@@ -405,4 +449,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,passageCenter,routeCenter,passageHalf};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
