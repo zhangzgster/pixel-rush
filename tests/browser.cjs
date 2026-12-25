@@ -314,6 +314,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      if(w===2){
        assert.ok(await p.locator('.guardianPrize').isVisible());
        const coins=(await getSave()).coins;
+       assert.equal(coins,10720);
+       assert.equal(await p.textContent('.earned'),'+1500');
+       assert.match(await p.textContent('.guardianPrize'),/2× coins/);
        await click('#openStore');await click('.guardian');
        await click('#trails');await click('.voidTrail');
        assert.equal((await getSave()).trailId,11);
@@ -349,6 +352,16 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    await p.reload();await click('#shop');
    assert.ok(await p.locator('.guardian').isEnabled());
+   await click('#close');
+   assert.equal((await getSave()).selected,0);
+   await click('#dots button:first-child');
+   assert.equal(await p.textContent('#info strong'),'+602×');
+   const beforeBonus=(await getSave()).coins;
+   await click('#play');await finish(0);
+   assert.equal(await p.textContent('.earned'),'+602×');
+   assert.equal((await getSave()).coins,beforeBonus+60);
+   assert.equal(await p.evaluate(()=>window.events.filter(e=>e.name==='earn_virtual_currency').at(-1).value),60);
+   await click('#levels');await click('#shop');
    await click('.guardian');await click('#close');
    assert.ok((await getSave()).level<12);
    assert.equal((await getSave()).trailId,1);

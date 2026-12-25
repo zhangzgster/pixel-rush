@@ -37,6 +37,12 @@ function syncGuardian(){
   return complete&&!owned;
 }
 syncGuardian();
+function levelReward(course){
+  return course.reward*(save.owned.includes(guardianId)?2:1);
+}
+function rewardLabel(course,amount){
+  return icon('coin')+'+'+amount+(amount>course.reward?'<small class="doubleCoins">2×</small>':'');
+}
 // Older saves could select any world. Keep their records and resume at the first gap.
 if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
 function persist(){
@@ -117,7 +123,7 @@ function lobby(id=level){
   let bars='';
   for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<Math.min(4,course.world+(course.slot<2?2:course.slot<4?3:4))?1:.24)+'"></b>';
   $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][course.slot]);
-  $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+icon('coin')+'+'+course.reward+'</strong>';
+  $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+rewardLabel(course,levelReward(course))+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
   $('#dots').replaceChildren();
@@ -198,11 +204,11 @@ function result(){
   const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
   const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
     !won?'Retry':run.course.flight?'Play again':'Next level';
-  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
+  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':'Tap faster to keep your charge up.')+'</p>':'';
   show('result',title(won?'Complete':'Crashed')+
-    (won?'<div class="earned">'+icon('coin')+'+'+run.course.reward+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
+    (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
@@ -260,7 +266,7 @@ function populate(){
       b.classList.add('guardian');
       b.disabled=!owned;
       b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
-        (owned?'All worlds cleared':'Clear all 36 levels')+'</small></strong><span>'+
+        (owned?'2× coins active':'Clear all 36 for 2× coins')+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
       b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 36 levels cleared'));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
@@ -322,10 +328,12 @@ function update(){
       const firstClear=save.best[level]!==100;
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
+        // Pay the advertised amount before unlocking the bonus for future runs.
+        run.payout=levelReward(run.course);
         run.guardianEarned=firstClear&&syncGuardian();
         run.unlockedNext=firstClear&&run.course.world+1<worlds.length&&unlocked(run.course.world+1);
-        recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.course.reward,level_name:run.course.name});
-        save.coins+=run.course.reward;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);
+        recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.payout,level_name:run.course.name});
+        save.coins+=run.payout;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);
       }else burst(run.x,run.y+22,42,[cast[save.selected][2],'white',cast[save.selected][3]]);
       persist();retryTime=.4;
     }

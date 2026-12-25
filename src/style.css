@@ -232,6 +232,7 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 
 #storeNote:empty{display:none}
 .guardianPrize{color:#91fff8;font-size:19px;text-shadow:0 0 12px #bd58ff}
+.doubleCoins{background:#641bad;color:#fff;border:1px solid #ca90ff;border-radius:.45em;font-size:.73em;padding:.15em .3em;line-height:1;text-shadow:0 1px #260740}
 .grid.characters .guardian{
  grid-column:1/-1;flex-direction:row;gap:1em;justify-content:center;
  background:radial-gradient(ellipse at 30% 120%,#7036ba,transparent 61%),linear-gradient(115deg,#141137,#32105d,#151038);
