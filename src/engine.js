@@ -193,7 +193,10 @@ function moveInVault(p){
   for(const [i,saw] of course.vaultSaws.entries())room.saws[i]=patrolPoint(saw,phase);
   if(room.saws.some(o=>touches(o,24)))p.vaultExit='Saw hit';
   else if(course.vaultSpikes.some(o=>touches(o,22)))p.vaultExit='Spike hit';
-  if(p.vaultExit)return leaveVault(p);
+  if(p.vaultExit){
+    p.collected.clear();
+    return leaveVault(p);
+  }
   for(const coin of p.course.pickups){
     if(!p.collected.has(coin)&&touches(coin,27))p.collected.add(coin);
   }

@@ -27,7 +27,7 @@ The published GitHub Pages game uses Google Analytics for Firebase in the [pixel
 | `world_select` | World picked from the Worlds menu |
 | `level_start` | Each attempt, including retries |
 | `level_end` | Wins (success 1) and crashes (success 0), with progress percentage |
-| `earn_virtual_currency` | Coins awarded per completion |
+| `earn_virtual_currency` | Coins awarded on level completion or safe vault exit |
 | `shop_open` | Visits to the shop |
 | `spend_virtual_currency` | Coins spent on a character or trail, excluding re-equips |
 
@@ -57,7 +57,7 @@ Your browser stores coins, characters, best scores, and settings locally. The ho
 
 ## Secret vaults
 
-Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and tap again inside the ring at the top of a jump. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in World 3. A hit or timeout sends you back with all coins collected so far. Choose Return to level or press Enter to leave early. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Each pickup goes straight into your wallet, even if you crash later. Owning Void Guardian doubles pickups and level payouts.
+Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and tap again inside the ring at the top of a jump. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in World 3. A spike or saw hit forfeits every coin from this visit, including the Void Guardian bonus. Coins already in your wallet are safe. Choose Save & return or press Enter to bank your coins early. When time runs out, the game banks your coins automatically. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Owning Void Guardian doubles pickups and level payouts.
 
 ## Rapid-tap finales
 

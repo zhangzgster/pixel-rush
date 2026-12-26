@@ -328,7 +328,7 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
   <div id="vaultTitle"></div>
   <div id="vaultStats"><span id="vaultTimer" role="timer"></span><span id="vaultCount"></span></div>
   <div id="vaultHint"></div>
-  <button class="primary" id="leaveVault">Return to level</button>
+  <button class="primary" id="leaveVault">Save &amp; return</button>
 </section>
 <div id="vaultResult" role="status" hidden></div>
 <section id="hud" hidden>
@@ -543,7 +543,10 @@ function moveInVault(p){
   for(const [i,saw] of course.vaultSaws.entries())room.saws[i]=patrolPoint(saw,phase);
   if(room.saws.some(o=>touches(o,24)))p.vaultExit='Saw hit';
   else if(course.vaultSpikes.some(o=>touches(o,22)))p.vaultExit='Spike hit';
-  if(p.vaultExit)return leaveVault(p);
+  if(p.vaultExit){
+    p.collected.clear();
+    return leaveVault(p);
+  }
   for(const coin of p.course.pickups){
     if(!p.collected.has(coin)&&touches(coin,27))p.collected.add(coin);
   }
@@ -2596,13 +2599,13 @@ function progress(){
       $('#vaultHint').textContent=matchMedia('(pointer:coarse)').matches?'Tap or drag to move':'Click to move · WASD or arrows';
     }
     const remaining=run.course.vaultSeconds/DT-run.room.ticks;
-    const timer=$('#vaultTimer'),label=(Math.ceil(remaining*DT*10)/10).toFixed(1)+'s';
+    const timer=$('#vaultTimer'),label=(Math.ceil(remaining/(.1/DT))/10).toFixed(1)+'s';
     if(timer.textContent!==label)timer.textContent=label;
     timer.classList.toggle('low',remaining<=3/DT);
     const count=run.collected.size,total=run.course.pickups.length;
-    const tally=count+' / '+total+'   ·   +'+run.bonus+' coins';
+    const tally=count+' / '+total+'   ·   '+vaultValue(count)+' at risk';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
-    if(count===total)$('#vaultHint').textContent='All coins collected!';
+    if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
     return pct;
   }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
@@ -2769,6 +2772,16 @@ function burst(x,y,n,colors,power=1){
   for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*450*power,vy:(Math.random()-.75)*480*power,
      life:.28+Math.random()*.42,s:3+Math.random()*8,color:colors[i%colors.length]});
 }
+function vaultValue(count){
+  return count*(save.owned.includes(guardianId)?2:1);
+}
+// Only a safe exit commits the vault haul to the wallet and analytics.
+function bankVault(){
+  const value=vaultValue(run.collected.size);
+  if(!value||run.bonus)return;
+  run.bonus=value;save.coins+=value;persist();wallet();
+  recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
+}
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room;
@@ -2776,19 +2789,17 @@ function update(){
     if(inVault&&!run.room){
       release();
       $('#vault').hidden=true;$('#hud').hidden=false;
-      $('#vaultResult').textContent=run.vaultExit+' · +'+run.bonus+' coins saved';
+      const lost=vaultValue(before-run.collected.size);
+      bankVault();
+      const amount=lost||run.bonus;
+      $('#vaultResult').textContent=run.vaultExit+' · '+amount+(amount===1?' coin':' coins')+(lost?' lost':run.bonus?' saved':'');
       $('#vaultResult').hidden=false;
       run.feedbackTicks=Math.round(1.25/DT);
-      effect('crash');
+      effect(run.bonus?'reward':'crash');
       return;
     }
     if(run.feedbackTicks&&!--run.feedbackTicks)$('#vaultResult').hidden=true;
-    if(run.collected.size>before){
-      const value=(run.collected.size-before)*(save.owned.includes(guardianId)?2:1);
-      run.bonus+=value;save.coins+=value;persist();wallet();
-      recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
-      effect('tap');
-    }
+    if(run.collected.size>before)effect('tap');
     if(run.room)return;
     if(run.jumped&&run.status==='running')effect('jump');
     if(!save.reduced){
@@ -2996,7 +3007,7 @@ function aimRoom(e){
 $('#vaultTitle').innerHTML=letters('Secret Vault','#ffdf65');
 $('#leaveVault').onclick=()=>{
   if(mode!=='play'||!run.room)return;
-  release();leaveVault(run);accum=0;last=performance.now();
+  release();leaveVault(run);bankVault();accum=0;last=performance.now();
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=false;
   effect('tap');progress();render();
 };

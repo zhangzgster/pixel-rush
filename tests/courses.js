@@ -335,6 +335,7 @@ for(const course of courses){
   for(const hit of ['Spike hit','Saw hit']){
     const trap=freshRun(course);
     enterVault(trap);
+    trap.collected.add(course.pickups[0]);
     const start=trap.room.saws[0];
     step(trap,false);
     assert.notDeepEqual(trap.room.saws[0],start);
@@ -342,6 +343,7 @@ for(const course of courses){
     step(trap,false);
     assert.equal(trap.room,null);
     assert.equal(trap.vaultExit,hit);
+    assert.equal(trap.collected.size,0);
     assert.equal(trap.status,'running');
   }
   if(course.airRing){

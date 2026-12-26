@@ -62,7 +62,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await snap('locked');await click('#close');
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8').replace('})();\n</script>',`
-     window.gameTest={update,render,modal,save,sounds,
+     window.gameTest={update,render,modal,save,sounds,enterVault,progress,
        sweepVault(){
          progress();
          for(const radius of [.49,1])for(let i=0;i<=32;i++){
@@ -420,6 +420,30 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      render();
    });
    await snap('saw');
+   // World 1 coins stay provisional until the player exits safely.
+   for(const exit of ['Spike hit','Saw hit','Time up']){
+     await p.evaluate(()=>{
+       const s=window.gameTest.save;
+       s.level=0;s.best.fill(100);s.coins=77;
+       localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+     });
+     await p.reload();await click('#play');
+     const outcome=await p.evaluate(exit=>{
+       const {run,update,save,enterVault,progress}=window.gameTest;
+       enterVault(run);progress();
+       const timer=document.querySelector('#vaultTimer').textContent;
+       run.room.target=run.course.pickups[0];
+       while(run.room.target)update();
+       const pending=[run.collected.size,save.coins,JSON.parse(localStorage.getItem('pixel-rush-save-1')).coins];
+       if(exit==='Spike hit')Object.assign(run.room,run.course.vaultSpikes[0]);
+       if(exit==='Saw hit')Object.assign(run.room,run.room.saws[0]);
+       for(let i=0;i<1800&&run.room;i++)update();
+       return [timer,pending,run.vaultExit,run.bonus,save.coins];
+     },exit);
+     const earned=exit==='Time up'?2:0;
+     assert.deepEqual(outcome,['15.0s',[1,77,77],exit,earned,77+earned]);
+     await p.reload();assert.equal((await getSave()).coins,77+earned);
+   }
    for(const guardian of [false,true]){
      await p.evaluate(complete=>{
        const s=window.gameTest.save;
