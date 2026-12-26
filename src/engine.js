@@ -171,13 +171,15 @@ function leaveVault(p){
     p.vy=p.lift=0;p.charge=100;
   }
 }
+function failVault(p,reason){
+  p.vaultExit=reason;
+  p.collected.clear();
+  leaveVault(p);
+}
 function moveInVault(p){
   const {room,course}=p;
   room.ticks++;
-  if(room.ticks>=course.vaultSeconds/DT){
-    p.vaultExit='Time up';
-    return leaveVault(p);
-  }
+  if(room.ticks>=course.vaultSeconds/DT)return failVault(p,'Time up');
   const dx=room.target?room.target.x-room.x:room.dx;
   const dy=room.target?room.target.y-room.y:room.dy;
   const distance=Math.hypot(dx,dy);
@@ -191,12 +193,8 @@ function moveInVault(p){
   const phase=room.ticks*DT*course.patrolSpeed;
   const touches=(o,r)=>Math.hypot(o.x-room.x,o.y-room.y)<r;
   for(const [i,saw] of course.vaultSaws.entries())room.saws[i]=patrolPoint(saw,phase);
-  if(room.saws.some(o=>touches(o,24)))p.vaultExit='Saw hit';
-  else if(course.vaultSpikes.some(o=>touches(o,22)))p.vaultExit='Spike hit';
-  if(p.vaultExit){
-    p.collected.clear();
-    return leaveVault(p);
-  }
+  if(room.saws.some(o=>touches(o,24)))return failVault(p,'Saw hit');
+  if(course.vaultSpikes.some(o=>touches(o,22)))return failVault(p,'Spike hit');
   for(const coin of p.course.pickups){
     if(!p.collected.has(coin)&&touches(coin,27))p.collected.add(coin);
   }

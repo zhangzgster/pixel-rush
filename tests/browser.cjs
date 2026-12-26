@@ -438,11 +438,14 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        if(exit==='Spike hit')Object.assign(run.room,run.course.vaultSpikes[0]);
        if(exit==='Saw hit')Object.assign(run.room,run.room.saws[0]);
        for(let i=0;i<1800&&run.room;i++)update();
-       return [timer,pending,run.vaultExit,run.bonus,save.coins];
+       const x=run.x;
+       update();
+       return [timer,pending,run.vaultExit,run.bonus,save.coins,run.x>x,
+         document.querySelector('#vault').hidden,document.querySelector('#hud').hidden,
+         document.querySelector('#vaultResult').textContent];
      },exit);
-     const earned=exit==='Time up'?2:0;
-     assert.deepEqual(outcome,['15.0s',[1,77,77],exit,earned,77+earned]);
-     await p.reload();assert.equal((await getSave()).coins,77+earned);
+     assert.deepEqual(outcome,['15.0s',[1,77,77],exit,0,77,true,true,false,exit+' · 2 coins lost']);
+     await p.reload();assert.equal((await getSave()).coins,77);
    }
    for(const guardian of [false,true]){
      await p.evaluate(complete=>{

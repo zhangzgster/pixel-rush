@@ -185,7 +185,8 @@ function progress(){
     const count=run.collected.size,total=run.course.pickups.length;
     const tally=count+' / '+total+'   ·   '+vaultValue(count)+' at risk';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
-    if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
+    if(remaining<=3/DT)$('#vaultHint').textContent='Save before time runs out!';
+    else if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
     return pct;
   }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
@@ -369,13 +370,11 @@ function update(){
     if(inVault&&!run.room){
       release();
       $('#vault').hidden=true;$('#hud').hidden=false;
-      const lost=vaultValue(before-run.collected.size);
-      bankVault();
-      const amount=lost||run.bonus;
-      $('#vaultResult').textContent=run.vaultExit+' · '+amount+(amount===1?' coin':' coins')+(lost?' lost':run.bonus?' saved':'');
+      const lost=vaultValue(before);
+      $('#vaultResult').textContent=run.vaultExit+(lost?' · '+lost+(lost===1?' coin lost':' coins lost'):'');
       $('#vaultResult').hidden=false;
       run.feedbackTicks=Math.round(1.25/DT);
-      effect(run.bonus?'reward':'crash');
+      effect('crash');
       return;
     }
     if(run.feedbackTicks&&!--run.feedbackTicks)$('#vaultResult').hidden=true;

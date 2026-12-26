@@ -521,13 +521,15 @@ function leaveVault(p){
     p.vy=p.lift=0;p.charge=100;
   }
 }
+function failVault(p,reason){
+  p.vaultExit=reason;
+  p.collected.clear();
+  leaveVault(p);
+}
 function moveInVault(p){
   const {room,course}=p;
   room.ticks++;
-  if(room.ticks>=course.vaultSeconds/DT){
-    p.vaultExit='Time up';
-    return leaveVault(p);
-  }
+  if(room.ticks>=course.vaultSeconds/DT)return failVault(p,'Time up');
   const dx=room.target?room.target.x-room.x:room.dx;
   const dy=room.target?room.target.y-room.y:room.dy;
   const distance=Math.hypot(dx,dy);
@@ -541,12 +543,8 @@ function moveInVault(p){
   const phase=room.ticks*DT*course.patrolSpeed;
   const touches=(o,r)=>Math.hypot(o.x-room.x,o.y-room.y)<r;
   for(const [i,saw] of course.vaultSaws.entries())room.saws[i]=patrolPoint(saw,phase);
-  if(room.saws.some(o=>touches(o,24)))p.vaultExit='Saw hit';
-  else if(course.vaultSpikes.some(o=>touches(o,22)))p.vaultExit='Spike hit';
-  if(p.vaultExit){
-    p.collected.clear();
-    return leaveVault(p);
-  }
+  if(room.saws.some(o=>touches(o,24)))return failVault(p,'Saw hit');
+  if(course.vaultSpikes.some(o=>touches(o,22)))return failVault(p,'Spike hit');
   for(const coin of p.course.pickups){
     if(!p.collected.has(coin)&&touches(coin,27))p.collected.add(coin);
   }
@@ -2605,7 +2603,8 @@ function progress(){
     const count=run.collected.size,total=run.course.pickups.length;
     const tally=count+' / '+total+'   ·   '+vaultValue(count)+' at risk';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
-    if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
+    if(remaining<=3/DT)$('#vaultHint').textContent='Save before time runs out!';
+    else if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
     return pct;
   }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
@@ -2789,13 +2788,11 @@ function update(){
     if(inVault&&!run.room){
       release();
       $('#vault').hidden=true;$('#hud').hidden=false;
-      const lost=vaultValue(before-run.collected.size);
-      bankVault();
-      const amount=lost||run.bonus;
-      $('#vaultResult').textContent=run.vaultExit+' · '+amount+(amount===1?' coin':' coins')+(lost?' lost':run.bonus?' saved':'');
+      const lost=vaultValue(before);
+      $('#vaultResult').textContent=run.vaultExit+(lost?' · '+lost+(lost===1?' coin lost':' coins lost'):'');
       $('#vaultResult').hidden=false;
       run.feedbackTicks=Math.round(1.25/DT);
-      effect(run.bonus?'reward':'crash');
+      effect('crash');
       return;
     }
     if(run.feedbackTicks&&!--run.feedbackTicks)$('#vaultResult').hidden=true;

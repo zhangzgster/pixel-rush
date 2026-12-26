@@ -322,12 +322,18 @@ for(const course of courses){
   assert.equal(retry.collected.size,0);
   const idle=freshRun(course);
   enterVault(idle);
+  idle.collected=new Set(course.pickups);
   const limit=[15,12,10][course.world]/DT;
   for(let i=1;i<limit;i++)step(idle,false);
   assert.equal(idle.room.ticks,limit-1);
   step(idle,false);
   assert.equal(idle.room,null);
   assert.equal(idle.vaultExit,'Time up');
+  assert.equal(idle.collected.size,0);
+  assert.equal(idle.status,'running');
+  const resumedAt=idle.x;
+  step(idle,false);
+  assert.ok(idle.x>resumedAt);
   if(course.id){
     assert.ok(course.patrolSpeed>courses[course.id-1].patrolSpeed);
     assert.ok(course.vaultSpikes.length>=courses[course.id-1].vaultSpikes.length);
