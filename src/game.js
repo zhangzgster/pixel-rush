@@ -117,7 +117,7 @@ function lobby(id=level){
   if(!unlocked(courses[id].world))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
-  $('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
+  $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
   $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
@@ -147,7 +147,7 @@ function start(id=level){
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
-  $('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
+  $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -178,6 +178,10 @@ function progress(){
       $('#hud').hidden=true;$('#vault').hidden=false;
       $('#vaultHint').textContent=matchMedia('(pointer:coarse)').matches?'Tap or drag to move':'Click to move · WASD or arrows';
     }
+    const remaining=run.course.vaultSeconds/DT-run.room.ticks;
+    const timer=$('#vaultTimer'),label=(Math.ceil(remaining*DT*10)/10).toFixed(1)+'s';
+    if(timer.textContent!==label)timer.textContent=label;
+    timer.classList.toggle('low',remaining<=3/DT);
     const count=run.collected.size,total=run.course.pickups.length;
     const tally=count+' / '+total+'   ·   +'+run.bonus+' coins';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
@@ -350,8 +354,18 @@ function burst(x,y,n,colors,power=1){
 }
 function update(){
   if(mode==='play'){
-    const before=run.collected.size;
+    const before=run.collected.size,inVault=!!run.room;
     step(run,held);
+    if(inVault&&!run.room){
+      release();
+      $('#vault').hidden=true;$('#hud').hidden=false;
+      $('#vaultResult').textContent=run.vaultExit+' · +'+run.bonus+' coins saved';
+      $('#vaultResult').hidden=false;
+      run.feedbackTicks=Math.round(1.25/DT);
+      effect('crash');
+      return;
+    }
+    if(run.feedbackTicks&&!--run.feedbackTicks)$('#vaultResult').hidden=true;
     if(run.collected.size>before){
       const value=(run.collected.size-before)*(save.owned.includes(guardianId)?2:1);
       run.bonus+=value;save.coins+=value;persist();wallet();
@@ -566,7 +580,7 @@ $('#vaultTitle').innerHTML=letters('Secret Vault','#ffdf65');
 $('#leaveVault').onclick=()=>{
   if(mode!=='play'||!run.room)return;
   release();leaveVault(run);accum=0;last=performance.now();
-  $('#vault').hidden=true;$('#hud').hidden=false;
+  $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=false;
   effect('tap');progress();render();
 };
 world.addEventListener('pointermove',e=>{

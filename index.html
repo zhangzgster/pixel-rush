@@ -291,9 +291,13 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #vault{position:absolute;inset:0;pointer-events:none;text-align:center;font-size:clamp(13px,2.6dvh,23px);text-shadow:0 2px 3px #070427}
 #vault>*{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap}
 #vaultTitle{top:calc(50% - min(31dvh,35vw) - 11dvh);height:min(6.5dvh,10vw)}
-#vaultCount{top:calc(50% - min(31dvh,35vw) - 4dvh);color:#ffdf65}
+#vaultStats{display:flex;align-items:center;gap:1em;top:calc(50% - min(31dvh,35vw) - 4dvh);color:#ffdf65}
 #vaultHint{top:calc(50% + min(31dvh,35vw) + 3.5dvh)}
 #leaveVault{pointer-events:auto;top:calc(50% + min(31dvh,35vw) + 11dvh);height:clamp(32px,7dvh,60px);padding:0 1.4em;font-size:.94em}
+
+#vaultTimer{font-variant-numeric:tabular-nums;color:var(--mint);background:#100c32;border:2px solid currentColor;border-radius:9px;min-width:4em;padding:.12em .4em}
+#vaultTimer.low{color:#ff718a}
+#vaultResult{position:absolute;pointer-events:none;top:23%;left:50%;transform:translateX(-50%);background:#180d37ed;border:2px solid #ff718a;border-radius:10px;padding:.45em .9em;color:#ffe488;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -322,10 +326,11 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 </section>
 <section id="vault" hidden>
   <div id="vaultTitle"></div>
-  <div id="vaultCount"></div>
+  <div id="vaultStats"><span id="vaultTimer" role="timer"></span><span id="vaultCount"></span></div>
   <div id="vaultHint"></div>
   <button class="primary" id="leaveVault">Return to level</button>
 </section>
+<div id="vaultResult" role="status" hidden></div>
 <section id="hud" hidden>
   <div id="runInfo"></div>
   <div class="progress"><div id="fill"></div></div><span id="pct"></span>
@@ -454,14 +459,23 @@ function placeSecret(course){
   course.ringRadius=28-13*difficulty;
   course.revealTime=.92-.44*difficulty;
   const count=course.flight?12+8*course.world:15+10*course.world;
-  // Three rings around a clear spawn. The room stays fixed while you explore.
+  // Leave space between the coin rings for patrols and stationary spikes.
+  course.vaultSeconds=[15,12,10][course.world];
+  course.patrolSpeed=1.6+1.9*difficulty;
+  const outer=course.world?.84:.74;
+  course.vaultSaws=[{radius:outer,angle:0}];
+  if(course.world)course.vaultSaws.push({radius:.52,angle:Math.PI});
+  if(course.world===2)course.vaultSaws.push({radius:outer,angle:Math.PI});
+  const traps=[[1.55,outer],[-1.6,outer],[.83,outer],[-2.35,outer],
+    [1.17,.52],[-.22,.52],[2.31,outer],[-1.88,.52]];
+  course.vaultSpikes=traps.slice(0,2+Math.floor(course.id/5.5)).map(([angle,r])=>vaultPoint(r,angle));
   course.pickups=[];
-  const rings=count>=25?[6,10,count-16]:[5,count-5];
+  const rings=course.world?(count===20?[5,7,8]:[6,10,count-16]):[5,count-5];
   rings.forEach((total,ring)=>{
     const radius=rings.length===2?[.49,1][ring]:[.36,.68,1][ring];
     for(let i=0;i<total;i++){
       const angle=2*Math.PI*(i+.5*ring)/total+course.id*.35;
-      course.pickups.push({x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)});
+      course.pickups.push(vaultPoint(radius,angle));
     }
   });
   if(course.flight){
@@ -486,9 +500,15 @@ function insideRing(p){
   const dy=(p.y+SIZE/2-138)/ringRadius;
   return dx*dx+dy*dy<1;
 }
+function vaultPoint(radius,angle){
+  return {x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)};
+}
+function patrolPoint(saw,phase){
+  return vaultPoint(saw.radius,saw.angle+.56*Math.sin(phase+saw.angle));
+}
 function enterVault(p){
   p.visited=true;
-  p.room={x:vaultWidth/2,y:vaultHeight/2,target:null,dx:0,dy:0};
+  p.room={ticks:0,saws:p.course.vaultSaws.map(s=>patrolPoint(s,0)),x:vaultWidth/2,y:vaultHeight/2,target:null,dx:0,dy:0};
 }
 function leaveVault(p){
   if(!p.room)return;
@@ -502,17 +522,30 @@ function leaveVault(p){
   }
 }
 function moveInVault(p){
-  const room=p.room;
+  const {room,course}=p;
+  room.ticks++;
+  if(room.ticks>=course.vaultSeconds/DT){
+    p.vaultExit='Time up';
+    return leaveVault(p);
+  }
   const dx=room.target?room.target.x-room.x:room.dx;
   const dy=room.target?room.target.y-room.y:room.dy;
   const distance=Math.hypot(dx,dy);
-  if(!distance)return;
-  const speed=Math.min(360*DT,room.target?distance:Infinity);
-  room.x=Math.max(42,Math.min(vaultWidth-42,room.x+speed*dx/distance));
-  room.y=Math.max(42,Math.min(vaultHeight-42,room.y+speed*dy/distance));
-  if(room.target&&distance<=speed)room.target=null;
+  if(distance){
+    const speed=Math.min(360*DT,room.target?distance:Infinity);
+    room.x=Math.max(42,Math.min(vaultWidth-42,room.x+speed*dx/distance));
+    room.y=Math.max(42,Math.min(vaultHeight-42,room.y+speed*dy/distance));
+    if(room.target&&distance<=speed)room.target=null;
+  }
+  // Always advance patrols, including when the player is standing still.
+  const phase=room.ticks*DT*course.patrolSpeed;
+  const touches=(o,r)=>Math.hypot(o.x-room.x,o.y-room.y)<r;
+  for(const [i,saw] of course.vaultSaws.entries())room.saws[i]=patrolPoint(saw,phase);
+  if(room.saws.some(o=>touches(o,24)))p.vaultExit='Saw hit';
+  else if(course.vaultSpikes.some(o=>touches(o,22)))p.vaultExit='Spike hit';
+  if(p.vaultExit)return leaveVault(p);
   for(const coin of p.course.pickups){
-    if(!p.collected.has(coin)&&Math.hypot(coin.x-room.x,coin.y-room.y)<34)p.collected.add(coin);
+    if(!p.collected.has(coin)&&touches(coin,27))p.collected.add(coin);
   }
 }
 function passageCenter(course,x,lane){
@@ -895,7 +928,7 @@ function checkGround(p,prev){
   if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
   return floor;
 }
-if(typeof module!=='undefined')module.exports={leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -1780,10 +1813,20 @@ function drawVault(c,p){
   c.rotate(Math.PI/4);
   for(const [r,color] of [[36,'#100a36'],[33,neon],[30,'#332461'],[24,'#15113f']])rect(c,-r,-r,2*r,2*r,color);
   star(c,0,0,19,neon);c.restore();
+  for(const saw of p.course.vaultSaws){
+    c.beginPath();
+    c.ellipse(320,230,260*saw.radius,172*saw.radius,0,saw.angle-.56,saw.angle+.56);
+    c.strokeStyle='#ff547d99';c.lineWidth=3;c.stroke();
+  }
   drawPickups(c,p);
+  for(const {x,y} of p.course.vaultSpikes){
+    glow(c,x,y,24,'#ff1755bb');
+    spike(c,x-16,y+12,32,28);
+  }
+  for(const saw of room.saws)hoverSaw(c,saw.x-16,{w:32},-saw.y);
   if(room.target)star(c,room.target.x,room.target.y,10,'white');
   glow(c,room.x,room.y,48,neon+'99');
-  sprite(c,save.selected,room.x,room.y,44,0);c.restore();
+  sprite(c,save.selected,room.x,room.y,32,0);c.restore();
 }
 
 // Course order matches the map. Sky, horizon, light, rim, middle and near inks.
@@ -2491,7 +2534,7 @@ function lobby(id=level){
   if(!unlocked(courses[id].world))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
-  $('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
+  $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
   $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
@@ -2521,7 +2564,7 @@ function start(id=level){
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
-  $('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
+  $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -2552,6 +2595,10 @@ function progress(){
       $('#hud').hidden=true;$('#vault').hidden=false;
       $('#vaultHint').textContent=matchMedia('(pointer:coarse)').matches?'Tap or drag to move':'Click to move · WASD or arrows';
     }
+    const remaining=run.course.vaultSeconds/DT-run.room.ticks;
+    const timer=$('#vaultTimer'),label=(Math.ceil(remaining*DT*10)/10).toFixed(1)+'s';
+    if(timer.textContent!==label)timer.textContent=label;
+    timer.classList.toggle('low',remaining<=3/DT);
     const count=run.collected.size,total=run.course.pickups.length;
     const tally=count+' / '+total+'   ·   +'+run.bonus+' coins';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
@@ -2724,8 +2771,18 @@ function burst(x,y,n,colors,power=1){
 }
 function update(){
   if(mode==='play'){
-    const before=run.collected.size;
+    const before=run.collected.size,inVault=!!run.room;
     step(run,held);
+    if(inVault&&!run.room){
+      release();
+      $('#vault').hidden=true;$('#hud').hidden=false;
+      $('#vaultResult').textContent=run.vaultExit+' · +'+run.bonus+' coins saved';
+      $('#vaultResult').hidden=false;
+      run.feedbackTicks=Math.round(1.25/DT);
+      effect('crash');
+      return;
+    }
+    if(run.feedbackTicks&&!--run.feedbackTicks)$('#vaultResult').hidden=true;
     if(run.collected.size>before){
       const value=(run.collected.size-before)*(save.owned.includes(guardianId)?2:1);
       run.bonus+=value;save.coins+=value;persist();wallet();
@@ -2940,7 +2997,7 @@ $('#vaultTitle').innerHTML=letters('Secret Vault','#ffdf65');
 $('#leaveVault').onclick=()=>{
   if(mode!=='play'||!run.room)return;
   release();leaveVault(run);accum=0;last=performance.now();
-  $('#vault').hidden=true;$('#hud').hidden=false;
+  $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=false;
   effect('tap');progress();render();
 };
 world.addEventListener('pointermove',e=>{

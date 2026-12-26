@@ -1,4 +1,4 @@
-const {leaveVault,courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {enterVault,vaultPoint,leaveVault,courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -285,12 +285,13 @@ for(const course of courses){
     if(p.room){
       const snapshot=()=>[p.x,p.y,p.vy,p.angle,p.flightTicks];
       const entry=snapshot();
-      for(let i=0;i<300;i++)step(p,false);
-      assert.equal(p.collected.size,0);
-      for(const coin of course.pickups){
-        p.room.target=coin;
-        for(let i=0;i<300&&p.room.target;i++)step(p,false);
-        assert.ok(p.collected.has(coin));
+      // Sweep the rings and cross between patrols in the upper right.
+      for(const radius of course.world?[.36,.68,1]:[.49,1]){
+        for(let i=0;i<=32;i++){
+          p.room.target=vaultPoint(radius,-.95+i*Math.PI/16);
+          while(p.room?.target)step(p,false);
+          assert.ok(p.room,course.name+' '+p.vaultExit);
+        }
       }
       assert.deepEqual(snapshot(),entry);
       leaveVault(p);
@@ -319,6 +320,30 @@ for(const course of courses){
   }
   const retry=freshRun(course);
   assert.equal(retry.collected.size,0);
+  const idle=freshRun(course);
+  enterVault(idle);
+  const limit=[15,12,10][course.world]/DT;
+  for(let i=1;i<limit;i++)step(idle,false);
+  assert.equal(idle.room.ticks,limit-1);
+  step(idle,false);
+  assert.equal(idle.room,null);
+  assert.equal(idle.vaultExit,'Time up');
+  if(course.id){
+    assert.ok(course.patrolSpeed>courses[course.id-1].patrolSpeed);
+    assert.ok(course.vaultSpikes.length>=courses[course.id-1].vaultSpikes.length);
+  }
+  for(const hit of ['Spike hit','Saw hit']){
+    const trap=freshRun(course);
+    enterVault(trap);
+    const start=trap.room.saws[0];
+    step(trap,false);
+    assert.notDeepEqual(trap.room.saws[0],start);
+    Object.assign(trap.room,hit==='Spike hit'?course.vaultSpikes[0]:start);
+    step(trap,false);
+    assert.equal(trap.room,null);
+    assert.equal(trap.vaultExit,hit);
+    assert.equal(trap.status,'running');
+  }
   if(course.airRing){
     retry.grounded=false;
     retry.x=course.ringX+course.ringRadius+12;

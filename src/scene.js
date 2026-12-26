@@ -580,8 +580,18 @@ function drawVault(c,p){
   c.rotate(Math.PI/4);
   for(const [r,color] of [[36,'#100a36'],[33,neon],[30,'#332461'],[24,'#15113f']])rect(c,-r,-r,2*r,2*r,color);
   star(c,0,0,19,neon);c.restore();
+  for(const saw of p.course.vaultSaws){
+    c.beginPath();
+    c.ellipse(320,230,260*saw.radius,172*saw.radius,0,saw.angle-.56,saw.angle+.56);
+    c.strokeStyle='#ff547d99';c.lineWidth=3;c.stroke();
+  }
   drawPickups(c,p);
+  for(const {x,y} of p.course.vaultSpikes){
+    glow(c,x,y,24,'#ff1755bb');
+    spike(c,x-16,y+12,32,28);
+  }
+  for(const saw of room.saws)hoverSaw(c,saw.x-16,{w:32},-saw.y);
   if(room.target)star(c,room.target.x,room.target.y,10,'white');
   glow(c,room.x,room.y,48,neon+'99');
-  sprite(c,save.selected,room.x,room.y,44,0);c.restore();
+  sprite(c,save.selected,room.x,room.y,32,0);c.restore();
 }

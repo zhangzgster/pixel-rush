@@ -63,6 +63,14 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8').replace('})();\n</script>',`
      window.gameTest={update,render,modal,save,sounds,
+       sweepVault(){
+         progress();
+         for(const radius of [.49,1])for(let i=0;i<=32;i++){
+           run.room.target=vaultPoint(radius,-.95+i*Math.PI/16);
+           while(run.room?.target)update();
+         }
+         document.querySelector('#leaveVault').click();
+       },
        get run(){return run},get mode(){return mode},
        get music(){return song},get mixer(){return mixer},get output(){return output}};
      })();
@@ -424,10 +432,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        const jump=()=>{for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}))};
        for(let i=0;i<5000&&!modal.open;i++){
          if(!run.visited&&run.course.ringX-run.x<run.course.speed*.36)jump();
-         if(run.room){
-           run.room.target=run.course.pickups.find(c=>!run.collected.has(c));
-           if(!run.room.target){document.querySelector('#leaveVault').click();break}
-         }
+         if(run.room){window.gameTest.sweepVault();break}
          update();
        }
        render();return run.collected.size;
@@ -441,11 +446,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const flightBonus=await p.evaluate(()=>{
      const {run,update,render,modal}=window.gameTest;
      for(let i=0;i<10000&&!modal.open;i++){
-       if(run.room){
-         run.room.target=run.course.pickups.find(c=>!run.collected.has(c));
-         if(run.room.target){update();continue}
-         document.querySelector('#leaveVault').click();
-       }
+       if(run.room)window.gameTest.sweepVault();
        const tick=run.flightTicks;
        if(tick%(!run.visited&&tick>=576&&tick<720?35:15)===0){
          for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));

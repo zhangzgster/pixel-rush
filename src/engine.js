@@ -109,14 +109,23 @@ function placeSecret(course){
   course.ringRadius=28-13*difficulty;
   course.revealTime=.92-.44*difficulty;
   const count=course.flight?12+8*course.world:15+10*course.world;
-  // Three rings around a clear spawn. The room stays fixed while you explore.
+  // Leave space between the coin rings for patrols and stationary spikes.
+  course.vaultSeconds=[15,12,10][course.world];
+  course.patrolSpeed=1.6+1.9*difficulty;
+  const outer=course.world?.84:.74;
+  course.vaultSaws=[{radius:outer,angle:0}];
+  if(course.world)course.vaultSaws.push({radius:.52,angle:Math.PI});
+  if(course.world===2)course.vaultSaws.push({radius:outer,angle:Math.PI});
+  const traps=[[1.55,outer],[-1.6,outer],[.83,outer],[-2.35,outer],
+    [1.17,.52],[-.22,.52],[2.31,outer],[-1.88,.52]];
+  course.vaultSpikes=traps.slice(0,2+Math.floor(course.id/5.5)).map(([angle,r])=>vaultPoint(r,angle));
   course.pickups=[];
-  const rings=count>=25?[6,10,count-16]:[5,count-5];
+  const rings=course.world?(count===20?[5,7,8]:[6,10,count-16]):[5,count-5];
   rings.forEach((total,ring)=>{
     const radius=rings.length===2?[.49,1][ring]:[.36,.68,1][ring];
     for(let i=0;i<total;i++){
       const angle=2*Math.PI*(i+.5*ring)/total+course.id*.35;
-      course.pickups.push({x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)});
+      course.pickups.push(vaultPoint(radius,angle));
     }
   });
   if(course.flight){
@@ -141,9 +150,15 @@ function insideRing(p){
   const dy=(p.y+SIZE/2-138)/ringRadius;
   return dx*dx+dy*dy<1;
 }
+function vaultPoint(radius,angle){
+  return {x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)};
+}
+function patrolPoint(saw,phase){
+  return vaultPoint(saw.radius,saw.angle+.56*Math.sin(phase+saw.angle));
+}
 function enterVault(p){
   p.visited=true;
-  p.room={x:vaultWidth/2,y:vaultHeight/2,target:null,dx:0,dy:0};
+  p.room={ticks:0,saws:p.course.vaultSaws.map(s=>patrolPoint(s,0)),x:vaultWidth/2,y:vaultHeight/2,target:null,dx:0,dy:0};
 }
 function leaveVault(p){
   if(!p.room)return;
@@ -157,17 +172,30 @@ function leaveVault(p){
   }
 }
 function moveInVault(p){
-  const room=p.room;
+  const {room,course}=p;
+  room.ticks++;
+  if(room.ticks>=course.vaultSeconds/DT){
+    p.vaultExit='Time up';
+    return leaveVault(p);
+  }
   const dx=room.target?room.target.x-room.x:room.dx;
   const dy=room.target?room.target.y-room.y:room.dy;
   const distance=Math.hypot(dx,dy);
-  if(!distance)return;
-  const speed=Math.min(360*DT,room.target?distance:Infinity);
-  room.x=Math.max(42,Math.min(vaultWidth-42,room.x+speed*dx/distance));
-  room.y=Math.max(42,Math.min(vaultHeight-42,room.y+speed*dy/distance));
-  if(room.target&&distance<=speed)room.target=null;
+  if(distance){
+    const speed=Math.min(360*DT,room.target?distance:Infinity);
+    room.x=Math.max(42,Math.min(vaultWidth-42,room.x+speed*dx/distance));
+    room.y=Math.max(42,Math.min(vaultHeight-42,room.y+speed*dy/distance));
+    if(room.target&&distance<=speed)room.target=null;
+  }
+  // Always advance patrols, including when the player is standing still.
+  const phase=room.ticks*DT*course.patrolSpeed;
+  const touches=(o,r)=>Math.hypot(o.x-room.x,o.y-room.y)<r;
+  for(const [i,saw] of course.vaultSaws.entries())room.saws[i]=patrolPoint(saw,phase);
+  if(room.saws.some(o=>touches(o,24)))p.vaultExit='Saw hit';
+  else if(course.vaultSpikes.some(o=>touches(o,22)))p.vaultExit='Spike hit';
+  if(p.vaultExit)return leaveVault(p);
   for(const coin of p.course.pickups){
-    if(!p.collected.has(coin)&&Math.hypot(coin.x-room.x,coin.y-room.y)<34)p.collected.add(coin);
+    if(!p.collected.has(coin)&&touches(coin,27))p.collected.add(coin);
   }
 }
 function passageCenter(course,x,lane){
@@ -550,4 +578,4 @@ function checkGround(p,prev){
   if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
   return floor;
 }
-if(typeof module!=='undefined')module.exports={leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};

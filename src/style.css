@@ -284,6 +284,10 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #vault{position:absolute;inset:0;pointer-events:none;text-align:center;font-size:clamp(13px,2.6dvh,23px);text-shadow:0 2px 3px #070427}
 #vault>*{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap}
 #vaultTitle{top:calc(50% - min(31dvh,35vw) - 11dvh);height:min(6.5dvh,10vw)}
-#vaultCount{top:calc(50% - min(31dvh,35vw) - 4dvh);color:#ffdf65}
+#vaultStats{display:flex;align-items:center;gap:1em;top:calc(50% - min(31dvh,35vw) - 4dvh);color:#ffdf65}
 #vaultHint{top:calc(50% + min(31dvh,35vw) + 3.5dvh)}
 #leaveVault{pointer-events:auto;top:calc(50% + min(31dvh,35vw) + 11dvh);height:clamp(32px,7dvh,60px);padding:0 1.4em;font-size:.94em}
+
+#vaultTimer{font-variant-numeric:tabular-nums;color:var(--mint);background:#100c32;border:2px solid currentColor;border-radius:9px;min-width:4em;padding:.12em .4em}
+#vaultTimer.low{color:#ff718a}
+#vaultResult{position:absolute;pointer-events:none;top:23%;left:50%;transform:translateX(-50%);background:#180d37ed;border:2px solid #ff718a;border-radius:10px;padding:.45em .9em;color:#ffe488;white-space:nowrap}
