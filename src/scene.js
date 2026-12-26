@@ -440,7 +440,7 @@ function drawPassages(c,p,left,right){
       rect(c,-4,y,4,h,'#ff567a');
       for(let k=4;k<h-5;k+=13)rect(c,-4,y+k,8,4,'#fff1c9');
     }
-    if(!entered&&start===course.ringX)goldRing(c,0,-passageCenter(course,start,secretLane));
+    if(!entered&&start===course.ringX)secretRing(c,p,0,-passageCenter(course,start,secretLane));
     lanes.forEach(lane=>{
       const color=lane===secretLane?'#ffc238':lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
@@ -517,6 +517,15 @@ function drawPassages(c,p,left,right){
   });
 }
 
+function secretRing(c,p,x,y){
+  const {ringX,speed,revealTime,ringRadius}=p.course;
+  const remaining=(ringX-p.x)/speed;
+  if(remaining>revealTime||remaining<-.12)return;
+  c.save();c.translate(x,y);c.scale(ringRadius/32,ringRadius/32);
+  c.globalAlpha*=Math.min(1,(revealTime-remaining)*8);
+  goldRing(c,0,0);
+  c.restore();
+}
 function goldRing(c,x,y){
   c.save();c.translate(x,y);
   glow(c,0,0,62,'#ffac24bb');
@@ -555,6 +564,6 @@ function coinTunnel(c,p,left,right,depth){
   for(const y of [-253,-5]){
     rect(c,left,y,width,5,'#ffbc27');rect(c,left,y,width,2,'#fff5a5');
   }
-  goldRing(c,tunnelLength-p.tunnel,-36);
+  goldRing(c,p.course.tunnelLength-p.tunnel,-36);
   drawPickups(c,p,p.tunnel);
 }

@@ -57,7 +57,7 @@ Your browser stores coins, characters, best scores, and settings locally. The ho
 
 ## Secret coin tunnels
 
-Jump through the floating gold ring near the beginning of a normal level to collect up to 15 coins in a short side tunnel. Each flight has one hidden gold ring between routes. Fly through it to find 12 coins. Each pickup goes straight into your wallet, even if you crash later. Owning Void Guardian doubles pickups and level payouts.
+Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and tap again inside the ring at the top of a jump. Rings get smaller and appear later as you progress. You resume the jump where you left it. Normal tunnels hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Each pickup goes straight into your wallet, even if you crash later. Owning Void Guardian doubles pickups and level payouts.
 
 ## Rapid-tap finales
 

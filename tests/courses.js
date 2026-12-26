@@ -289,15 +289,32 @@ for(const course of courses){
     assert.equal(p.status,'won');
     assert.equal(p.routes[course.world],secretLane);
   }else{
-    let jump=0;
-    for(let i=0;i<600&&(!p.visited||p.tunnel!==null);i++){
-      if(!p.visited&&course.ringX-p.x<course.speed*.36)press(p);
-      if(p.tunnel!==null&&p.tunnel>=course.pickups[jump*5]?.x){press(p);jump++}
+    let jump=0,index=0,entry=null;
+    for(let tick=0;tick<30000&&p.status==='running';tick++){
+      if(p.tunnel!==null){
+        if(p.tunnel>=course.pickups[jump*5]?.x){press(p);jump++}
+      }else{
+        const o=course.obstacles[index];
+        if(!p.visited&&course.airRing&&p.x>=course.ringX){
+          entry=[p.x,p.y,p.vy,p.angle];
+          press(p);
+        }else if(!p.visited&&!course.airRing&&course.ringX-p.x<course.speed*.36)press(p);
+        else if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
+          if(!o.passUnder&&!['ceiling','pad'].includes(o.type))press(p);
+          index++;
+        }
+      }
+      const inside=p.tunnel!==null;
       step(p,false);
+      if(inside&&p.tunnel===null&&entry)assert.deepEqual([p.x,p.y,p.vy,p.angle],entry);
     }
-    assert.ok(p.visited&&p.tunnel===null&&p.grounded);
-    assert.equal(p.status,'running');
+    assert.ok(p.visited&&p.tunnel===null,course.name);
+    assert.equal(p.status,'won',course.name);
   }
-  assert.equal(p.collected.size,course.flight?12:15);
+  assert.equal(p.collected.size,course.flight?12+8*course.world:15+10*course.world,course.name);
+  if(course.id){
+    assert.ok(course.ringRadius<courses[course.id-1].ringRadius);
+    assert.ok(course.revealTime<courses[course.id-1].revealTime);
+  }
   assert.equal(freshRun(course).collected.size,0);
 }

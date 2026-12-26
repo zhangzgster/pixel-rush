@@ -103,25 +103,45 @@ function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
 const secretLane=3;
-const tunnelSpeed=340,tunnelLength=4*tunnelSpeed;
-for(const course of courses){
-  // A single ring on each course. Flights hide theirs at a different fork per world.
-  course.ringX=course.flight?forks[course.world]*course.speed:(.84+.065*(course.slot%3))*course.speed;
+const tunnelSpeed=340;
+function placeSecret(course){
+  const difficulty=course.id/(courses.length-1);
+  course.ringRadius=32-13*difficulty;
+  course.revealTime=1.15-.55*difficulty;
   course.pickups=[];
   if(course.flight){
-    for(let i=0;i<12;i++){
-      const x=course.ringX+(.32+i*.28)*course.speed;
+    course.ringX=forks[course.world]*course.speed;
+    const count=12+8*course.world;
+    for(let i=0;i<count;i++){
+      const x=course.ringX+(.32+i*(passageLength-.67)/(count-1))*course.speed;
       course.pickups.push({x,y:passageCenter(course,x,secretLane)+11*Math.sin(i*1.45)});
     }
-  }else{
-    // Three jump arcs with a ground coin between them.
-    for(const start of [.62,1.72,2.82]){
-      for(const dt of [0,.17,.36,.55,.78]){
-        const y=22+Math.max(0,660*dt-920*dt*dt);
-        course.pickups.push({x:(start+dt)*tunnelSpeed,y});
-      }
+    return;
+  }
+  course.airRing=course.id>=3;
+  if(course.airRing){
+    // Use the apex of a required jump, never a platform, launch pad or ceiling.
+    const jumps=course.obstacles.filter(o=>o.type==='spikes'||o.type==='popSpike'||(o.type==='saw'&&!o.passUnder));
+    const target=course.end*(.08+.77*difficulty);
+    const distance=o=>Math.abs(o.x+o.w/2-target);
+    const anchor=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
+    course.ringX=anchor.x+anchor.w/2;
+  }else course.ringX=(.84+.065*course.slot)*course.speed;
+  const arcs=3+2*course.world;
+  course.tunnelLength=(4+(arcs-3)*1.1)*tunnelSpeed;
+  for(let arc=0;arc<arcs;arc++){
+    const start=.62+arc*1.1;
+    for(const dt of [0,.17,.36,.55,.78]){
+      const y=22+Math.max(0,660*dt-920*dt*dt);
+      course.pickups.push({x:(start+dt)*tunnelSpeed,y});
     }
   }
+}
+function enterTunnel(p){
+  const {y,vy,angle,grounded,spinning}=p;
+  p.returnState=p.course.airRing?{y,vy,angle,grounded,spinning}:null;
+  p.visited=true;p.tunnel=0;
+  p.y=p.vy=p.angle=p.buffer=p.grace=0;p.grounded=true;p.spinning=false;
 }
 function collectPickups(p,x){
   for(const coin of p.course.pickups){
@@ -244,6 +264,8 @@ for(const course of courses){
   }
 }
 
+courses.forEach(placeSecret);
+
 // Each successive blade waits longer to spring and travels faster.
 function popHeight(p,o){
   const seconds=(o.x+o.w/2-p.x)/p.course.speed;
@@ -349,7 +371,7 @@ function forkAhead(p){
 }
 function openingAt(p){
   const x=forks[p.fork]*p.course.speed;
-  if(x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<32)return secretLane;
+  if(x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<p.course.ringRadius)return secretLane;
   const lanes=p.course.world===2?[1,2,-1]:[1,-1];
   return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
 }
@@ -410,6 +432,9 @@ function press(p){
       p.routeV+=180*Math.max(0,Math.min(1.5,1-altitude/14));
     }
     p.boost=.13;
+  }else if(p.course.airRing&&!p.visited&&!p.grounded&&
+    Math.abs(p.x-p.course.ringX)<p.course.ringRadius+16&&Math.abs(p.y+SIZE/2-138)<p.course.ringRadius){
+    enterTunnel(p);
   }else p.buffer=.12;
 }
 function fly(p){
@@ -462,15 +487,14 @@ function step(p,held){
   else p.tunnel+=tunnelSpeed*DT;
   p.vy-=1840*DT;
   p.y+=p.vy*DT;
-  if(!p.visited&&Math.abs(p.x-p.course.ringX)<24&&Math.abs(p.y+SIZE/2-138)<32){
-    p.visited=true;p.tunnel=0;
-    p.y=p.vy=p.angle=0;p.grounded=true;p.spinning=false;
-  }
+  if(!p.course.airRing&&!p.visited&&Math.abs(p.x-p.course.ringX)<24&&Math.abs(p.y+SIZE/2-138)<p.course.ringRadius)enterTunnel(p);
   let floor=0;
   if(p.tunnel!==null){
     collectPickups(p,p.tunnel);
-    if(p.tunnel>=tunnelLength){
+    if(p.tunnel>=p.course.tunnelLength){
       p.tunnel=null;p.y=p.vy=p.angle=p.buffer=0;p.grounded=true;p.spinning=false;
+      if(p.returnState)Object.assign(p,p.returnState);
+      return;
     }
   }else floor=checkGround(p,prev);
   if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';

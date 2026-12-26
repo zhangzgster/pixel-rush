@@ -189,6 +189,9 @@ function progress(){
   }else if(run.tunnel!==null){
     $('#hint').hidden=false;
     $('#hint').textContent='Secret tunnel · Jump for coins · +'+run.bonus;
+  }else if(run.course.airRing&&run.course.id<6&&!run.visited&&Math.abs(run.course.ringX-run.x)<run.course.speed*run.course.revealTime){
+    $('#hint').hidden=false;
+    $('#hint').textContent='Tap again inside the gold ring';
   }else if(run.visited||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
@@ -449,7 +452,7 @@ function track(c){
   c.restore();
 }
 function drawCourse(c,left,right,depth){
-  if(!run.course.flight&&!run.visited)goldRing(c,run.course.ringX-run.x,-138);
+  if(!run.course.flight&&!run.visited)secretRing(c,run,run.course.ringX-run.x,-138);
   let start=left;
   for(const o of run.course.obstacles){
     const x=o.x-run.x;
@@ -532,7 +535,9 @@ function frame(now){
 }
 function jump(){
   if(mode!=='play')return;
+  const entering=run.tunnel===null;
   press(run);
+  if(entering&&run.tunnel!==null){trail=[];particles=[];return}
   if(run.course.flight){
     effect('tap');
     burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
