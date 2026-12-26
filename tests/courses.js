@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -155,6 +155,14 @@ for(const course of courses.filter(c=>c.flight)){
     const patterns=new Set();
     for(const lane of lanes){
       const hazards=passages[lane];
+      const intervals=hazards.slice(1).map((o,i)=>o.x-hazards[i].x);
+      assert.ok(intervals.slice(1).every((d,i)=>d<intervals[i]));
+      assert.ok(hazards.at(-1).x<course.speed*(forks[index]+passageLength-.2));
+      if(index){
+        const previous=course.passages[index-1][lane];
+        assert.ok(hazards.length>previous.length);
+        assert.ok(hazards.find(o=>o.type==='saw').sawRate>previous.filter(o=>o.type==='saw').at(-1).sawRate);
+      }
       patterns.add(hazards.map(o=>o.type+o.side).join(','));
       assert.ok(hazards.some(o=>o.type==='spike')&&hazards.some(o=>o.type==='saw'));
       for(const o of hazards){
@@ -174,7 +182,7 @@ for(const course of courses.filter(c=>c.flight)){
   for(const a of lanes)for(const b of lanes)for(const c of lanes){
     const choices=[a,b,c],p=freshRun(course);
     let seen=0;
-    for(let i=0;i<3600&&p.status==='running';i++){
+    for(let i=0;i<flightSeconds/DT&&p.status==='running';i++){
       // Identical one-button input, varying only the rhythm in the shaft.
       const desired=choices[p.fork];
       const interval=!forkAhead(p)||desired===1?15:desired===2?26:0;
@@ -187,7 +195,7 @@ for(const course of courses.filter(c=>c.flight)){
         press(boosted);
         step(idle,false);step(boosted,false);
         assert.ok(boosted.y>idle.y);
-        while(idle.status==='running'&&idle.flightTicks<(forks[seen]+1.75)*120)step(idle,false);
+        while(idle.status==='running'&&idle.flightTicks<(forks[seen]+passageLength)*120)step(idle,false);
         assert.equal(idle.status,'dead');
         assert.ok(idle.y<p.y);
       }
@@ -213,7 +221,7 @@ function flight(interval){
   const run=freshRun(finale);
   let steps=0;
   const rates=new Map();
-  while(run.status==='running'&&steps<4000){
+  while(run.status==='running'&&steps<flightSeconds/DT+1){
     const rate=tapRate(run);
     rates.set(rate,(rates.get(rate)||0)+1);
     if(steps%interval===0)press(run);
@@ -227,8 +235,8 @@ assert.equal(hold.run.taps,1);
 assert.equal(hold.run.status,'dead');
 assert.equal(slow.run.status,'dead');
 assert.equal(rapid.run.status,'won');
-assert.deepEqual([...rapid.rates],[[4,720],[5,720],[6,720],[7,720],[8,720]]);
-assert.equal(rapid.steps*DT,30);
+assert.deepEqual([...rapid.rates],[[4,864],[5,864],[6,864],[7,864],[8,864]]);
+assert.equal(rapid.steps*DT,36);
 console.log(finale.name,[...rapid.rates.keys()],'taps per second, holds fail and rapid presses win');
 for(let world=1;world<=2;world++){
   const factor=world===1?2:6;
@@ -251,7 +259,7 @@ for(let world=1;world<=2;world++){
     // Follow the charge rate between forks and steer high at each entrance.
     const paced=freshRun(c);
     let credit=120;
-    for(let tick=0;tick<3600&&paced.status==='running';tick++){
+    for(let tick=0;tick<flightSeconds/DT&&paced.status==='running';tick++){
       if(credit>=120){press(paced);credit-=120}
       credit+=forkAhead(paced)?8:tapRate(paced);
       step(paced,false);
@@ -259,7 +267,7 @@ for(let world=1;world<=2;world++){
     assert.equal(paced.status,'won');
     for(const interval of [9,15,20]){
       const p=freshRun(c);
-      for(let tick=0;tick<3600&&p.status==='running';tick++){
+      for(let tick=0;tick<flightSeconds/DT&&p.status==='running';tick++){
         if(tick%interval===0)press(p);
         step(p,false);
       }

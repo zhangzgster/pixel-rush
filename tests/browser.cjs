@@ -205,7 +205,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.mouse.click(480,500);
    await p.keyboard.down('Space');
    await p.keyboard.down('Space');
-   assert.equal(await p.innerText('#flightTime'),'30s');
+   assert.equal(await p.innerText('#flightTime'),'36s');
    assert.equal(await p.innerText('#tapTarget'),'4 taps/sec');
    await snap('flight');
    await p.evaluate(()=>{

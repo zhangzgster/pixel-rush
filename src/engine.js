@@ -27,11 +27,13 @@ const courses = [
   return {name,difficulty,reward,speed,id,obstacles,end:(time+1.5)*speed};
 });
 
-// The first world restores ten points per press. Each stage lasts six seconds.
-const flightRates=[4,5,6,7,8],stageSeconds=6,flightSpeed=520;
+// Extend the flight by the added tunnel time, preserving the gaps between forks.
+const passageLength=3.75,approachTime=1.2;
+const forks=[6,16,26],flightSeconds=36;
+const flightRates=[4,5,6,7,8],flightSpeed=520;
 const flightPatterns=[flightRates,[5,7,6,8,7,8],[6,8,7,8,6,7,8,7,8,8]];
 courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
-  id:11,flight:true,obstacles:[],end:flightSpeed*stageSeconds*flightRates.length});
+  id:11,flight:true,obstacles:[],end:flightSpeed*flightSeconds});
 
 const worldSize=12;
 const worlds=[
@@ -54,7 +56,7 @@ for(let world=1;world<worlds.length;world++){
       obstacles:[]};
     if(base.flight){
       course.boostSize=10*factor;
-      course.end=speed*stageSeconds*flightRates.length;
+      course.end=speed*flightSeconds;
     }else{
       // Seeded groups alternate short chains, pits and elevated landings.
       // Preserve a longer landing beat before and after raised blocks.
@@ -97,7 +99,6 @@ for(let world=1;world<worlds.length;world++){
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
 }
-const forks=[6,14,22],passageLength=1.75,approachTime=1.2;
 function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
@@ -129,15 +130,20 @@ for(const course of courses.filter(c=>c.flight)){
   course.passages=forks.map((start,index)=>{
     const lanes={};
     if(!course.world)return lanes;
-    const times=course.world===1?[.36,.88,1.4]:[.27,.67,1.07,1.47];
+    const count=(course.world===1?6:8)+2*index;
+    const margin=.34-.04*index;
     for(const lane of course.world===1?[1,-1]:[1,2,-1]){
-      lanes[lane]=times.map((time,i)=>{
-        const [type,side]=routePatterns[lane][(i+index)%times.length];
-        const x=(start+time+.035*Math.sin(index*2+i+lane))*course.speed;
+      const pattern=routePatterns[lane];
+      lanes[lane]=Array.from({length:count},(_,i)=>{
+        const [type,side]=pattern[(i+index)%pattern.length];
+        // Shorten the intervals toward the exit without crowding the ramps.
+        const u=i/(count-1),progress=(index+u)/forks.length;
+        const time=margin+(passageLength-2*margin)*(u+.15*u*(1-u));
+        const x=(start+time)*course.speed;
         const wall=routeCenter(course,index,lane,x)+side*passageHalf(course,x);
-        const gap=(course.world===1?31:29)-index-(side===-1&&type==='spike'?3:0);
+        const gap=(course.world===1?33:31)-4*progress-(side===-1&&type==='spike'?3:0);
         const tip=passageCenter(course,x,lane)+side*gap;
-        return {type,side,x,wall,tip,w:type==='saw'?40:50,passUnder:side===1};
+        return {type,side,x,wall,tip,sawRate:8+course.world+2.5*index+2*u,w:type==='saw'?40:50,passUnder:side===1};
       });
     }
     return lanes;
@@ -145,7 +151,7 @@ for(const course of courses.filter(c=>c.flight)){
 }
 function routeSawY(p,o){
   const phase=(p.x-o.x)/p.course.speed;
-  return o.tip+o.side*(o.w/2+4*Math.sin(phase*9+o.x*.01));
+  return o.tip+o.side*(o.w/2+4*Math.sin(phase*o.sawRate+o.x*.01));
 }
 function hitsPassageObstacle(p,o){
   const dx=Math.max(0,Math.abs(p.x-o.x)-15);
@@ -170,7 +176,7 @@ function passageOpen(course,x){
 // Leave room to enter and merge without crossing a moving obstacle.
 function obstacleTime(fraction){
   const gap=passageLength+approachTime+1.25;
-  let time=2+fraction*(27-forks.length*gap);
+  let time=2+fraction*(flightSeconds-3-forks.length*gap);
   for(const start of forks)if(time>start-approachTime-.4)time+=gap;
   return time;
 }
@@ -183,7 +189,7 @@ for(const course of courses){
     const count=7*worlds[course.world].factor;
     for(let i=0;i<count;i++){
       const time=obstacleTime((i+.5)/count);
-      course.obstacles.push(saw(time*course.speed,78+3*(i%3)-12*time/30-2*course.world,24));
+      course.obstacles.push(saw(time*course.speed,78+3*(i%3)-12*time/flightSeconds-2*course.world,24));
     }
     continue;
   }
@@ -299,7 +305,7 @@ function hitsSaw(p,o){
 
 function tapRate(p){
   const rates=flightPatterns[p.course.world];
-  const stage=Math.floor(p.flightTicks*DT*rates.length/30);
+  const stage=Math.floor(p.flightTicks*rates.length/(flightSeconds/DT));
   return rates[Math.min(stage,rates.length-1)];
 }
 function flightCeiling(course,x){
@@ -459,4 +465,4 @@ function step(p,held){
   }
   if(p.x>=end&&p.status==='running')p.status='won';
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
