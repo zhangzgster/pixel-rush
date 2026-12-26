@@ -281,3 +281,9 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
  .flightStats,.battery{flex:1;margin:0}
  #charge{background-size:calc(38.5vw - 8px) 100%}
 }
+#vault{position:absolute;inset:0;pointer-events:none;text-align:center;font-size:clamp(13px,2.6dvh,23px);text-shadow:0 2px 3px #070427}
+#vault>*{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap}
+#vaultTitle{top:calc(50% - min(31dvh,35vw) - 11dvh);height:min(6.5dvh,10vw)}
+#vaultCount{top:calc(50% - min(31dvh,35vw) - 4dvh);color:#ffdf65}
+#vaultHint{top:calc(50% + min(31dvh,35vw) + 3.5dvh)}
+#leaveVault{pointer-events:auto;top:calc(50% + min(31dvh,35vw) + 11dvh);height:clamp(32px,7dvh,60px);padding:0 1.4em;font-size:.94em}

@@ -55,9 +55,9 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 
 Your browser stores coins, characters, best scores, and settings locally. The hosted and downloaded games have separate saves.
 
-## Secret coin tunnels
+## Secret vaults
 
-Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and tap again inside the ring at the top of a jump. Rings get smaller and appear later as you progress. You resume the jump where you left it. Normal tunnels hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Each pickup goes straight into your wallet, even if you crash later. Owning Void Guardian doubles pickups and level payouts.
+Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and tap again inside the ring at the top of a jump. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Choose Return to level or press Enter at any time. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Each pickup goes straight into your wallet, even if you crash later. Owning Void Guardian doubles pickups and level payouts.
 
 ## Rapid-tap finales
 

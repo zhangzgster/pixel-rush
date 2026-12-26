@@ -440,9 +440,9 @@ function drawPassages(c,p,left,right){
       rect(c,-4,y,4,h,'#ff567a');
       for(let k=4;k<h-5;k+=13)rect(c,-4,y+k,8,4,'#fff1c9');
     }
-    if(!entered&&start===course.ringX)secretRing(c,p,0,-passageCenter(course,start,secretLane));
+    if(!p.visited&&!entered&&start===course.ringX)secretRing(c,p,0,-passageCenter(course,start,secretLane));
     lanes.forEach(lane=>{
-      const color=lane===secretLane?'#ffc238':lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
+      const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
       const chosen=active===lane;
       if(steering){
@@ -480,16 +480,12 @@ function drawPassages(c,p,left,right){
         tube.lineTo(dx,-routeCenter(course,index,lane,start+dx)+passageHalf(course,start+dx));
       }
       tube.closePath();
-      c.fillStyle=lane===secretLane?'#27103b':lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';c.fill(tube);
+      c.fillStyle=lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';c.fill(tube);
       if(chosen){c.fillStyle=color+'28';c.fill(tube)}
       c.lineWidth=lane===-1?9:6;c.strokeStyle=lane===-1?'#642565':'#151536';
       c.stroke(top);c.stroke(base);
       c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
       const hazards=course.passages[index][lane]||[];
-      if(lane===secretLane){
-        drawPickups(c,p,start);
-        return;
-      }
       for(let dx=28;dx<width;dx+=86){
         if(hazards.some(o=>Math.abs(o.x-start-dx)<38))continue;
         const y=-routeCenter(course,index,lane,start+dx);
@@ -540,10 +536,10 @@ function goldRing(c,x,y){
   for(let i=0;i<4;i++){star(c,33,0,4,'#fff9d0');c.rotate(Math.PI/2)}
   c.restore();
 }
-function drawPickups(c,p,origin){
+function drawPickups(c,p){
   for(const coin of p.course.pickups){
     if(p.collected.has(coin))continue;
-    const x=coin.x-origin,y=-coin.y;
+    const {x,y}=coin;
     glow(c,x,y,33,'#ffb41caa');
     c.save();c.translate(x,y);
     if(!save.reduced)c.scale(.78+.22*Math.cos(t*6+coin.x),1);
@@ -553,17 +549,39 @@ function drawPickups(c,p,origin){
     rect(c,-2,-6,4,12,'#fffce5');star(c,-8,-10,3,'white');c.restore();
   }
 }
-function coinTunnel(c,p,left,right,depth){
-  const width=right-left;
-  rect(c,left,-253,width,253,gradient(c,-253,253,['#280e44','#571d64','#170e34']));
-  for(let x=left-(p.tunnel*.5+left)%122-122;x<right;x+=122){
-    rect(c,x,-250,15,250,'#281342');rect(c,x+2,-244,2,244,'#823567');
-    glow(c,x+7,-205,50,'#ffb64577');star(c,x+7,-205,6,'#ffdf72');
+function vaultView(){
+  const s=Math.min((W-24)/vaultWidth,H*.62/vaultHeight);
+  return {x:(W-vaultWidth*s)/2,y:(H-vaultHeight*s)/2,s};
+}
+function drawVault(c,p){
+  const {x,y,s}=vaultView(),room=p.room;
+  const neon=['#4affed','#ff83ce','#ba95ff'][p.course.world];
+  rect(c,0,0,W,H,'#060323df');
+  c.save();c.translate(x,y);c.scale(s,s);
+  for(const [d,color] of [[0,'#090729'],[4,'#ffdf7a'],[8,'#874965'],[15,'#382559'],[19,neon],[21,'#100b32']]){
+    const w=vaultWidth-d,h=vaultHeight-d,b=34-d*.4;
+    c.beginPath();c.moveTo(d+b,d);c.lineTo(w-b,d);c.lineTo(w,d+b);c.lineTo(w,h-b);
+    c.lineTo(w-b,h);c.lineTo(d+b,h);c.lineTo(d,h-b);c.lineTo(d,d+b);c.closePath();
+    c.fillStyle=color;c.fill();
   }
-  floorStrip(c,left,0,width,depth,60,left+p.tunnel);
-  for(const y of [-253,-5]){
-    rect(c,left,y,width,5,'#ffbc27');rect(c,left,y,width,2,'#fff5a5');
+  for(let i=0;i<14;i++)for(let j=0;j<10;j++){
+    rect(c,27+i*42,26+j*41,40,39,(i+j)%2?'#20164b':'#241951');
   }
-  goldRing(c,p.course.tunnelLength-p.tunnel,-36);
-  drawPickups(c,p,p.tunnel);
+  glow(c,320,230,235,neon+'32');
+  c.save();c.translate(320,230);
+  for(const r of [92,138,260]){
+    c.strokeStyle=neon+'55';c.lineWidth=2;c.beginPath();c.ellipse(0,0,r,r*.66,0,0,Math.PI*2);c.stroke();
+  }
+  for(const a of [-1,1])for(const b of [-1,1]){
+    c.save();c.scale(a,b);c.translate(287,197);c.rotate(Math.PI/4);
+    for(const [r,color] of [[18,'#110c32'],[14,'#ffd26c'],[10,'#51336f'],[7,neon]])rect(c,-r,-r,r*2,r*2,color);
+    glow(c,0,0,36,neon+'99');star(c,0,0,6,'white');c.restore();
+  }
+  c.rotate(Math.PI/4);
+  for(const [r,color] of [[36,'#100a36'],[33,neon],[30,'#332461'],[24,'#15113f']])rect(c,-r,-r,2*r,2*r,color);
+  star(c,0,0,19,neon);c.restore();
+  drawPickups(c,p);
+  if(room.target)star(c,room.target.x,room.target.y,10,'white');
+  glow(c,room.x,room.y,48,neon+'99');
+  sprite(c,save.selected,room.x,room.y,44,0);c.restore();
 }

@@ -103,19 +103,24 @@ function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
 const secretLane=3;
-const tunnelSpeed=340;
+const vaultWidth=640,vaultHeight=460;
 function placeSecret(course){
   const difficulty=course.id/(courses.length-1);
-  course.ringRadius=32-13*difficulty;
-  course.revealTime=1.15-.55*difficulty;
+  course.ringRadius=28-13*difficulty;
+  course.revealTime=.92-.44*difficulty;
+  const count=course.flight?12+8*course.world:15+10*course.world;
+  // Three rings around a clear spawn. The room stays fixed while you explore.
   course.pickups=[];
+  const rings=count>=25?[6,10,count-16]:[5,count-5];
+  rings.forEach((total,ring)=>{
+    const radius=rings.length===2?[.49,1][ring]:[.36,.68,1][ring];
+    for(let i=0;i<total;i++){
+      const angle=2*Math.PI*(i+.5*ring)/total+course.id*.35;
+      course.pickups.push({x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)});
+    }
+  });
   if(course.flight){
     course.ringX=forks[course.world]*course.speed;
-    const count=12+8*course.world;
-    for(let i=0;i<count;i++){
-      const x=course.ringX+(.32+i*(passageLength-.67)/(count-1))*course.speed;
-      course.pickups.push({x,y:passageCenter(course,x,secretLane)+11*Math.sin(i*1.45)});
-    }
     return;
   }
   course.airRing=course.id>=3;
@@ -127,28 +132,42 @@ function placeSecret(course){
     const anchor=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
     course.ringX=anchor.x+anchor.w/2;
   }else course.ringX=(.84+.065*course.slot)*course.speed;
-  const arcs=3+2*course.world;
-  course.tunnelLength=(4+(arcs-3)*1.1)*tunnelSpeed;
-  for(let arc=0;arc<arcs;arc++){
-    const start=.62+arc*1.1;
-    for(const dt of [0,.17,.36,.55,.78]){
-      const y=22+Math.max(0,660*dt-920*dt*dt);
-      course.pickups.push({x:(start+dt)*tunnelSpeed,y});
-    }
+}
+// Check the jump against the round opening. Allow a little horizontal
+// overlap for the second tap as the character passes through the ring.
+function insideRing(p){
+  const {ringX,airRing,ringRadius}=p.course;
+  const dx=(p.x-ringX)/(airRing?ringRadius+10:20);
+  const dy=(p.y+SIZE/2-138)/ringRadius;
+  return dx*dx+dy*dy<1;
+}
+function enterVault(p){
+  p.visited=true;
+  p.room={x:vaultWidth/2,y:vaultHeight/2,target:null,dx:0,dy:0};
+}
+function leaveVault(p){
+  if(!p.room)return;
+  p.room=null;
+  if(p.course.flight){
+    // Reopen the steering window so the player can still choose a normal route.
+    p.flightTicks=Math.round((forks[p.fork]-approachTime)/DT);
+    p.x=p.course.speed*p.flightTicks*DT;
+    p.y=p.course.world?(flightCeiling(p.course,p.x)-SIZE+98)/2:207;
+    p.vy=p.lift=0;p.charge=100;
   }
 }
-function enterTunnel(p){
-  const {y,vy,angle,grounded,spinning}=p;
-  p.returnState=p.course.airRing?{y,vy,angle,grounded,spinning}:null;
-  p.visited=true;p.tunnel=0;
-  p.y=p.vy=p.angle=p.buffer=p.grace=0;p.grounded=true;p.spinning=false;
-}
-function collectPickups(p,x){
+function moveInVault(p){
+  const room=p.room;
+  const dx=room.target?room.target.x-room.x:room.dx;
+  const dy=room.target?room.target.y-room.y:room.dy;
+  const distance=Math.hypot(dx,dy);
+  if(!distance)return;
+  const speed=Math.min(360*DT,room.target?distance:Infinity);
+  room.x=Math.max(42,Math.min(vaultWidth-42,room.x+speed*dx/distance));
+  room.y=Math.max(42,Math.min(vaultHeight-42,room.y+speed*dy/distance));
+  if(room.target&&distance<=speed)room.target=null;
   for(const coin of p.course.pickups){
-    if(p.collected.has(coin))continue;
-    const dx=Math.max(0,Math.abs(coin.x-x)-20);
-    const dy=Math.max(0,Math.abs(coin.y-p.y-SIZE/2)-20);
-    if(dx*dx+dy*dy<14*14)p.collected.add(coin);
+    if(!p.collected.has(coin)&&Math.hypot(coin.x-room.x,coin.y-room.y)<34)p.collected.add(coin);
   }
 }
 function passageCenter(course,x,lane){
@@ -371,7 +390,7 @@ function forkAhead(p){
 }
 function openingAt(p){
   const x=forks[p.fork]*p.course.speed;
-  if(x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<p.course.ringRadius)return secretLane;
+  if(!p.visited&&x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<p.course.ringRadius)return secretLane;
   const lanes=p.course.world===2?[1,2,-1]:[1,-1];
   return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
 }
@@ -383,7 +402,9 @@ function steerFlight(p){
   p.y+=p.vy*DT;
   p.y=Math.max(passageCenter(course,x,-1)-SIZE/2,Math.min(passageCenter(course,x,1)-SIZE/2,p.y));
   if(p.flightTicks*DT===forks[p.fork]){
-    p.lane=openingAt(p);
+    const opening=openingAt(p);
+    if(opening===secretLane){enterVault(p);return}
+    p.lane=opening;
     if(!p.lane){p.missedGate=true;p.status='dead';return}
     // Keep the chosen exit visible until it scrolls off screen after merging.
     p.routes[p.fork]=p.lane;
@@ -420,6 +441,7 @@ function routeFlight(p,rate){
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
 }
 function press(p){
+  if(p.room)return;
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -432,9 +454,8 @@ function press(p){
       p.routeV+=180*Math.max(0,Math.min(1.5,1-altitude/14));
     }
     p.boost=.13;
-  }else if(p.course.airRing&&!p.visited&&!p.grounded&&
-    Math.abs(p.x-p.course.ringX)<p.course.ringRadius+16&&Math.abs(p.y+SIZE/2-138)<p.course.ringRadius){
-    enterTunnel(p);
+  }else if(p.course.airRing&&!p.visited&&!p.grounded&&insideRing(p)){
+    enterVault(p);
   }else p.buffer=.12;
 }
 function fly(p){
@@ -456,7 +477,6 @@ function fly(p){
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.freeY=p.y;
   routeFlight(p,rate);
-  if(p.lane===secretLane&&p.status==='running')collectPickups(p,p.x);
   if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
@@ -467,14 +487,15 @@ function fly(p){
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,tunnel:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
+  if(p.room)return moveInVault(p);
   if(p.course.flight)return fly(p);
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
-  const next=p.tunnel===null?obstacles[p.head]:null;
+  const next=obstacles[p.head];
   const launch=next?.type==='pad'&&p.x<next.padX&&p.x+speed*DT>=next.padX&&p.grounded;
   if(launch||((held||p.buffer>0)&&(p.grounded||p.grace>0))){
     p.vy=launch?940:668; p.spinning=true; p.grounded=false; p.jumped=true;
@@ -483,20 +504,11 @@ function step(p,held){
   p.buffer-=DT;
   p.grace-=DT;
   const prev=p.y;
-  if(p.tunnel===null)p.x+=speed*DT;
-  else p.tunnel+=tunnelSpeed*DT;
+  p.x+=speed*DT;
   p.vy-=1840*DT;
   p.y+=p.vy*DT;
-  if(!p.course.airRing&&!p.visited&&Math.abs(p.x-p.course.ringX)<24&&Math.abs(p.y+SIZE/2-138)<p.course.ringRadius)enterTunnel(p);
-  let floor=0;
-  if(p.tunnel!==null){
-    collectPickups(p,p.tunnel);
-    if(p.tunnel>=p.course.tunnelLength){
-      p.tunnel=null;p.y=p.vy=p.angle=p.buffer=0;p.grounded=true;p.spinning=false;
-      if(p.returnState)Object.assign(p,p.returnState);
-      return;
-    }
-  }else floor=checkGround(p,prev);
+  if(!p.course.airRing&&!p.visited&&insideRing(p))enterVault(p);
+  const floor=checkGround(p,prev);
   if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
@@ -538,4 +550,4 @@ function checkGround(p,prev){
   if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
   return floor;
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};

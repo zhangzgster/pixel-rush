@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {leaveVault,courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -277,44 +277,61 @@ for(let world=1;world<=2;world++){
   }
 }
 
-// Secret passages must be reachable with one-button inputs and reset on retry.
+// Explore every vault, then finish the original course.
 for(const course of courses){
   const p=freshRun(course);
-  if(course.flight){
-    for(let i=0;i<flightSeconds/DT&&p.status==='running';i++){
-      const seekRing=forkAhead(p)&&p.fork===course.world;
-      if(i%(seekRing?35:15)===0)press(p);
-      step(p,false);
-    }
-    assert.equal(p.status,'won');
-    assert.equal(p.routes[course.world],secretLane);
-  }else{
-    let jump=0,index=0,entry=null;
-    for(let tick=0;tick<30000&&p.status==='running';tick++){
-      if(p.tunnel!==null){
-        if(p.tunnel>=course.pickups[jump*5]?.x){press(p);jump++}
-      }else{
-        const o=course.obstacles[index];
-        if(!p.visited&&course.airRing&&p.x>=course.ringX){
-          entry=[p.x,p.y,p.vy,p.angle];
-          press(p);
-        }else if(!p.visited&&!course.airRing&&course.ringX-p.x<course.speed*.36)press(p);
-        else if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
-          if(!o.passUnder&&!['ceiling','pad'].includes(o.type))press(p);
-          index++;
-        }
+  let index=0;
+  for(let tick=0;tick<30000&&p.status==='running';tick++){
+    if(p.room){
+      const snapshot=()=>[p.x,p.y,p.vy,p.angle,p.flightTicks];
+      const entry=snapshot();
+      for(let i=0;i<300;i++)step(p,false);
+      assert.equal(p.collected.size,0);
+      for(const coin of course.pickups){
+        p.room.target=coin;
+        for(let i=0;i<300&&p.room.target;i++)step(p,false);
+        assert.ok(p.collected.has(coin));
       }
-      const inside=p.tunnel!==null;
-      step(p,false);
-      if(inside&&p.tunnel===null&&entry)assert.deepEqual([p.x,p.y,p.vy,p.angle],entry);
+      assert.deepEqual(snapshot(),entry);
+      leaveVault(p);
+      if(!course.flight)assert.deepEqual(snapshot(),entry);
     }
-    assert.ok(p.visited&&p.tunnel===null,course.name);
-    assert.equal(p.status,'won',course.name);
+    if(course.flight){
+      const seekRing=!p.visited&&forkAhead(p)&&p.fork===course.world;
+      if(p.flightTicks%(seekRing?35:15)===0)press(p);
+    }else{
+      const o=course.obstacles[index];
+      if(!p.visited&&course.airRing&&p.x>=course.ringX)press(p);
+      else if(!p.visited&&!course.airRing&&course.ringX-p.x<course.speed*.36)press(p);
+      else if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
+        if(!o.passUnder&&!['ceiling','pad'].includes(o.type))press(p);
+        index++;
+      }
+    }
+    step(p,false);
   }
+  assert.ok(p.visited&&!p.room,course.name);
+  assert.equal(p.status,'won',course.name);
   assert.equal(p.collected.size,course.flight?12+8*course.world:15+10*course.world,course.name);
   if(course.id){
     assert.ok(course.ringRadius<courses[course.id-1].ringRadius);
     assert.ok(course.revealTime<courses[course.id-1].revealTime);
   }
-  assert.equal(freshRun(course).collected.size,0);
+  const retry=freshRun(course);
+  assert.equal(retry.collected.size,0);
+  if(course.airRing){
+    retry.grounded=false;
+    retry.x=course.ringX+course.ringRadius+12;
+    retry.y=138-22;
+    press(retry);
+    assert.equal(retry.room,null);
+    retry.x=course.ringX;
+    retry.y+=course.ringRadius+2;
+    press(retry);
+    assert.equal(retry.room,null);
+  }else if(course.flight){
+    retry.fork=course.world;
+    retry.y=passageCenter(course,course.ringX,secretLane)-22+course.ringRadius+1;
+    assert.notEqual(openingAt(retry),secretLane);
+  }
 }

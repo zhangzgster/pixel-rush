@@ -422,10 +422,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      const picked=await p.evaluate(()=>{
        const {run,update,render,modal}=window.gameTest;
        const jump=()=>{for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}))};
-       let j=0;
-       for(let i=0;i<1000&&!modal.open;i++){
+       for(let i=0;i<5000&&!modal.open;i++){
          if(!run.visited&&run.course.ringX-run.x<run.course.speed*.36)jump();
-         if(run.tunnel!==null&&run.tunnel>=run.course.pickups[j*5]?.x){jump();j++}
+         if(run.room){
+           run.room.target=run.course.pickups.find(c=>!run.collected.has(c));
+           if(!run.room.target){document.querySelector('#leaveVault').click();break}
+         }
          update();
        }
        render();return run.collected.size;
@@ -438,9 +440,14 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('#prev');await click('#play');
    const flightBonus=await p.evaluate(()=>{
      const {run,update,render,modal}=window.gameTest;
-     for(let i=0;i<5000&&!modal.open;i++){
+     for(let i=0;i<10000&&!modal.open;i++){
+       if(run.room){
+         run.room.target=run.course.pickups.find(c=>!run.collected.has(c));
+         if(run.room.target){update();continue}
+         document.querySelector('#leaveVault').click();
+       }
        const tick=run.flightTicks;
-       if(tick%(tick>=576&&tick<720?35:15)===0){
+       if(tick%(!run.visited&&tick>=576&&tick<720?35:15)===0){
          for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));
        }
        update();

@@ -288,6 +288,12 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
  .flightStats,.battery{flex:1;margin:0}
  #charge{background-size:calc(38.5vw - 8px) 100%}
 }
+#vault{position:absolute;inset:0;pointer-events:none;text-align:center;font-size:clamp(13px,2.6dvh,23px);text-shadow:0 2px 3px #070427}
+#vault>*{position:absolute;left:50%;transform:translate(-50%,-50%);white-space:nowrap}
+#vaultTitle{top:calc(50% - min(31dvh,35vw) - 11dvh);height:min(6.5dvh,10vw)}
+#vaultCount{top:calc(50% - min(31dvh,35vw) - 4dvh);color:#ffdf65}
+#vaultHint{top:calc(50% + min(31dvh,35vw) + 3.5dvh)}
+#leaveVault{pointer-events:auto;top:calc(50% + min(31dvh,35vw) + 11dvh);height:clamp(32px,7dvh,60px);padding:0 1.4em;font-size:.94em}
 </style>
 </head>
 <body>
@@ -313,6 +319,12 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
     <button id="play" class="primary" aria-label="Play"></button>
     <nav id="dots" aria-label="Levels"></nav>
   </div>
+</section>
+<section id="vault" hidden>
+  <div id="vaultTitle"></div>
+  <div id="vaultCount"></div>
+  <div id="vaultHint"></div>
+  <button class="primary" id="leaveVault">Return to level</button>
 </section>
 <section id="hud" hidden>
   <div id="runInfo"></div>
@@ -436,19 +448,24 @@ function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
 const secretLane=3;
-const tunnelSpeed=340;
+const vaultWidth=640,vaultHeight=460;
 function placeSecret(course){
   const difficulty=course.id/(courses.length-1);
-  course.ringRadius=32-13*difficulty;
-  course.revealTime=1.15-.55*difficulty;
+  course.ringRadius=28-13*difficulty;
+  course.revealTime=.92-.44*difficulty;
+  const count=course.flight?12+8*course.world:15+10*course.world;
+  // Three rings around a clear spawn. The room stays fixed while you explore.
   course.pickups=[];
+  const rings=count>=25?[6,10,count-16]:[5,count-5];
+  rings.forEach((total,ring)=>{
+    const radius=rings.length===2?[.49,1][ring]:[.36,.68,1][ring];
+    for(let i=0;i<total;i++){
+      const angle=2*Math.PI*(i+.5*ring)/total+course.id*.35;
+      course.pickups.push({x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)});
+    }
+  });
   if(course.flight){
     course.ringX=forks[course.world]*course.speed;
-    const count=12+8*course.world;
-    for(let i=0;i<count;i++){
-      const x=course.ringX+(.32+i*(passageLength-.67)/(count-1))*course.speed;
-      course.pickups.push({x,y:passageCenter(course,x,secretLane)+11*Math.sin(i*1.45)});
-    }
     return;
   }
   course.airRing=course.id>=3;
@@ -460,28 +477,42 @@ function placeSecret(course){
     const anchor=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
     course.ringX=anchor.x+anchor.w/2;
   }else course.ringX=(.84+.065*course.slot)*course.speed;
-  const arcs=3+2*course.world;
-  course.tunnelLength=(4+(arcs-3)*1.1)*tunnelSpeed;
-  for(let arc=0;arc<arcs;arc++){
-    const start=.62+arc*1.1;
-    for(const dt of [0,.17,.36,.55,.78]){
-      const y=22+Math.max(0,660*dt-920*dt*dt);
-      course.pickups.push({x:(start+dt)*tunnelSpeed,y});
-    }
+}
+// Check the jump against the round opening. Allow a little horizontal
+// overlap for the second tap as the character passes through the ring.
+function insideRing(p){
+  const {ringX,airRing,ringRadius}=p.course;
+  const dx=(p.x-ringX)/(airRing?ringRadius+10:20);
+  const dy=(p.y+SIZE/2-138)/ringRadius;
+  return dx*dx+dy*dy<1;
+}
+function enterVault(p){
+  p.visited=true;
+  p.room={x:vaultWidth/2,y:vaultHeight/2,target:null,dx:0,dy:0};
+}
+function leaveVault(p){
+  if(!p.room)return;
+  p.room=null;
+  if(p.course.flight){
+    // Reopen the steering window so the player can still choose a normal route.
+    p.flightTicks=Math.round((forks[p.fork]-approachTime)/DT);
+    p.x=p.course.speed*p.flightTicks*DT;
+    p.y=p.course.world?(flightCeiling(p.course,p.x)-SIZE+98)/2:207;
+    p.vy=p.lift=0;p.charge=100;
   }
 }
-function enterTunnel(p){
-  const {y,vy,angle,grounded,spinning}=p;
-  p.returnState=p.course.airRing?{y,vy,angle,grounded,spinning}:null;
-  p.visited=true;p.tunnel=0;
-  p.y=p.vy=p.angle=p.buffer=p.grace=0;p.grounded=true;p.spinning=false;
-}
-function collectPickups(p,x){
+function moveInVault(p){
+  const room=p.room;
+  const dx=room.target?room.target.x-room.x:room.dx;
+  const dy=room.target?room.target.y-room.y:room.dy;
+  const distance=Math.hypot(dx,dy);
+  if(!distance)return;
+  const speed=Math.min(360*DT,room.target?distance:Infinity);
+  room.x=Math.max(42,Math.min(vaultWidth-42,room.x+speed*dx/distance));
+  room.y=Math.max(42,Math.min(vaultHeight-42,room.y+speed*dy/distance));
+  if(room.target&&distance<=speed)room.target=null;
   for(const coin of p.course.pickups){
-    if(p.collected.has(coin))continue;
-    const dx=Math.max(0,Math.abs(coin.x-x)-20);
-    const dy=Math.max(0,Math.abs(coin.y-p.y-SIZE/2)-20);
-    if(dx*dx+dy*dy<14*14)p.collected.add(coin);
+    if(!p.collected.has(coin)&&Math.hypot(coin.x-room.x,coin.y-room.y)<34)p.collected.add(coin);
   }
 }
 function passageCenter(course,x,lane){
@@ -704,7 +735,7 @@ function forkAhead(p){
 }
 function openingAt(p){
   const x=forks[p.fork]*p.course.speed;
-  if(x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<p.course.ringRadius)return secretLane;
+  if(!p.visited&&x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<p.course.ringRadius)return secretLane;
   const lanes=p.course.world===2?[1,2,-1]:[1,-1];
   return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
 }
@@ -716,7 +747,9 @@ function steerFlight(p){
   p.y+=p.vy*DT;
   p.y=Math.max(passageCenter(course,x,-1)-SIZE/2,Math.min(passageCenter(course,x,1)-SIZE/2,p.y));
   if(p.flightTicks*DT===forks[p.fork]){
-    p.lane=openingAt(p);
+    const opening=openingAt(p);
+    if(opening===secretLane){enterVault(p);return}
+    p.lane=opening;
     if(!p.lane){p.missedGate=true;p.status='dead';return}
     // Keep the chosen exit visible until it scrolls off screen after merging.
     p.routes[p.fork]=p.lane;
@@ -753,6 +786,7 @@ function routeFlight(p,rate){
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
 }
 function press(p){
+  if(p.room)return;
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -765,9 +799,8 @@ function press(p){
       p.routeV+=180*Math.max(0,Math.min(1.5,1-altitude/14));
     }
     p.boost=.13;
-  }else if(p.course.airRing&&!p.visited&&!p.grounded&&
-    Math.abs(p.x-p.course.ringX)<p.course.ringRadius+16&&Math.abs(p.y+SIZE/2-138)<p.course.ringRadius){
-    enterTunnel(p);
+  }else if(p.course.airRing&&!p.visited&&!p.grounded&&insideRing(p)){
+    enterVault(p);
   }else p.buffer=.12;
 }
 function fly(p){
@@ -789,7 +822,6 @@ function fly(p){
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.freeY=p.y;
   routeFlight(p,rate);
-  if(p.lane===secretLane&&p.status==='running')collectPickups(p,p.x);
   if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
@@ -800,14 +832,15 @@ function fly(p){
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,tunnel:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
+  if(p.room)return moveInVault(p);
   if(p.course.flight)return fly(p);
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
-  const next=p.tunnel===null?obstacles[p.head]:null;
+  const next=obstacles[p.head];
   const launch=next?.type==='pad'&&p.x<next.padX&&p.x+speed*DT>=next.padX&&p.grounded;
   if(launch||((held||p.buffer>0)&&(p.grounded||p.grace>0))){
     p.vy=launch?940:668; p.spinning=true; p.grounded=false; p.jumped=true;
@@ -816,20 +849,11 @@ function step(p,held){
   p.buffer-=DT;
   p.grace-=DT;
   const prev=p.y;
-  if(p.tunnel===null)p.x+=speed*DT;
-  else p.tunnel+=tunnelSpeed*DT;
+  p.x+=speed*DT;
   p.vy-=1840*DT;
   p.y+=p.vy*DT;
-  if(!p.course.airRing&&!p.visited&&Math.abs(p.x-p.course.ringX)<24&&Math.abs(p.y+SIZE/2-138)<p.course.ringRadius)enterTunnel(p);
-  let floor=0;
-  if(p.tunnel!==null){
-    collectPickups(p,p.tunnel);
-    if(p.tunnel>=p.course.tunnelLength){
-      p.tunnel=null;p.y=p.vy=p.angle=p.buffer=0;p.grounded=true;p.spinning=false;
-      if(p.returnState)Object.assign(p,p.returnState);
-      return;
-    }
-  }else floor=checkGround(p,prev);
+  if(!p.course.airRing&&!p.visited&&insideRing(p))enterVault(p);
+  const floor=checkGround(p,prev);
   if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
@@ -871,7 +895,7 @@ function checkGround(p,prev){
   if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
   return floor;
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -1616,9 +1640,9 @@ function drawPassages(c,p,left,right){
       rect(c,-4,y,4,h,'#ff567a');
       for(let k=4;k<h-5;k+=13)rect(c,-4,y+k,8,4,'#fff1c9');
     }
-    if(!entered&&start===course.ringX)secretRing(c,p,0,-passageCenter(course,start,secretLane));
+    if(!p.visited&&!entered&&start===course.ringX)secretRing(c,p,0,-passageCenter(course,start,secretLane));
     lanes.forEach(lane=>{
-      const color=lane===secretLane?'#ffc238':lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
+      const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
       const chosen=active===lane;
       if(steering){
@@ -1656,16 +1680,12 @@ function drawPassages(c,p,left,right){
         tube.lineTo(dx,-routeCenter(course,index,lane,start+dx)+passageHalf(course,start+dx));
       }
       tube.closePath();
-      c.fillStyle=lane===secretLane?'#27103b':lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';c.fill(tube);
+      c.fillStyle=lane===-1?'#100928':chosen?'#090e32d9':'#120c30ac';c.fill(tube);
       if(chosen){c.fillStyle=color+'28';c.fill(tube)}
       c.lineWidth=lane===-1?9:6;c.strokeStyle=lane===-1?'#642565':'#151536';
       c.stroke(top);c.stroke(base);
       c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
       const hazards=course.passages[index][lane]||[];
-      if(lane===secretLane){
-        drawPickups(c,p,start);
-        return;
-      }
       for(let dx=28;dx<width;dx+=86){
         if(hazards.some(o=>Math.abs(o.x-start-dx)<38))continue;
         const y=-routeCenter(course,index,lane,start+dx);
@@ -1716,10 +1736,10 @@ function goldRing(c,x,y){
   for(let i=0;i<4;i++){star(c,33,0,4,'#fff9d0');c.rotate(Math.PI/2)}
   c.restore();
 }
-function drawPickups(c,p,origin){
+function drawPickups(c,p){
   for(const coin of p.course.pickups){
     if(p.collected.has(coin))continue;
-    const x=coin.x-origin,y=-coin.y;
+    const {x,y}=coin;
     glow(c,x,y,33,'#ffb41caa');
     c.save();c.translate(x,y);
     if(!save.reduced)c.scale(.78+.22*Math.cos(t*6+coin.x),1);
@@ -1729,19 +1749,41 @@ function drawPickups(c,p,origin){
     rect(c,-2,-6,4,12,'#fffce5');star(c,-8,-10,3,'white');c.restore();
   }
 }
-function coinTunnel(c,p,left,right,depth){
-  const width=right-left;
-  rect(c,left,-253,width,253,gradient(c,-253,253,['#280e44','#571d64','#170e34']));
-  for(let x=left-(p.tunnel*.5+left)%122-122;x<right;x+=122){
-    rect(c,x,-250,15,250,'#281342');rect(c,x+2,-244,2,244,'#823567');
-    glow(c,x+7,-205,50,'#ffb64577');star(c,x+7,-205,6,'#ffdf72');
+function vaultView(){
+  const s=Math.min((W-24)/vaultWidth,H*.62/vaultHeight);
+  return {x:(W-vaultWidth*s)/2,y:(H-vaultHeight*s)/2,s};
+}
+function drawVault(c,p){
+  const {x,y,s}=vaultView(),room=p.room;
+  const neon=['#4affed','#ff83ce','#ba95ff'][p.course.world];
+  rect(c,0,0,W,H,'#060323df');
+  c.save();c.translate(x,y);c.scale(s,s);
+  for(const [d,color] of [[0,'#090729'],[4,'#ffdf7a'],[8,'#874965'],[15,'#382559'],[19,neon],[21,'#100b32']]){
+    const w=vaultWidth-d,h=vaultHeight-d,b=34-d*.4;
+    c.beginPath();c.moveTo(d+b,d);c.lineTo(w-b,d);c.lineTo(w,d+b);c.lineTo(w,h-b);
+    c.lineTo(w-b,h);c.lineTo(d+b,h);c.lineTo(d,h-b);c.lineTo(d,d+b);c.closePath();
+    c.fillStyle=color;c.fill();
   }
-  floorStrip(c,left,0,width,depth,60,left+p.tunnel);
-  for(const y of [-253,-5]){
-    rect(c,left,y,width,5,'#ffbc27');rect(c,left,y,width,2,'#fff5a5');
+  for(let i=0;i<14;i++)for(let j=0;j<10;j++){
+    rect(c,27+i*42,26+j*41,40,39,(i+j)%2?'#20164b':'#241951');
   }
-  goldRing(c,p.course.tunnelLength-p.tunnel,-36);
-  drawPickups(c,p,p.tunnel);
+  glow(c,320,230,235,neon+'32');
+  c.save();c.translate(320,230);
+  for(const r of [92,138,260]){
+    c.strokeStyle=neon+'55';c.lineWidth=2;c.beginPath();c.ellipse(0,0,r,r*.66,0,0,Math.PI*2);c.stroke();
+  }
+  for(const a of [-1,1])for(const b of [-1,1]){
+    c.save();c.scale(a,b);c.translate(287,197);c.rotate(Math.PI/4);
+    for(const [r,color] of [[18,'#110c32'],[14,'#ffd26c'],[10,'#51336f'],[7,neon]])rect(c,-r,-r,r*2,r*2,color);
+    glow(c,0,0,36,neon+'99');star(c,0,0,6,'white');c.restore();
+  }
+  c.rotate(Math.PI/4);
+  for(const [r,color] of [[36,'#100a36'],[33,neon],[30,'#332461'],[24,'#15113f']])rect(c,-r,-r,2*r,2*r,color);
+  star(c,0,0,19,neon);c.restore();
+  drawPickups(c,p);
+  if(room.target)star(c,room.target.x,room.target.y,10,'white');
+  glow(c,room.x,room.y,48,neon+'99');
+  sprite(c,save.selected,room.x,room.y,44,0);c.restore();
 }
 
 // Course order matches the map. Sky, horizon, light, rim, middle and near inks.
@@ -2449,7 +2491,7 @@ function lobby(id=level){
   if(!unlocked(courses[id].world))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
-  $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
+  $('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
   $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
@@ -2479,7 +2521,7 @@ function start(id=level){
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
-  $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
+  $('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -2504,10 +2546,22 @@ function start(id=level){
 }
 function progress(){
   const pct=Math.min(100,Math.floor(run.x/run.course.end*100));
+  if(run.room){
+    if($('#vault').hidden){
+      release();trail=[];particles=[];
+      $('#hud').hidden=true;$('#vault').hidden=false;
+      $('#vaultHint').textContent=matchMedia('(pointer:coarse)').matches?'Tap or drag to move':'Click to move · WASD or arrows';
+    }
+    const count=run.collected.size,total=run.course.pickups.length;
+    const tally=count+' / '+total+'   ·   +'+run.bonus+' coins';
+    if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
+    if(count===total)$('#vaultHint').textContent='All coins collected!';
+    return pct;
+  }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
   if(run.course.flight){
     const steering=forkAhead(run);
-    const name=run.lane===secretLane?'Secret · +'+run.bonus+' coins':run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
+    const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
     const hint=steering?'Fly into a gap · Tap to rise, release to drop':
       run.lane?name+' · Keep tapping to fly':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
@@ -2518,9 +2572,6 @@ function progress(){
     $('#tapTarget').textContent=steering?'Steer':(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
     $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
-  }else if(run.tunnel!==null){
-    $('#hint').hidden=false;
-    $('#hint').textContent='Secret tunnel · Jump for coins · +'+run.bonus;
   }else if(run.course.airRing&&run.course.id<6&&!run.visited&&Math.abs(run.course.ringX-run.x)<run.course.speed*run.course.revealTime){
     $('#hint').hidden=false;
     $('#hint').textContent='Tap again inside the gold ring';
@@ -2673,22 +2724,18 @@ function burst(x,y,n,colors,power=1){
 }
 function update(){
   if(mode==='play'){
-    const before=run.collected.size,oldTunnel=run.tunnel;
+    const before=run.collected.size;
     step(run,held);
-    if((oldTunnel===null)!==(run.tunnel===null)){trail=[];particles=[]}
     if(run.collected.size>before){
       const value=(run.collected.size-before)*(save.owned.includes(guardianId)?2:1);
       run.bonus+=value;save.coins+=value;persist();wallet();
       recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
-      effect('tap');burst(run.x,run.y+22,8,['#ffd52a','#fff7ae'],.65);
+      effect('tap');
     }
+    if(run.room)return;
     if(run.jumped&&run.status==='running')effect('jump');
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
-      if(run.tunnel!==null){
-        for(const point of trail)point.x-=tunnelSpeed*DT;
-        for(const particle of particles)particle.x-=tunnelSpeed*DT;
-      }
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
       if(trail.length>(save.trailId?19:10))trail.shift();
     }
@@ -2769,8 +2816,7 @@ function preview(c){
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
-  if(run.tunnel!==null)coinTunnel(c,run,left,right,depth);
-  else drawCourse(c,left,right,depth);
+  drawCourse(c,left,right,depth);
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){
@@ -2850,7 +2896,7 @@ function render(){
   const travel=mode==='lobby'||save.reduced?0:run.x*scale;
   if(travel!==lastSky){drawSky(skyCtx,W,H,travel);lastSky=travel}
   ctx.clearRect(0,0,W,H);
-  if(mode==='lobby')preview(ctx);else track(ctx);
+  if(mode==='lobby')preview(ctx);else if(run.room)drawVault(ctx,run);else track(ctx);
 }
 function frame(now){
   const elapsed=Math.max(0,Math.min(.09,(now-last)/1000));last=now;t+=elapsed;
@@ -2867,29 +2913,61 @@ function frame(now){
 }
 function jump(){
   if(mode!=='play')return;
-  const entering=run.tunnel===null;
+  if(run.room)return;
   press(run);
-  if(entering&&run.tunnel!==null){trail=[];particles=[];return}
+  if(run.room){release();return}
   if(run.course.flight){
     effect('tap');
     burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
   }else held=true;
 }
-function release(){held=false;pointer=null}
+const directions={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+const moving=new Set();
+function steerRoom(){
+  const room=run.room;
+  room.dx=room.dy=0;
+  for(const code of moving){room.dx+=directions[code][0];room.dy+=directions[code][1]}
+}
+function release(){
+  held=false;pointer=null;moving.clear();
+  if(run?.room){run.room.target=null;steerRoom()}
+}
+function aimRoom(e){
+  const {x,y,s}=vaultView();
+  run.room.target={x:Math.max(42,Math.min(vaultWidth-42,(e.clientX-x)/s)),y:Math.max(42,Math.min(vaultHeight-42,(e.clientY-y)/s))};
+}
+$('#vaultTitle').innerHTML=letters('Secret Vault','#ffdf65');
+$('#leaveVault').onclick=()=>{
+  if(mode!=='play'||!run.room)return;
+  release();leaveVault(run);accum=0;last=performance.now();
+  $('#vault').hidden=true;$('#hud').hidden=false;
+  effect('tap');progress();render();
+};
+world.addEventListener('pointermove',e=>{
+  if(run?.room&&pointer===e.pointerId)aimRoom(e);
+});
 world.addEventListener('pointerdown',e=>{
   if(e.button!==0||mode!=='play')return;
   e.preventDefault();
+  if(run.room){pointer=e.pointerId;world.setPointerCapture(pointer);aimRoom(e);return}
   if(run.course.flight){jump();return}
   if(pointer!==null)return;
   pointer=e.pointerId;world.setPointerCapture(pointer);jump();
 });
-for(const name of ['pointerup','pointercancel','lostpointercapture'])world.addEventListener(name,e=>{if(e.pointerId===pointer)release()});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])world.addEventListener(name,e=>{if(e.pointerId===pointer){pointer=null;held=false}});
 const jumpKeys=['Space','ArrowUp','KeyW'];
 window.addEventListener('keydown',e=>{
   if(modal.open){
     if(e.code==='Space'&&dialogMode==='result'&&!e.repeat){e.preventDefault();$('#retry').click()}
     else if(e.code==='KeyP'&&mode==='pause'&&!e.repeat)resume();
     return;
+  }
+  if(mode==='play'&&run.room){
+    if(directions[e.code]){
+      e.preventDefault();moving.add(e.code);run.room.target=null;steerRoom();return;
+    }
+    if(e.code==='Enter'){e.preventDefault();if(!e.repeat)$('#leaveVault').click();return}
+    if(e.code==='KeyR')return;
   }
   if(e.repeat){if(jumpKeys.includes(e.code))e.preventDefault();return}
   if(mode==='lobby'){
@@ -2901,7 +2979,7 @@ window.addEventListener('keydown',e=>{
     else if(e.code==='KeyR')start();
   }
 });
-window.addEventListener('keyup',e=>{if(jumpKeys.includes(e.code))release()});
+window.addEventListener('keyup',e=>{if(moving.delete(e.code))steerRoom();if(jumpKeys.includes(e.code))held=false});
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);

@@ -117,7 +117,7 @@ function lobby(id=level){
   if(!unlocked(courses[id].world))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
-  $('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
+  $('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
   $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
@@ -147,7 +147,7 @@ function start(id=level){
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
-  $('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
+  $('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -172,10 +172,22 @@ function start(id=level){
 }
 function progress(){
   const pct=Math.min(100,Math.floor(run.x/run.course.end*100));
+  if(run.room){
+    if($('#vault').hidden){
+      release();trail=[];particles=[];
+      $('#hud').hidden=true;$('#vault').hidden=false;
+      $('#vaultHint').textContent=matchMedia('(pointer:coarse)').matches?'Tap or drag to move':'Click to move · WASD or arrows';
+    }
+    const count=run.collected.size,total=run.course.pickups.length;
+    const tally=count+' / '+total+'   ·   +'+run.bonus+' coins';
+    if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
+    if(count===total)$('#vaultHint').textContent='All coins collected!';
+    return pct;
+  }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
   if(run.course.flight){
     const steering=forkAhead(run);
-    const name=run.lane===secretLane?'Secret · +'+run.bonus+' coins':run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
+    const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
     const hint=steering?'Fly into a gap · Tap to rise, release to drop':
       run.lane?name+' · Keep tapping to fly':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
@@ -186,9 +198,6 @@ function progress(){
     $('#tapTarget').textContent=steering?'Steer':(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
     $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
-  }else if(run.tunnel!==null){
-    $('#hint').hidden=false;
-    $('#hint').textContent='Secret tunnel · Jump for coins · +'+run.bonus;
   }else if(run.course.airRing&&run.course.id<6&&!run.visited&&Math.abs(run.course.ringX-run.x)<run.course.speed*run.course.revealTime){
     $('#hint').hidden=false;
     $('#hint').textContent='Tap again inside the gold ring';
@@ -341,22 +350,18 @@ function burst(x,y,n,colors,power=1){
 }
 function update(){
   if(mode==='play'){
-    const before=run.collected.size,oldTunnel=run.tunnel;
+    const before=run.collected.size;
     step(run,held);
-    if((oldTunnel===null)!==(run.tunnel===null)){trail=[];particles=[]}
     if(run.collected.size>before){
       const value=(run.collected.size-before)*(save.owned.includes(guardianId)?2:1);
       run.bonus+=value;save.coins+=value;persist();wallet();
       recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
-      effect('tap');burst(run.x,run.y+22,8,['#ffd52a','#fff7ae'],.65);
+      effect('tap');
     }
+    if(run.room)return;
     if(run.jumped&&run.status==='running')effect('jump');
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
-      if(run.tunnel!==null){
-        for(const point of trail)point.x-=tunnelSpeed*DT;
-        for(const particle of particles)particle.x-=tunnelSpeed*DT;
-      }
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
       if(trail.length>(save.trailId?19:10))trail.shift();
     }
@@ -437,8 +442,7 @@ function preview(c){
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
-  if(run.tunnel!==null)coinTunnel(c,run,left,right,depth);
-  else drawCourse(c,left,right,depth);
+  drawCourse(c,left,right,depth);
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){
@@ -518,7 +522,7 @@ function render(){
   const travel=mode==='lobby'||save.reduced?0:run.x*scale;
   if(travel!==lastSky){drawSky(skyCtx,W,H,travel);lastSky=travel}
   ctx.clearRect(0,0,W,H);
-  if(mode==='lobby')preview(ctx);else track(ctx);
+  if(mode==='lobby')preview(ctx);else if(run.room)drawVault(ctx,run);else track(ctx);
 }
 function frame(now){
   const elapsed=Math.max(0,Math.min(.09,(now-last)/1000));last=now;t+=elapsed;
@@ -535,29 +539,61 @@ function frame(now){
 }
 function jump(){
   if(mode!=='play')return;
-  const entering=run.tunnel===null;
+  if(run.room)return;
   press(run);
-  if(entering&&run.tunnel!==null){trail=[];particles=[];return}
+  if(run.room){release();return}
   if(run.course.flight){
     effect('tap');
     burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
   }else held=true;
 }
-function release(){held=false;pointer=null}
+const directions={KeyW:[0,-1],KeyS:[0,1],KeyA:[-1,0],KeyD:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+const moving=new Set();
+function steerRoom(){
+  const room=run.room;
+  room.dx=room.dy=0;
+  for(const code of moving){room.dx+=directions[code][0];room.dy+=directions[code][1]}
+}
+function release(){
+  held=false;pointer=null;moving.clear();
+  if(run?.room){run.room.target=null;steerRoom()}
+}
+function aimRoom(e){
+  const {x,y,s}=vaultView();
+  run.room.target={x:Math.max(42,Math.min(vaultWidth-42,(e.clientX-x)/s)),y:Math.max(42,Math.min(vaultHeight-42,(e.clientY-y)/s))};
+}
+$('#vaultTitle').innerHTML=letters('Secret Vault','#ffdf65');
+$('#leaveVault').onclick=()=>{
+  if(mode!=='play'||!run.room)return;
+  release();leaveVault(run);accum=0;last=performance.now();
+  $('#vault').hidden=true;$('#hud').hidden=false;
+  effect('tap');progress();render();
+};
+world.addEventListener('pointermove',e=>{
+  if(run?.room&&pointer===e.pointerId)aimRoom(e);
+});
 world.addEventListener('pointerdown',e=>{
   if(e.button!==0||mode!=='play')return;
   e.preventDefault();
+  if(run.room){pointer=e.pointerId;world.setPointerCapture(pointer);aimRoom(e);return}
   if(run.course.flight){jump();return}
   if(pointer!==null)return;
   pointer=e.pointerId;world.setPointerCapture(pointer);jump();
 });
-for(const name of ['pointerup','pointercancel','lostpointercapture'])world.addEventListener(name,e=>{if(e.pointerId===pointer)release()});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])world.addEventListener(name,e=>{if(e.pointerId===pointer){pointer=null;held=false}});
 const jumpKeys=['Space','ArrowUp','KeyW'];
 window.addEventListener('keydown',e=>{
   if(modal.open){
     if(e.code==='Space'&&dialogMode==='result'&&!e.repeat){e.preventDefault();$('#retry').click()}
     else if(e.code==='KeyP'&&mode==='pause'&&!e.repeat)resume();
     return;
+  }
+  if(mode==='play'&&run.room){
+    if(directions[e.code]){
+      e.preventDefault();moving.add(e.code);run.room.target=null;steerRoom();return;
+    }
+    if(e.code==='Enter'){e.preventDefault();if(!e.repeat)$('#leaveVault').click();return}
+    if(e.code==='KeyR')return;
   }
   if(e.repeat){if(jumpKeys.includes(e.code))e.preventDefault();return}
   if(mode==='lobby'){
@@ -569,7 +605,7 @@ window.addEventListener('keydown',e=>{
     else if(e.code==='KeyR')start();
   }
 });
-window.addEventListener('keyup',e=>{if(jumpKeys.includes(e.code))release()});
+window.addEventListener('keyup',e=>{if(moving.delete(e.code))steerRoom();if(jumpKeys.includes(e.code))held=false});
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);
