@@ -102,7 +102,37 @@ function saw(center,h,r,passUnder=false){
 function passageRoof(course,x){
   return course.world?flightCeiling(course,x):300;
 }
+const secretLane=3;
+const tunnelSpeed=340,tunnelLength=4*tunnelSpeed;
+for(const course of courses){
+  // A single ring on each course. Flights hide theirs at a different fork per world.
+  course.ringX=course.flight?forks[course.world]*course.speed:(.84+.065*(course.slot%3))*course.speed;
+  course.pickups=[];
+  if(course.flight){
+    for(let i=0;i<12;i++){
+      const x=course.ringX+(.32+i*.28)*course.speed;
+      course.pickups.push({x,y:passageCenter(course,x,secretLane)+11*Math.sin(i*1.45)});
+    }
+  }else{
+    // Three jump arcs with a ground coin between them.
+    for(const start of [.62,1.72,2.82]){
+      for(const dt of [0,.17,.36,.55,.78]){
+        const y=22+Math.max(0,660*dt-920*dt*dt);
+        course.pickups.push({x:(start+dt)*tunnelSpeed,y});
+      }
+    }
+  }
+}
+function collectPickups(p,x){
+  for(const coin of p.course.pickups){
+    if(p.collected.has(coin))continue;
+    const dx=Math.max(0,Math.abs(coin.x-x)-20);
+    const dy=Math.max(0,Math.abs(coin.y-p.y-SIZE/2)-20);
+    if(dx*dx+dy*dy<14*14)p.collected.add(coin);
+  }
+}
 function passageCenter(course,x,lane){
+  if(lane===secretLane)return course.world===2?32:112;
   if(lane===1)return course.world?310:282;
   if(lane===-1)return course.world?-76:-57;
   return (42+passageRoof(course,x))/2;
@@ -319,6 +349,7 @@ function forkAhead(p){
 }
 function openingAt(p){
   const x=forks[p.fork]*p.course.speed;
+  if(x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<32)return secretLane;
   const lanes=p.course.world===2?[1,2,-1]:[1,-1];
   return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
 }
@@ -400,6 +431,7 @@ function fly(p){
   }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
   p.freeY=p.y;
   routeFlight(p,rate);
+  if(p.lane===secretLane&&p.status==='running')collectPickups(p,p.x);
   if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
@@ -410,14 +442,14 @@ function fly(p){
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,tunnel:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.course.flight)return fly(p);
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
-  const next=obstacles[p.head];
+  const next=p.tunnel===null?obstacles[p.head]:null;
   const launch=next?.type==='pad'&&p.x<next.padX&&p.x+speed*DT>=next.padX&&p.grounded;
   if(launch||((held||p.buffer>0)&&(p.grounded||p.grace>0))){
     p.vy=launch?940:668; p.spinning=true; p.grounded=false; p.jumped=true;
@@ -426,9 +458,34 @@ function step(p,held){
   p.buffer-=DT;
   p.grace-=DT;
   const prev=p.y;
-  p.x+=speed*DT;
+  if(p.tunnel===null)p.x+=speed*DT;
+  else p.tunnel+=tunnelSpeed*DT;
   p.vy-=1840*DT;
   p.y+=p.vy*DT;
+  if(!p.visited&&Math.abs(p.x-p.course.ringX)<24&&Math.abs(p.y+SIZE/2-138)<32){
+    p.visited=true;p.tunnel=0;
+    p.y=p.vy=p.angle=0;p.grounded=true;p.spinning=false;
+  }
+  let floor=0;
+  if(p.tunnel!==null){
+    collectPickups(p,p.tunnel);
+    if(p.tunnel>=tunnelLength){
+      p.tunnel=null;p.y=p.vy=p.angle=p.buffer=0;p.grounded=true;p.spinning=false;
+    }
+  }else floor=checkGround(p,prev);
+  if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
+  if(p.y<=floor && p.vy<=0 && p.status==='running'){
+    p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
+    p.angle=0;p.spinning=false;
+  }else{
+    if(p.grounded)p.grace=.065;
+    p.grounded=false;
+    if(p.spinning)p.angle+=DT*Math.PI*2/.728;
+  }
+  if(p.x>=end&&p.status==='running')p.status='won';
+}
+function checkGround(p,prev){
+  const {obstacles}=p.course;
   const left=p.x-16,right=p.x+16;
   let floor=0;
   while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w<left) p.head++;
@@ -454,15 +511,7 @@ function step(p,held){
       }
     }
   }
-  if(hitsDrop(p) || hitsSawSpike(p) || p.y< -110 || (prev< -2 && floor===0))p.status='dead';
-  if(p.y<=floor && p.vy<=0 && p.status==='running'){
-    p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
-    p.angle=0;p.spinning=false;
-  }else{
-    if(p.grounded)p.grace=.065;
-    p.grounded=false;
-    if(p.spinning)p.angle+=DT*Math.PI*2/.728;
-  }
-  if(p.x>=end&&p.status==='running')p.status='won';
+  if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
+  return floor;
 }
-if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};

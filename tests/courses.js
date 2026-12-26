@@ -1,4 +1,4 @@
-const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const assert=require('node:assert/strict');
 function play(course,offset,skip=false) {
   const p=freshRun(course);
@@ -275,4 +275,29 @@ for(let world=1;world<=2;world++){
       if(interval===9)assert.ok(p.hitRoof);
     }
   }
+}
+
+// Secret passages must be reachable with one-button inputs and reset on retry.
+for(const course of courses){
+  const p=freshRun(course);
+  if(course.flight){
+    for(let i=0;i<flightSeconds/DT&&p.status==='running';i++){
+      const seekRing=forkAhead(p)&&p.fork===course.world;
+      if(i%(seekRing?35:15)===0)press(p);
+      step(p,false);
+    }
+    assert.equal(p.status,'won');
+    assert.equal(p.routes[course.world],secretLane);
+  }else{
+    let jump=0;
+    for(let i=0;i<600&&(!p.visited||p.tunnel!==null);i++){
+      if(!p.visited&&course.ringX-p.x<course.speed*.36)press(p);
+      if(p.tunnel!==null&&p.tunnel>=course.pickups[jump*5]?.x){press(p);jump++}
+      step(p,false);
+    }
+    assert.ok(p.visited&&p.tunnel===null&&p.grounded);
+    assert.equal(p.status,'running');
+  }
+  assert.equal(p.collected.size,course.flight?12:15);
+  assert.equal(freshRun(course).collected.size,0);
 }

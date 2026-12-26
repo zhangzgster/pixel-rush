@@ -175,7 +175,7 @@ function progress(){
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
   if(run.course.flight){
     const steering=forkAhead(run);
-    const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
+    const name=run.lane===secretLane?'Secret · +'+run.bonus+' coins':run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
     const hint=steering?'Fly into a gap · Tap to rise, release to drop':
       run.lane?name+' · Keep tapping to fly':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
@@ -186,7 +186,10 @@ function progress(){
     $('#tapTarget').textContent=steering?'Steer':(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
     $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
-  }else if(run.x/run.course.speed>3.3)$('#hint').hidden=true;
+  }else if(run.tunnel!==null){
+    $('#hint').hidden=false;
+    $('#hint').textContent='Secret tunnel · Jump for coins · +'+run.bonus;
+  }else if(run.visited||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
 function closeModal(){
@@ -226,6 +229,7 @@ function result(){
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
+    (run.bonus?'<div class="guardianPrize">'+icon('coin')+' +'+run.bonus+' secret coins saved</div>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(target);
@@ -334,10 +338,22 @@ function burst(x,y,n,colors,power=1){
 }
 function update(){
   if(mode==='play'){
+    const before=run.collected.size,oldTunnel=run.tunnel;
     step(run,held);
+    if((oldTunnel===null)!==(run.tunnel===null)){trail=[];particles=[]}
+    if(run.collected.size>before){
+      const value=(run.collected.size-before)*(save.owned.includes(guardianId)?2:1);
+      run.bonus+=value;save.coins+=value;persist();wallet();
+      recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
+      effect('tap');burst(run.x,run.y+22,8,['#ffd52a','#fff7ae'],.65);
+    }
     if(run.jumped&&run.status==='running')effect('jump');
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
+      if(run.tunnel!==null){
+        for(const point of trail)point.x-=tunnelSpeed*DT;
+        for(const particle of particles)particle.x-=tunnelSpeed*DT;
+      }
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
       if(trail.length>(save.trailId?19:10))trail.shift();
     }
@@ -418,6 +434,22 @@ function preview(c){
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
+  if(run.tunnel!==null)coinTunnel(c,run,left,right,depth);
+  else drawCourse(c,left,right,depth);
+  if(mode!=='dead'){
+    if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+    else for(let i=0;i<trail.length;i++){
+      const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
+      c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
+    }
+    if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
+    sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+  }
+  for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
+  c.restore();
+}
+function drawCourse(c,left,right,depth){
+  if(!run.course.flight&&!run.visited)goldRing(c,run.course.ringX-run.x,-138);
   let start=left;
   for(const o of run.course.obstacles){
     const x=o.x-run.x;
@@ -478,17 +510,6 @@ function track(c){
     popSpike(c,0,o,height);
     c.restore();
   }
-  if(mode!=='dead'){
-    if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
-    else for(let i=0;i<trail.length;i++){
-      const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
-      c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
-    }
-    if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
-    sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
-  }
-  for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
-  c.restore();
 }
 function render(){
   const travel=mode==='lobby'||save.reduced?0:run.x*scale;

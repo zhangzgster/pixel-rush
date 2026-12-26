@@ -412,6 +412,43 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      render();
    });
    await snap('saw');
+   for(const guardian of [false,true]){
+     await p.evaluate(complete=>{
+       const s=window.gameTest.save;
+       s.level=0;s.best.fill(complete?100:0);s.coins=0;
+       localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+     },guardian);
+     await p.reload();await click('#play');
+     const picked=await p.evaluate(()=>{
+       const {run,update,render,modal}=window.gameTest;
+       const jump=()=>{for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}))};
+       let j=0;
+       for(let i=0;i<1000&&!modal.open;i++){
+         if(!run.visited&&run.course.ringX-run.x<run.course.speed*.36)jump();
+         if(run.tunnel!==null&&run.tunnel>=run.course.pickups[j*5]?.x){jump();j++}
+         update();
+       }
+       render();return run.collected.size;
+     });
+     assert.equal(picked,15);
+     assert.equal((await getSave()).coins,guardian?30:15);
+     await p.reload();assert.equal((await getSave()).coins,guardian?30:15);
+   }
+   // Fly through the first gold ring with the Guardian bonus active.
+   await click('#prev');await click('#play');
+   const flightBonus=await p.evaluate(()=>{
+     const {run,update,render,modal}=window.gameTest;
+     for(let i=0;i<5000&&!modal.open;i++){
+       const tick=run.flightTicks;
+       if(tick%(tick>=576&&tick<720?35:15)===0){
+         for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));
+       }
+       update();
+     }
+     render();return [run.status,run.collected.size,run.bonus];
+   });
+   assert.deepEqual(flightBonus,['won',12,24]);
+   assert.equal((await getSave()).coins,30+24+500);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

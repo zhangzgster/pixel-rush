@@ -55,6 +55,10 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 
 Your browser stores coins, characters, best scores, and settings locally. The hosted and downloaded games have separate saves.
 
+## Secret coin tunnels
+
+Jump through the floating gold ring near the beginning of a normal level to collect up to 15 coins in a short side tunnel. Each flight has one hidden gold ring between routes. Fly through it to find 12 coins. Each pickup goes straight into your wallet, even if you crash later. Owning Void Guardian doubles pickups and level payouts.
+
 ## Rapid-tap finales
 
 Each flight splits three times, with 3.75 seconds inside each passage. The cyan route climbs into the sky and the pink route dives underground. World 3’s gold route stays in the middle. When “Steer” appears, tap to rise or ease off to descend. Fly into the opening itself. Your height at the entrance determines the path, and hitting a divider ends the run. The charge meter pauses its drain during the approach and refills when you enter. Each route bends differently. In Worlds 2 and 3 the wider passages contain different arrangements of spikes and spinning saws. World 2 has 6, 8 and 10 hazards per route across the three forks. World 3 has 8, 10 and 12. The saws move faster and the spacing tightens toward each exit. Tap to lift away from floor hazards and ease off briefly under ceiling hazards. Each tap lifts the jetpack inside the passage. Keep tapping at the displayed rate or you’ll fall into the lower wall. Once you enter, only your passage and its hazards stay visible. All options appear again at the next fork.
