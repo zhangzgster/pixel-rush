@@ -536,19 +536,16 @@ function goldRing(c,x,y){
   for(let i=0;i<4;i++){star(c,33,0,4,'#fff9d0');c.rotate(Math.PI/2)}
   c.restore();
 }
-function drawPickups(c,p){
-  for(const coin of p.course.pickups){
-    if(p.collected.has(coin))continue;
-    const {x,y}=coin;
-    glow(c,x,y,33,'#ffb41caa');
-    c.save();c.translate(x,y);
-    if(!save.reduced)c.scale(.78+.22*Math.cos(t*6+coin.x),1);
-    for(const [r,color] of [[16,'#4a1533'],[14,'#fffaa0'],[12,'#ffbb21'],[9,'#d5780b'],[7,'#ffda31']]){
-      c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=color;c.fill();
-    }
-    rect(c,-2,-6,4,12,'#fffce5');star(c,-8,-10,3,'white');c.restore();
+function drawCoin(c,x,y){
+  glow(c,x,y,33,'#ffb41caa');
+  c.save();c.translate(x,y);
+  if(!save.reduced)c.scale(.78+.22*Math.cos(t*6+y),1);
+  for(const [r,color] of [[16,'#4a1533'],[14,'#fffaa0'],[12,'#ffbb21'],[9,'#d5780b'],[7,'#ffda31']]){
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=color;c.fill();
   }
+  rect(c,-2,-6,4,12,'#fffce5');star(c,-8,-10,3,'white');c.restore();
 }
+
 function vaultView(){
   const s=Math.min((W-24)/vaultWidth,H*.62/vaultHeight);
   return {x:(W-vaultWidth*s)/2,y:(H-vaultHeight*s)/2,s};
@@ -585,7 +582,7 @@ function drawVault(c,p){
     c.ellipse(320,230,260*saw.radius,172*saw.radius,0,saw.angle-.56,saw.angle+.56);
     c.strokeStyle='#ff547d99';c.lineWidth=3;c.stroke();
   }
-  drawPickups(c,p);
+  for(const coin of p.course.pickups)if(!p.collected.has(coin))drawCoin(c,coin.x,coin.y);
   for(const {x,y} of p.course.vaultSpikes){
     glow(c,x,y,24,'#ff1755bb');
     spike(c,x-16,y+12,32,28);

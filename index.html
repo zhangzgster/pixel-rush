@@ -662,7 +662,25 @@ for(const course of courses){
   }
 }
 
-courses.forEach(placeSecret);
+for(const course of courses){
+  placeSecret(course);
+  if(course.flight){
+    // Stay in free flight, outside the fork approach and vault rewind.
+    course.levelCoins=forks.map(fork=>{
+      const x=(fork-3)*course.speed;
+      return {x,y:course.world?(flightCeiling(course,x)+98)/2:216};
+    });
+  }else{
+    const jumps=course.obstacles.filter(o=>!o.passUnder&&!['block','pad','ceiling'].includes(o.type))
+      .map(o=>o.x+o.w/2).filter(x=>Math.abs(x-course.ringX)>course.speed*.7);
+    course.levelCoins=[.22,.5,.8].map(fraction=>{
+      const distance=x=>Math.abs(x-course.end*fraction);
+      const x=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
+      jumps.splice(jumps.indexOf(x),1);
+      return {x,y:150};
+    });
+  }
+}
 
 // Each successive blade waits longer to spring and travels faster.
 function popHeight(p,o){
@@ -866,12 +884,19 @@ function fly(p){
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.room)return moveInVault(p);
-  if(p.course.flight)return fly(p);
+  if(p.course.flight)fly(p);
+  else runGround(p,held);
+  if(p.status!=='running'||p.room)return;
+  for(const coin of p.course.levelCoins){
+    if(Math.abs(coin.x-p.x)<34&&Math.hypot(coin.x-p.x,coin.y-p.y-SIZE/2)<34)p.levelPickups.add(coin);
+  }
+}
+function runGround(p,held){
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
   const next=obstacles[p.head];
@@ -1770,19 +1795,16 @@ function goldRing(c,x,y){
   for(let i=0;i<4;i++){star(c,33,0,4,'#fff9d0');c.rotate(Math.PI/2)}
   c.restore();
 }
-function drawPickups(c,p){
-  for(const coin of p.course.pickups){
-    if(p.collected.has(coin))continue;
-    const {x,y}=coin;
-    glow(c,x,y,33,'#ffb41caa');
-    c.save();c.translate(x,y);
-    if(!save.reduced)c.scale(.78+.22*Math.cos(t*6+coin.x),1);
-    for(const [r,color] of [[16,'#4a1533'],[14,'#fffaa0'],[12,'#ffbb21'],[9,'#d5780b'],[7,'#ffda31']]){
-      c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=color;c.fill();
-    }
-    rect(c,-2,-6,4,12,'#fffce5');star(c,-8,-10,3,'white');c.restore();
+function drawCoin(c,x,y){
+  glow(c,x,y,33,'#ffb41caa');
+  c.save();c.translate(x,y);
+  if(!save.reduced)c.scale(.78+.22*Math.cos(t*6+y),1);
+  for(const [r,color] of [[16,'#4a1533'],[14,'#fffaa0'],[12,'#ffbb21'],[9,'#d5780b'],[7,'#ffda31']]){
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=color;c.fill();
   }
+  rect(c,-2,-6,4,12,'#fffce5');star(c,-8,-10,3,'white');c.restore();
 }
+
 function vaultView(){
   const s=Math.min((W-24)/vaultWidth,H*.62/vaultHeight);
   return {x:(W-vaultWidth*s)/2,y:(H-vaultHeight*s)/2,s};
@@ -1819,7 +1841,7 @@ function drawVault(c,p){
     c.ellipse(320,230,260*saw.radius,172*saw.radius,0,saw.angle-.56,saw.angle+.56);
     c.strokeStyle='#ff547d99';c.lineWidth=3;c.stroke();
   }
-  drawPickups(c,p);
+  for(const coin of p.course.pickups)if(!p.collected.has(coin))drawCoin(c,coin.x,coin.y);
   for(const {x,y} of p.course.vaultSpikes){
     glow(c,x,y,24,'#ff1755bb');
     spike(c,x-16,y+12,32,28);
@@ -2601,7 +2623,7 @@ function progress(){
     if(timer.textContent!==label)timer.textContent=label;
     timer.classList.toggle('low',remaining<=3/DT);
     const count=run.collected.size,total=run.course.pickups.length;
-    const tally=count+' / '+total+'   ·   '+vaultValue(count)+' at risk';
+    const tally=count+' / '+total+'   ·   '+pickupValue(count)+' at risk';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
     if(remaining<=3/DT)$('#vaultHint').textContent='Save before time runs out!';
     else if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
@@ -2664,6 +2686,7 @@ function result(){
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
+    (run.levelBonus?'<p>'+run.levelPickups.size+'/3 level coins · +'+run.levelBonus+' saved</p>':'')+
     (run.bonus?'<div class="guardianPrize">'+icon('coin')+' +'+run.bonus+' secret coins saved</div>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
@@ -2771,24 +2794,30 @@ function burst(x,y,n,colors,power=1){
   for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*450*power,vy:(Math.random()-.75)*480*power,
      life:.28+Math.random()*.42,s:3+Math.random()*8,color:colors[i%colors.length]});
 }
-function vaultValue(count){
+function pickupValue(count){
   return count*(save.owned.includes(guardianId)?2:1);
 }
 // Only a safe exit commits the vault haul to the wallet and analytics.
 function bankVault(){
-  const value=vaultValue(run.collected.size);
+  const value=pickupValue(run.collected.size);
   if(!value||run.bonus)return;
   run.bonus=value;save.coins+=value;persist();wallet();
   recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
 }
 function update(){
   if(mode==='play'){
-    const before=run.collected.size,inVault=!!run.room;
+    const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
     step(run,held);
+    if(run.levelPickups.size>levelBefore){
+      const value=pickupValue(run.levelPickups.size-levelBefore);
+      run.levelBonus+=value;save.coins+=value;persist();wallet();
+      recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'level_pickup'});
+      effect('tap');burst(run.x,run.y+22,15,['#ffcc2a','#fff7a6'],.55);
+    }
     if(inVault&&!run.room){
       release();
       $('#vault').hidden=true;$('#hud').hidden=false;
-      const lost=vaultValue(before);
+      const lost=pickupValue(before);
       $('#vaultResult').textContent=run.vaultExit+(lost?' · '+lost+(lost===1?' coin lost':' coins lost'):'');
       $('#vaultResult').hidden=false;
       run.feedbackTicks=Math.round(1.25/DT);
@@ -2882,6 +2911,10 @@ function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
   drawCourse(c,left,right,depth);
+  for(const coin of run.course.levelCoins){
+    const x=coin.x-run.x;
+    if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
+  }
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){

@@ -312,7 +312,25 @@ for(const course of courses){
   }
 }
 
-courses.forEach(placeSecret);
+for(const course of courses){
+  placeSecret(course);
+  if(course.flight){
+    // Stay in free flight, outside the fork approach and vault rewind.
+    course.levelCoins=forks.map(fork=>{
+      const x=(fork-3)*course.speed;
+      return {x,y:course.world?(flightCeiling(course,x)+98)/2:216};
+    });
+  }else{
+    const jumps=course.obstacles.filter(o=>!o.passUnder&&!['block','pad','ceiling'].includes(o.type))
+      .map(o=>o.x+o.w/2).filter(x=>Math.abs(x-course.ringX)>course.speed*.7);
+    course.levelCoins=[.22,.5,.8].map(fraction=>{
+      const distance=x=>Math.abs(x-course.end*fraction);
+      const x=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
+      jumps.splice(jumps.indexOf(x),1);
+      return {x,y:150};
+    });
+  }
+}
 
 // Each successive blade waits longer to spring and travels faster.
 function popHeight(p,o){
@@ -516,12 +534,19 @@ function fly(p){
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
   if(p.room)return moveInVault(p);
-  if(p.course.flight)return fly(p);
+  if(p.course.flight)fly(p);
+  else runGround(p,held);
+  if(p.status!=='running'||p.room)return;
+  for(const coin of p.course.levelCoins){
+    if(Math.abs(coin.x-p.x)<34&&Math.hypot(coin.x-p.x,coin.y-p.y-SIZE/2)<34)p.levelPickups.add(coin);
+  }
+}
+function runGround(p,held){
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
   const next=obstacles[p.head];

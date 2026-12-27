@@ -312,6 +312,9 @@ for(const course of courses){
     step(p,false);
   }
   assert.ok(p.visited&&!p.room,course.name);
+  assert.equal(course.levelCoins.length,3);
+  assert.equal(p.levelPickups.size,3,course.name);
+  assert.equal(freshRun(course).levelPickups.size,0);
   assert.equal(p.status,'won',course.name);
   assert.equal(p.collected.size,course.flight?12+8*course.world:15+10*course.world,course.name);
   if(course.id){

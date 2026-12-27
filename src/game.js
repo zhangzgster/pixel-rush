@@ -183,7 +183,7 @@ function progress(){
     if(timer.textContent!==label)timer.textContent=label;
     timer.classList.toggle('low',remaining<=3/DT);
     const count=run.collected.size,total=run.course.pickups.length;
-    const tally=count+' / '+total+'   ·   '+vaultValue(count)+' at risk';
+    const tally=count+' / '+total+'   ·   '+pickupValue(count)+' at risk';
     if($('#vaultCount').textContent!==tally)$('#vaultCount').textContent=tally;
     if(remaining<=3/DT)$('#vaultHint').textContent='Save before time runs out!';
     else if(count===total)$('#vaultHint').textContent='All collected! Return to save.';
@@ -246,6 +246,7 @@ function result(){
   show('result',title(won?'Complete':'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
+    (run.levelBonus?'<p>'+run.levelPickups.size+'/3 level coins · +'+run.levelBonus+' saved</p>':'')+
     (run.bonus?'<div class="guardianPrize">'+icon('coin')+' +'+run.bonus+' secret coins saved</div>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
@@ -353,24 +354,30 @@ function burst(x,y,n,colors,power=1){
   for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*450*power,vy:(Math.random()-.75)*480*power,
      life:.28+Math.random()*.42,s:3+Math.random()*8,color:colors[i%colors.length]});
 }
-function vaultValue(count){
+function pickupValue(count){
   return count*(save.owned.includes(guardianId)?2:1);
 }
 // Only a safe exit commits the vault haul to the wallet and analytics.
 function bankVault(){
-  const value=vaultValue(run.collected.size);
+  const value=pickupValue(run.collected.size);
   if(!value||run.bonus)return;
   run.bonus=value;save.coins+=value;persist();wallet();
   recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'secret'});
 }
 function update(){
   if(mode==='play'){
-    const before=run.collected.size,inVault=!!run.room;
+    const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
     step(run,held);
+    if(run.levelPickups.size>levelBefore){
+      const value=pickupValue(run.levelPickups.size-levelBefore);
+      run.levelBonus+=value;save.coins+=value;persist();wallet();
+      recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'level_pickup'});
+      effect('tap');burst(run.x,run.y+22,15,['#ffcc2a','#fff7a6'],.55);
+    }
     if(inVault&&!run.room){
       release();
       $('#vault').hidden=true;$('#hud').hidden=false;
-      const lost=vaultValue(before);
+      const lost=pickupValue(before);
       $('#vaultResult').textContent=run.vaultExit+(lost?' · '+lost+(lost===1?' coin lost':' coins lost'):'');
       $('#vaultResult').hidden=false;
       run.feedbackTicks=Math.round(1.25/DT);
@@ -464,6 +471,10 @@ function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
   drawCourse(c,left,right,depth);
+  for(const coin of run.course.levelCoins){
+    const x=coin.x-run.x;
+    if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
+  }
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){

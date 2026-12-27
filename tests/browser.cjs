@@ -181,28 +181,28 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).coins,0);
    await click('#retry');await finish(0);await snap('win');
    assert.equal(await p.evaluate(()=>played.at(-1)),633);
-   assert.equal((await getSave()).coins,30);
+   assert.equal((await getSave()).coins,33);
    await click('#openStore');await click('.item:nth-child(2)');
-   assert.match(await p.innerText('#storeNote'),/20 more/);
+   assert.match(await p.innerText('#storeNote'),/17 more/);
    await click('#close');await click('#levels');await click('#play');await finish(0);
    await click('#openStore');await click('.item:nth-child(2)');
    assert.equal(await p.evaluate(()=>played.at(-1)),633);
-   assert.equal((await getSave()).selected,1);assert.equal((await getSave()).coins,10);
+   assert.equal((await getSave()).selected,1);assert.equal((await getSave()).coins,16);
    const logged=await p.evaluate(()=>window.events);
    assert.equal(logged.filter(e=>e.name==='level_start').length,3);
    assert.deepEqual(logged.filter(e=>e.name==='level_end').map(e=>e.success),[0,1,1]);
-   assert.deepEqual(logged.filter(e=>e.name==='earn_virtual_currency').map(e=>e.value),[30,30]);
+   assert.deepEqual(logged.filter(e=>e.name==='earn_virtual_currency').map(e=>e.value),[1,1,1,30,1,1,1,30]);
    assert.deepEqual(logged.filter(e=>e.name==='spend_virtual_currency').map(e=>e.value),[50]);
    assert.equal(logged.filter(e=>e.name==='shop_open').length,3);
    await click('#close');await p.reload();await click('#shop');
    assert.equal(await p.locator('.selected').getAttribute('aria-label'),'Mochi equipped');
    await click('.item:first-child');await click('.item:nth-child(2)');
-   assert.equal((await getSave()).coins,10);await click('#close');
+   assert.equal((await getSave()).coins,16);await click('#close');
    await click('#play');await finish(0);
    for(let i=1;i<6;i++){await click('#retry');await finish(i)}
-   assert.equal((await getSave()).coins,370);
+   assert.equal((await getSave()).coins,394);
    for(let i=6;i<11;i++){await click('#retry');await finish(i)}
-   assert.equal((await getSave()).coins,1100);
+   assert.equal((await getSave()).coins,1139);
    await click('#levels');
    for(let i=7;i<=12;i++){
      await click('#dots button:nth-child('+i+')');
@@ -222,9 +222,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    await p.keyboard.up('Space');
    assert.equal(await p.evaluate(()=>window.gameTest.run.taps),2);
-   assert.equal((await getSave()).coins,1100);
+   assert.equal((await getSave()).coins,1139);
    await click('#retry');await finish(11);
-   assert.equal((await getSave()).coins,1350);
+   assert.equal((await getSave()).coins,1392);
    assert.equal((await getSave()).best[11],100);
    assert.equal(await p.innerText('#flightTime'),'0s');
    assert.equal(await p.innerText('#tapTarget'),'8 taps/sec');
@@ -322,7 +322,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      if(w===2){
        assert.ok(await p.locator('.guardianPrize').isVisible());
        const coins=(await getSave()).coins;
-       assert.equal(coins,10720);
+       assert.equal(coins,10792);
        assert.equal(await p.textContent('.earned'),'+1500');
        assert.match(await p.textContent('.guardianPrize'),/2× coins/);
        await click('#openStore');await click('.guardian');
@@ -367,7 +367,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const beforeBonus=(await getSave()).coins;
    await click('#play');await finish(0);
    assert.equal(await p.textContent('.earned'),'+602×');
-   assert.equal((await getSave()).coins,beforeBonus+60);
+   assert.equal((await getSave()).coins,beforeBonus+66);
    assert.equal(await p.evaluate(()=>window.events.filter(e=>e.name==='earn_virtual_currency').at(-1).value),60);
    await click('#levels');await click('#shop');
    await click('.guardian');await click('#close');
@@ -483,7 +483,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      render();return [run.status,run.collected.size,run.bonus];
    });
    assert.deepEqual(flightBonus,['won',12,24]);
-   assert.equal((await getSave()).coins,30+24+500);
+   assert.equal((await getSave()).coins,30+24+500+6);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

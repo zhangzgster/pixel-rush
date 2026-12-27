@@ -27,7 +27,7 @@ The published GitHub Pages game uses Google Analytics for Firebase in the [pixel
 | `world_select` | World picked from the Worlds menu |
 | `level_start` | Each attempt, including retries |
 | `level_end` | Wins (success 1) and crashes (success 0), with progress percentage |
-| `earn_virtual_currency` | Coins awarded on level completion or safe vault exit |
+| `earn_virtual_currency` | Coins awarded for pickups, level completion or safe vault exit |
 | `shop_open` | Visits to the shop |
 | `spend_virtual_currency` | Coins spent on a character or trail, excluding re-equips |
 
@@ -54,6 +54,10 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 | Mute or unmute | M or the sound controls in Settings and Pause |
 
 Your browser stores coins, characters, best scores, and settings locally. The hosted and downloaded games have separate saves.
+
+## Level coins
+
+Each level has three gold coins along the route. Jump or fly through them to bank them immediately, even if you crash or lose a vault haul later. Each coin can be picked up once per attempt and is worth two with Void Guardian.
 
 ## Secret vaults
 
