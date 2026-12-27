@@ -61,7 +61,7 @@ Each level has three gold coins along the route. Jump or fly through them to ban
 
 ## Power-ups
 
-Each power-up has its own 20% chance to appear on each attempt. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins in this attempt. With Void Guardian, each is worth four. Vault coins and finish rewards keep their usual values.
+Each power-up has its own 20% chance to appear on each attempt. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins and the finish reward for this attempt. With Void Guardian, both pay 4× their base value. The pickup leaves vault rewards unchanged.
 
 The cyan **shield bubble** gives you two lives. After a crash, you rewind to a recent landing or an open stretch of flight with a second to get ready. The next crash ends the attempt. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
 

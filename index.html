@@ -2550,7 +2550,8 @@ function levelReward(course){
   return course.reward*(save.owned.includes(guardianId)?2:1);
 }
 function rewardLabel(course,amount){
-  return icon('coin')+'+'+amount+(amount>course.reward?'<small class="doubleCoins">2×</small>':'');
+  const multiplier=amount/course.reward;
+  return icon('coin')+'+'+amount+(multiplier>1?'<small class="doubleCoins">'+multiplier+'×</small>':'');
 }
 // Older saves could select any world. Keep their records and resume at the first gap.
 if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
@@ -2928,8 +2929,8 @@ function update(){
       const firstClear=save.best[level]!==100;
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
-        // Pay the advertised amount before unlocking the bonus for future runs.
-        run.payout=levelReward(run.course);
+        // Stack the pickup with an already-owned Guardian before checking unlocks.
+        run.payout=levelReward(run.course)*(run.double?2:1);
         run.guardianEarned=firstClear&&syncGuardian();
         run.unlockedNext=firstClear&&run.course.world+1<worlds.length&&unlocked(run.course.world+1);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.payout,level_name:run.course.name});
