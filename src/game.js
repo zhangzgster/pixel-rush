@@ -148,6 +148,7 @@ function start(id=level){
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
+  $('#doubleCoins').hidden=true;$('#shieldState').hidden=true;
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -367,9 +368,26 @@ function bankVault(){
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
+    const hadDouble=run.double,hadShield=run.shield;
     step(run,held);
+    if(!hadDouble&&run.double){
+      $('#doubleCoins').hidden=false;
+      $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
+      effect('tap');burst(run.x,run.y+22,20,['#ffce32','#fff9c4'],.65);
+    }
+    if(hadShield!==run.shield){
+      $('#shieldState').hidden=false;
+      $('#shieldState').textContent=run.shield?'2 lives':'1 life left';
+      if(!run.shield){
+        release();trail=[];particles=[];
+        $('#vaultResult').textContent='Second life · Get ready!';
+        $('#vaultResult').hidden=false;
+        run.feedbackTicks=run.readyTicks+1;
+      }
+      effect('tap');burst(run.x,run.y+22,22,['#69ffff','#258aff','white'],.7);
+    }
     if(run.levelPickups.size>levelBefore){
-      const value=pickupValue(run.levelPickups.size-levelBefore);
+      const value=pickupValue(run.levelPickups.size-levelBefore)*(run.double?2:1);
       run.levelBonus+=value;save.coins+=value;persist();wallet();
       recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'level_pickup'});
       effect('tap');burst(run.x,run.y+22,15,['#ffcc2a','#fff7a6'],.55);
@@ -475,6 +493,9 @@ function track(c){
     const x=coin.x-run.x;
     if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
   }
+  const {double,shield}=run.course.powers;
+  if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
+  if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){
@@ -483,6 +504,7 @@ function track(c){
     }
     if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+    if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
   c.restore();
@@ -571,7 +593,7 @@ function frame(now){
 }
 function jump(){
   if(mode!=='play')return;
-  if(run.room)return;
+  if(run.room||run.readyTicks)return;
   press(run);
   if(run.room){release();return}
   if(run.course.flight){

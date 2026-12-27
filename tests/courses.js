@@ -1,5 +1,12 @@
-const {enterVault,vaultPoint,leaveVault,courses,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {enterVault,vaultPoint,leaveVault,courses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const assert=require('node:assert/strict');
+// Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
+const freshRun=course=>newRun(course,()=>1);
+for(const a of [.19999,.2])for(const b of [.19999,.2]){
+  const rolls=[a,b],r=newRun(courses[0],()=>rolls.shift());
+  assert.deepEqual([r.spawnDouble,r.spawnShield],[a<.2,b<.2]);
+  assert.equal(rolls.length,0);
+}
 function play(course,offset,skip=false) {
   const p=freshRun(course);
   let index=0;
@@ -300,9 +307,9 @@ for(const input of ['second tap','hold','skip']){
   }
 }
 
-// Explore every vault, then finish the original course.
+// Force both pickups, explore every vault, then finish the original course.
 for(const course of courses){
-  const p=freshRun(course);
+  const p=newRun(course,()=>0);
   let index=0;
   for(let tick=0;tick<30000&&p.status==='running';tick++){
     if(p.room){
@@ -337,6 +344,7 @@ for(const course of courses){
   assert.ok(p.visited&&!p.room,course.name);
   assert.equal(course.levelCoins.length,3);
   assert.equal(p.levelPickups.size,3,course.name);
+  assert.ok(p.double&&p.shield&&!p.lifeUsed,course.name);
   assert.equal(freshRun(course).levelPickups.size,0);
   assert.equal(p.status,'won',course.name);
   assert.equal(p.collected.size,course.flight?12+8*course.world:15+10*course.world,course.name);
@@ -393,4 +401,39 @@ for(const course of courses){
     retry.y=passageCenter(course,course.ringX,secretLane)-22+course.ringRadius+1;
     assert.notEqual(openingAt(retry),secretLane);
   }
+}
+
+// Stop jumping after getting the bubble. Recover, then finish on the second life.
+for(const course of courses){
+  const p=newRun(course,()=>0);
+  let index=0,previous=0;
+  for(let tick=0;tick<32000&&p.status==='running';tick++){
+    if(!p.readyTicks&&!p.shield){
+      if(course.flight){
+        if(p.flightTicks%15===0)press(p);
+      }else{
+        const o=course.obstacles[index];
+        if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
+          if(!o.passUnder&&!['ceiling','pad'].includes(o.type))press(p);
+          index++;
+        }
+      }
+    }
+    const shield=p.shield,banked=p.levelPickups.size;
+    step(p,false);
+    if(shield&&p.lifeUsed){
+      assert.ok(p.x<previous);
+      assert.equal(p.readyTicks,120);
+      assert.equal(p.levelPickups.size,banked);
+      const missAgain={...p,levelPickups:new Set(p.levelPickups)};
+      for(let i=0;i<2000&&missAgain.status==='running';i++)step(missAgain,false);
+      assert.equal(missAgain.status,'dead',course.name);
+      index=course.obstacles.findIndex(o=>o.x+o.w/2>p.x);
+      if(index<0)index=course.obstacles.length;
+    }
+    previous=p.x;
+  }
+  assert.ok(p.lifeUsed&&!p.shield&&p.double,course.name);
+  assert.equal(p.status,'won',course.name);
+  assert.equal(p.levelPickups.size,3,course.name);
 }

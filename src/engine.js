@@ -316,19 +316,23 @@ for(const course of courses){
   placeSecret(course);
   if(course.flight){
     // Stay in free flight, outside the fork approach and vault rewind.
-    course.levelCoins=forks.map(fork=>{
-      const x=(fork-3)*course.speed;
+    const flightPoint=seconds=>{
+      const x=seconds*course.speed;
       return {x,y:course.world?(flightCeiling(course,x)+98)/2:216};
-    });
+    };
+    course.levelCoins=forks.map(fork=>flightPoint(fork-3));
+    course.powers={double:flightPoint(1.6),shield:flightPoint(4.1)};
   }else{
     const jumps=course.obstacles.filter(o=>!o.passUnder&&!['block','pad','ceiling'].includes(o.type))
       .map(o=>o.x+o.w/2).filter(x=>Math.abs(x-course.ringX)>course.speed*.7);
-    course.levelCoins=[.22,.5,.8].map(fraction=>{
+    const takeJump=fraction=>{
       const distance=x=>Math.abs(x-course.end*fraction);
       const x=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
       jumps.splice(jumps.indexOf(x),1);
       return {x,y:150};
-    });
+    };
+    course.levelCoins=[.22,.5,.8].map(takeJump);
+    course.powers={double:takeJump(.09),shield:takeJump(.38)};
   }
 }
 
@@ -488,7 +492,7 @@ function routeFlight(p,rate){
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
 }
 function press(p){
-  if(p.room)return;
+  if(p.room||p.readyTicks)return;
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -536,18 +540,43 @@ function fly(p){
 }
 
 const DT=1/120, SIZE=44;
-function freshRun(course){
-  return {course,levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+function freshRun(course,random=Math.random){
+  const spawnDouble=random()<.2,spawnShield=random()<.2;
+  return {course,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+}
+// Save only movement state. A second life must not reset collected loot or vault visits.
+function rememberPosition(p){
+  if(!p.spawnShield||p.lifeUsed)return;
+  if(p.course.flight){
+    if(p.lane||forkAhead(p)||p.flightTicks%30!==0)return;
+  }else if(p.x&&!p.landed)return;
+  const {x,y,angle,head,spikeHead,dropHead,flightTicks,fork}=p;
+  const history=p.checkpoints;
+  history.push({x,y,angle,head,spikeHead,dropHead,flightTicks,fork});
+  while(history.length>1&&history[1].x<x-p.course.speed*1.25)history.shift();
+}
+function useSecondLife(p){
+  const checkpoint=p.checkpoints[0];
+  Object.assign(p,checkpoint,{shield:false,lifeUsed:true,status:'running',readyTicks:Math.round(1/DT),
+    vy:0,grounded:!p.course.flight,grace:0,buffer:0,spinning:false,jumped:false,landed:false,
+    lane:0,charge:100,boost:0,lift:0,ringQueued:false,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
+  p.routes.length=p.fork;
+  p.checkpoints.length=0;
 }
 function step(p,held){
   if(p.room)return moveInVault(p);
+  if(p.readyTicks){p.readyTicks--;return}
+  rememberPosition(p);
   if(p.course.flight)fly(p);
   else runGround(p,held);
+  if(p.status==='dead'&&p.shield)return useSecondLife(p);
   if(p.status!=='running'||p.room)return;
-  for(const coin of p.course.levelCoins){
-    if(Math.abs(coin.x-p.x)<34&&Math.hypot(coin.x-p.x,coin.y-p.y-SIZE/2)<34)p.levelPickups.add(coin);
-  }
+  const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
+  const {powers,levelCoins}=p.course;
+  if(p.spawnDouble&&!p.double&&touches(powers.double))p.double=true;
+  if(p.spawnShield&&!p.shield&&!p.lifeUsed&&touches(powers.shield))p.shield=true;
+  for(const coin of levelCoins)if(touches(coin))p.levelPickups.add(coin);
 }
 function runGround(p,held){
   const {speed,obstacles,end}=p.course;

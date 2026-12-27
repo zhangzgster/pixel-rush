@@ -298,6 +298,11 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #vaultTimer{font-variant-numeric:tabular-nums;color:var(--mint);background:#100c32;border:2px solid currentColor;border-radius:9px;min-width:4em;padding:.12em .4em}
 #vaultTimer.low{color:#ff718a}
 #vaultResult{position:absolute;pointer-events:none;top:23%;left:50%;transform:translateX(-50%);background:#180d37ed;border:2px solid #ff718a;border-radius:10px;padding:.45em .9em;color:#ffe488;white-space:nowrap}
+
+#powers{position:fixed;left:var(--side);top:calc(max(env(safe-area-inset-top),3.7vh) + var(--h) + 8px);display:flex;gap:.5em;font-size:clamp(11px,1.9vh,17px)}
+#powers span{padding:.35em .75em;background:#100c30e8;border:1.5px solid currentColor;border-radius:1em;box-shadow:0 2px #10082c}
+#doubleCoins{color:#ffdc52}
+#shieldState{color:#70ffff}
 </style>
 </head>
 <body>
@@ -335,6 +340,7 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
   <div id="runInfo"></div>
   <div class="progress"><div id="fill"></div></div><span id="pct"></span>
   <button class="navBtn square" id="pause" aria-label="Pause"></button>
+  <div id="powers" role="status"><span id="doubleCoins" hidden></span><span id="shieldState" hidden></span></div>
   <div id="flight" hidden>
     <div class="flightStats"><span id="tapTarget"></span><span id="flightTime" role="timer" aria-label="Time left"></span><span id="tapCount"></span></div>
     <div class="battery" role="meter" aria-label="Flight charge" aria-valuemin="0" aria-valuemax="100"><div id="charge"></div></div>
@@ -666,19 +672,23 @@ for(const course of courses){
   placeSecret(course);
   if(course.flight){
     // Stay in free flight, outside the fork approach and vault rewind.
-    course.levelCoins=forks.map(fork=>{
-      const x=(fork-3)*course.speed;
+    const flightPoint=seconds=>{
+      const x=seconds*course.speed;
       return {x,y:course.world?(flightCeiling(course,x)+98)/2:216};
-    });
+    };
+    course.levelCoins=forks.map(fork=>flightPoint(fork-3));
+    course.powers={double:flightPoint(1.6),shield:flightPoint(4.1)};
   }else{
     const jumps=course.obstacles.filter(o=>!o.passUnder&&!['block','pad','ceiling'].includes(o.type))
       .map(o=>o.x+o.w/2).filter(x=>Math.abs(x-course.ringX)>course.speed*.7);
-    course.levelCoins=[.22,.5,.8].map(fraction=>{
+    const takeJump=fraction=>{
       const distance=x=>Math.abs(x-course.end*fraction);
       const x=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
       jumps.splice(jumps.indexOf(x),1);
       return {x,y:150};
-    });
+    };
+    course.levelCoins=[.22,.5,.8].map(takeJump);
+    course.powers={double:takeJump(.09),shield:takeJump(.38)};
   }
 }
 
@@ -838,7 +848,7 @@ function routeFlight(p,rate){
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
 }
 function press(p){
-  if(p.room)return;
+  if(p.room||p.readyTicks)return;
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -886,18 +896,43 @@ function fly(p){
 }
 
 const DT=1/120, SIZE=44;
-function freshRun(course){
-  return {course,levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+function freshRun(course,random=Math.random){
+  const spawnDouble=random()<.2,spawnShield=random()<.2;
+  return {course,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
+}
+// Save only movement state. A second life must not reset collected loot or vault visits.
+function rememberPosition(p){
+  if(!p.spawnShield||p.lifeUsed)return;
+  if(p.course.flight){
+    if(p.lane||forkAhead(p)||p.flightTicks%30!==0)return;
+  }else if(p.x&&!p.landed)return;
+  const {x,y,angle,head,spikeHead,dropHead,flightTicks,fork}=p;
+  const history=p.checkpoints;
+  history.push({x,y,angle,head,spikeHead,dropHead,flightTicks,fork});
+  while(history.length>1&&history[1].x<x-p.course.speed*1.25)history.shift();
+}
+function useSecondLife(p){
+  const checkpoint=p.checkpoints[0];
+  Object.assign(p,checkpoint,{shield:false,lifeUsed:true,status:'running',readyTicks:Math.round(1/DT),
+    vy:0,grounded:!p.course.flight,grace:0,buffer:0,spinning:false,jumped:false,landed:false,
+    lane:0,charge:100,boost:0,lift:0,ringQueued:false,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
+  p.routes.length=p.fork;
+  p.checkpoints.length=0;
 }
 function step(p,held){
   if(p.room)return moveInVault(p);
+  if(p.readyTicks){p.readyTicks--;return}
+  rememberPosition(p);
   if(p.course.flight)fly(p);
   else runGround(p,held);
+  if(p.status==='dead'&&p.shield)return useSecondLife(p);
   if(p.status!=='running'||p.room)return;
-  for(const coin of p.course.levelCoins){
-    if(Math.abs(coin.x-p.x)<34&&Math.hypot(coin.x-p.x,coin.y-p.y-SIZE/2)<34)p.levelPickups.add(coin);
-  }
+  const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
+  const {powers,levelCoins}=p.course;
+  if(p.spawnDouble&&!p.double&&touches(powers.double))p.double=true;
+  if(p.spawnShield&&!p.shield&&!p.lifeUsed&&touches(powers.shield))p.shield=true;
+  for(const coin of levelCoins)if(touches(coin))p.levelPickups.add(coin);
 }
 function runGround(p,held){
   const {speed,obstacles,end}=p.course;
@@ -1856,6 +1891,36 @@ function drawVault(c,p){
   sprite(c,save.selected,room.x,room.y,32,0);c.restore();
 }
 
+function shieldBubble(c,x,y,r){
+  c.save();c.translate(x,y);
+  const glass=c.createRadialGradient(-r*.2,-r*.3,0,0,0,r);
+  glass.addColorStop(0,'#59fbff09');glass.addColorStop(.74,'#37ceff28');glass.addColorStop(1,'#38faff99');
+  c.fillStyle=glass;c.strokeStyle='#83ffff';c.lineWidth=2.5;
+  c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();c.stroke();
+  c.strokeStyle='white';c.lineCap='round';
+  c.beginPath();c.arc(0,0,r-5,3.7,4.4);c.stroke();
+  star(c,r*.72,r*.59,4,'#ddffff');
+  c.restore();
+}
+function drawPower(c,point,shield){
+  const x=point.x-run.x,y=-point.y;
+  c.save();c.translate(x,y);
+  glow(c,0,0,50,shield?'#26e6ff99':'#ffb428aa');
+  c.beginPath();c.arc(0,0,25,0,Math.PI*2);c.fillStyle='#101238';c.fill();
+  if(shield){
+    shieldBubble(c,0,0,23);
+    c.beginPath();c.moveTo(0,-13);c.lineTo(12,-9);c.lineTo(10,5);c.lineTo(0,14);c.lineTo(-10,5);c.lineTo(-12,-9);c.closePath();
+    c.fillStyle='#3cfbff';c.fill();c.strokeStyle='white';c.lineWidth=2;c.stroke();
+    c.fillStyle='#0877d0';c.beginPath();c.moveTo(0,-10);c.lineTo(9,-7);c.lineTo(7,4);c.lineTo(0,10);c.fill();
+  }else{
+    c.lineWidth=4;c.strokeStyle='#ffb329';c.stroke();
+    c.lineWidth=1.5;c.strokeStyle='#fffba6';c.stroke();
+    c.fillStyle='#ffdf4c';c.font='900 26px Arial';c.textAlign='center';c.fillText('2×',0,9);
+    star(c,-17,-17,6,'#fffbd2');star(c,19,14,4,'white');
+  }
+  c.restore();
+}
+
 // Course order matches the map. Sky, horizon, light, rim, middle and near inks.
 const vistas=[
   ['harbor','100f43 2646a6 32c7d1 feda85 125598 102860 091535'],
@@ -2592,6 +2657,7 @@ function start(id=level){
   mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
+  $('#doubleCoins').hidden=true;$('#shieldState').hidden=true;
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -2811,9 +2877,26 @@ function bankVault(){
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
+    const hadDouble=run.double,hadShield=run.shield;
     step(run,held);
+    if(!hadDouble&&run.double){
+      $('#doubleCoins').hidden=false;
+      $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
+      effect('tap');burst(run.x,run.y+22,20,['#ffce32','#fff9c4'],.65);
+    }
+    if(hadShield!==run.shield){
+      $('#shieldState').hidden=false;
+      $('#shieldState').textContent=run.shield?'2 lives':'1 life left';
+      if(!run.shield){
+        release();trail=[];particles=[];
+        $('#vaultResult').textContent='Second life · Get ready!';
+        $('#vaultResult').hidden=false;
+        run.feedbackTicks=run.readyTicks+1;
+      }
+      effect('tap');burst(run.x,run.y+22,22,['#69ffff','#258aff','white'],.7);
+    }
     if(run.levelPickups.size>levelBefore){
-      const value=pickupValue(run.levelPickups.size-levelBefore);
+      const value=pickupValue(run.levelPickups.size-levelBefore)*(run.double?2:1);
       run.levelBonus+=value;save.coins+=value;persist();wallet();
       recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value,level_name:run.course.name,source:'level_pickup'});
       effect('tap');burst(run.x,run.y+22,15,['#ffcc2a','#fff7a6'],.55);
@@ -2919,6 +3002,9 @@ function track(c){
     const x=coin.x-run.x;
     if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
   }
+  const {double,shield}=run.course.powers;
+  if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
+  if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
     if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){
@@ -2927,6 +3013,7 @@ function track(c){
     }
     if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+    if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
   c.restore();
@@ -3015,7 +3102,7 @@ function frame(now){
 }
 function jump(){
   if(mode!=='play')return;
-  if(run.room)return;
+  if(run.room||run.readyTicks)return;
   press(run);
   if(run.room){release();return}
   if(run.course.flight){

@@ -59,6 +59,12 @@ Your browser stores coins, characters, best scores, and settings locally. The ho
 
 Each level has three gold coins along the route. Jump or fly through them to bank them immediately, even if you crash or lose a vault haul later. Each coin can be picked up once per attempt and is worth two with Void Guardian.
 
+## Power-ups
+
+Each power-up has its own 20% chance to appear on each attempt. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins in this attempt. With Void Guardian, each is worth four. Vault coins and finish rewards keep their usual values.
+
+The cyan **shield bubble** gives you two lives. After a crash, you rewind to a recent landing or an open stretch of flight with a second to get ready. The next crash ends the attempt. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
+
 ## Secret vaults
 
 Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and hold jump through the ring or tap again while rising toward it. A short single tap skips the vault. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in World 3. If time runs out or you hit a spike or saw, you immediately return to the level and lose every coin from this visit, including the Void Guardian bonus. Coins already in your wallet are safe. Choose Save & return or press Enter before the timer reaches zero to keep your coins. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Owning Void Guardian doubles pickups and level payouts.

@@ -291,3 +291,8 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #vaultTimer{font-variant-numeric:tabular-nums;color:var(--mint);background:#100c32;border:2px solid currentColor;border-radius:9px;min-width:4em;padding:.12em .4em}
 #vaultTimer.low{color:#ff718a}
 #vaultResult{position:absolute;pointer-events:none;top:23%;left:50%;transform:translateX(-50%);background:#180d37ed;border:2px solid #ff718a;border-radius:10px;padding:.45em .9em;color:#ffe488;white-space:nowrap}
+
+#powers{position:fixed;left:var(--side);top:calc(max(env(safe-area-inset-top),3.7vh) + var(--h) + 8px);display:flex;gap:.5em;font-size:clamp(11px,1.9vh,17px)}
+#powers span{padding:.35em .75em;background:#100c30e8;border:1.5px solid currentColor;border-radius:1em;box-shadow:0 2px #10082c}
+#doubleCoins{color:#ffdc52}
+#shieldState{color:#70ffff}
