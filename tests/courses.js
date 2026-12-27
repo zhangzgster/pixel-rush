@@ -277,6 +277,29 @@ for(let world=1;world<=2;world++){
   }
 }
 
+// Sky Surge: allow a second tap on the way up or a held jump.
+// A single short jump still lets the player skip the vault.
+for(const input of ['second tap','hold','skip']){
+  const p=freshRun(courses[9]);
+  for(let tick=0;tick<9*120&&!p.room;tick++){
+    if([191,304,511,666,773,877,982].includes(tick))press(p);
+    if(input==='second tap'&&tick===1004){
+      press(p);
+      assert.equal(p.room,null);
+    }
+    step(p,input==='hold'&&tick>=982);
+  }
+  assert.equal(p.status,'running');
+  assert.equal(!!p.room,input!=='skip',input);
+  assert.equal(p.levelPickups.size,1);
+  if(p.room){
+    leaveVault(p);
+    while(p.x<9.7*p.course.speed&&p.status==='running')step(p,false);
+    assert.equal(p.status,'running');
+    assert.equal(p.room,null);
+  }
+}
+
 // Explore every vault, then finish the original course.
 for(const course of courses){
   const p=freshRun(course);

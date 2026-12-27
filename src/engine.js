@@ -503,6 +503,9 @@ function press(p){
     p.boost=.13;
   }else if(p.course.airRing&&!p.visited&&!p.grounded&&insideRing(p)){
     enterVault(p);
+  }else if(p.course.airRing&&!p.visited&&!p.grounded&&p.x<p.course.ringX&&p.course.ringX-p.x<=p.course.speed*.4){
+    // Remember the second tap on the approach, but still require ring contact.
+    p.ringQueued=true;
   }else p.buffer=.12;
 }
 function fly(p){
@@ -534,7 +537,7 @@ function fly(p){
 
 const DT=1/120, SIZE=44;
 function freshRun(course){
-  return {course,levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 function step(p,held){
@@ -561,10 +564,11 @@ function runGround(p,held){
   p.x+=speed*DT;
   p.vy-=1840*DT;
   p.y+=p.vy*DT;
-  if(!p.course.airRing&&!p.visited&&insideRing(p))enterVault(p);
+  if(!p.visited&&(!p.course.airRing||held||p.ringQueued)&&insideRing(p))enterVault(p);
   const floor=checkGround(p,prev);
   if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
+    p.ringQueued=false;
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;
   }else{

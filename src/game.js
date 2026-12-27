@@ -203,9 +203,9 @@ function progress(){
     $('#tapTarget').textContent=steering?'Steer':(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
     $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
-  }else if(run.course.airRing&&run.course.id<6&&!run.visited&&Math.abs(run.course.ringX-run.x)<run.course.speed*run.course.revealTime){
+  }else if(run.course.airRing&&!run.visited&&run.x<run.course.ringX+run.course.ringRadius+10&&run.course.ringX-run.x<run.course.speed*run.course.revealTime){
     $('#hint').hidden=false;
-    $('#hint').textContent='Tap again inside the gold ring';
+    $('#hint').textContent='Hold jump or tap again for the vault';
   }else if(run.visited||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
