@@ -1,4 +1,5 @@
-const {enterVault,vaultPoint,leaveVault,courses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
 const freshRun=course=>newRun(course,()=>1);
@@ -21,7 +22,7 @@ function play(course,offset,skip=false) {
   }
   return p;
 }
-assert.equal(courses.length,36);
+assert.equal(allCourses.length,49);
 for(const course of courses.filter(c=>!c.flight)) {
   assert.ok(course.obstacles.every(o=>o.w>0&&Number.isFinite(o.h)));
 
@@ -437,3 +438,5 @@ for(const course of courses){
   assert.equal(p.status,'won',course.name);
   assert.equal(p.levelPickups.size,3,course.name);
 }
+
+require('./ember').check();

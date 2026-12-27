@@ -552,7 +552,7 @@ function vaultView(){
 }
 function drawVault(c,p){
   const {x,y,s}=vaultView(),room=p.room;
-  const neon=['#4affed','#ff83ce','#ba95ff'][p.course.world];
+  const neon=['#4affed','#ff83ce','#ba95ff','#ff734d'][p.course.world];
   rect(c,0,0,W,H,'#060323df');
   c.save();c.translate(x,y);c.scale(s,s);
   for(const [d,color] of [[0,'#090729'],[4,'#ffdf7a'],[8,'#874965'],[15,'#382559'],[19,neon],[21,'#100b32']]){

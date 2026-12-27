@@ -105,17 +105,17 @@ function passageRoof(course,x){
 const secretLane=3;
 const vaultWidth=640,vaultHeight=460;
 function placeSecret(course){
-  const difficulty=course.id/(courses.length-1);
+  const difficulty=course.id/35;
   course.ringRadius=28-13*difficulty;
   course.revealTime=.92-.44*difficulty;
   const count=course.flight?12+8*course.world:15+10*course.world;
   // Leave space between the coin rings for patrols and stationary spikes.
-  course.vaultSeconds=[15,12,10][course.world];
+  course.vaultSeconds=[15,12,10,10][course.world];
   course.patrolSpeed=1.6+1.9*difficulty;
   const outer=course.world?.84:.74;
   course.vaultSaws=[{radius:outer,angle:0}];
   if(course.world)course.vaultSaws.push({radius:.52,angle:Math.PI});
-  if(course.world===2)course.vaultSaws.push({radius:outer,angle:Math.PI});
+  if(course.world>=2)course.vaultSaws.push({radius:outer,angle:Math.PI});
   const traps=[[1.55,outer],[-1.6,outer],[.83,outer],[-2.35,outer],
     [1.17,.52],[-.22,.52],[2.31,outer],[-1.88,.52]];
   course.vaultSpikes=traps.slice(0,2+Math.floor(course.id/5.5)).map(([angle,r])=>vaultPoint(r,angle));
@@ -128,6 +128,7 @@ function placeSecret(course){
       course.pickups.push(vaultPoint(radius,angle));
     }
   });
+  if(course.sections){course.airRing=true;return}
   if(course.flight){
     course.ringX=forks[course.world]*course.speed;
     return;
@@ -147,7 +148,7 @@ function placeSecret(course){
 function insideRing(p){
   const {ringX,airRing,ringRadius}=p.course;
   const dx=(p.x-ringX)/(airRing?ringRadius+10:20);
-  const dy=(p.y+SIZE/2-138)/ringRadius;
+  const dy=(p.y+SIZE/2-(p.course.ringY||138))/ringRadius;
   return dx*dx+dy*dy<1;
 }
 function vaultPoint(radius,angle){
@@ -493,6 +494,7 @@ function routeFlight(p,rate){
 }
 function press(p){
   if(p.room||p.readyTicks)return;
+  if(p.course.sections)return emberPress(p);
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -542,7 +544,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course,random=Math.random){
   const spawnDouble=random()<.2,spawnShield=random()<.2;
-  return {course,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 // Save only movement state. A second life must not reset collected loot or vault visits.
@@ -567,9 +569,14 @@ function useSecondLife(p){
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
-  rememberPosition(p);
-  if(p.course.flight)fly(p);
-  else runGround(p,held);
+  if(p.course.sections){
+    stepEmber(p,held);
+    if(p.status==='dead'&&p.shield){
+      p.lifeUsed=true;p.shield=false;p.status='running';p.readyTicks=120;
+      enterSection(p,p.section);return;
+    }
+  }else if(p.course.flight){rememberPosition(p);fly(p)}
+  else{rememberPosition(p);runGround(p,held)}
   if(p.status==='dead'&&p.shield)return useSecondLife(p);
   if(p.status!=='running'||p.room)return;
   const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
@@ -637,4 +644,176 @@ function checkGround(p,prev){
   if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
   return floor;
 }
-if(typeof module!=='undefined')module.exports={enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+// Ember Circuit uses fixed-tick sections. Portal positions, speed and the
+// tunnel outline are shared by the renderer, collisions and the input tests.
+const emberHeight=390;
+const emberModes={
+  R:['Run','#80ffba','Tap to jump · Tap pink orbs in midair'],
+  G:['Invert','#ffa24f','Jump down · Tap pink orbs in midair'],
+  W:['Wave','#53faff','Hold to rise · Release to dive'],
+  F:['Jet','#ff67cb','Hold for thrust · Release to fall'],
+  U:['Pulse','#c8a2ff','Tap repeatedly to bounce']
+};
+const emberRoutes=[
+  ['Kindling','RGFWRGUWF',360],
+  ['Switchback','RFGRUWGRUG',480],
+  ['Ion Teeth','RWRGFWUGRW',600],
+  ['Free Fall','RGRUGWFRGUF',720],
+  ['Arc Weld','RUFWGRWGUWG',840],
+  ['Red Shift','RFGWURFWGRFW',960],
+  ['Night Rail','RGWGRUFWRGUW',1100],
+  ['Viper Coil','RWFUWGRGWFURG',1250],
+  ['Afterburn','RFUWFGWRUGRWUG',1400],
+  ['Black Sun','RGRFWUWGFRUWFR',1600],
+  ['Overheat','RWGURFWUGWRGFUW',1800],
+  ['Meltdown','RUFWRGWUFGWURWFG',2100],
+  ['Core Break','RGWFUGRFWUWGURGWFUGRWFRUGWF',5000]
+];
+function emberBand(section,x){
+  const u=(x-section.start)/section.speed;
+  const phase=u*section.rate;
+  const wave=section.mode==='W';
+  const bend=wave?2/Math.PI*Math.asin(Math.sin(phase)):Math.sin(phase);
+  const center=emberHeight/2+section.sign*bend*(wave?91:section.mode==='U'?48:61);
+  const opening=Math.max(0,.74-u,u-section.duration+.48);
+  return {center,half:section.half+opening*232};
+}
+function buildEmber([name,order,reward],slot){
+  const id=courses.length,finale=slot===12;
+  const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
+    speed:665+slot*11,sections:[],obstacles:[],drops:[],sawSpikes:[]};
+  const targets=[];
+  let start=0;
+  for(const [index,mode] of [...order].entries()){
+    const difficulty=(slot+.9*index/order.length)/13;
+    const tempo=[1,1.22,.92,1.32,1.03,1.28,.95][index%7];
+    const speed=Math.round(course.speed*tempo);
+    const section={index,mode,start,speed,tempo,sign:(index+slot)%2?-1:1,
+      rate:(mode==='W'?5.2:3.4)+difficulty*1.35+.15*(index%3),
+      half:95-27*difficulty+(mode==='U'?15:mode==='W'?10:0),hazards:[]};
+    const ground=mode==='R'||mode==='G';
+    let time=index===0?1.65:1.13;
+    const count=(ground?6:9)+((slot+index)%3)+Math.floor(slot/5);
+    for(let k=0;k<count;k++){
+      const pattern=(k*5+slot*3+index*7)%11;
+      const x=start+time*speed;
+      if(ground){
+        const type=k===0?'spikes':k===2||pattern===8?'orb':pattern<3?'saw':pattern===4?'low':'spikes';
+        const inverted=mode==='G';
+        const hazard={type,x,inverted,width:(.42+.07*difficulty)*speed};
+        if(type==='orb')hazard.wall=x+.32*speed;
+        if(type==='spikes')targets.push({x,y:inverted?emberHeight-142:142,inverted});
+        section.hazards.push(hazard);
+        // Successive taps carry the player over back-to-back walls.
+        if(type==='orb'&&k===2){
+          const links=finale?2:slot>=3||index%2?1:0;
+          for(let link=0;link<links;link++){
+            time+=.61;
+            const next=start+time*speed;
+            section.hazards.push({type,x:next,wall:next+.32*speed,inverted,chained:true});
+          }
+        }
+        time+=type==='orb'?1.56-difficulty*.1:.86-.091*difficulty+(pattern%3)*.018;
+      }else{
+        const side=(k+index)%2?1:-1;
+        section.hazards.push({x,side,type:pattern%3?'blade':'teeth'});
+        time+=.62-.18*difficulty+(pattern%4)*.04;
+      }
+    }
+    section.ticks=Math.round((time+.25)*120);
+    section.duration=section.ticks*DT;
+    section.end=start+section.duration*speed;
+    course.sections.push(section);
+    start=section.end;
+  }
+  course.end=start;
+  // Reserve distinct normal jumps for the vault, powers and three coins.
+  const take=fraction=>{
+    const best=targets.reduce((a,b)=>Math.abs(a.x-start*fraction)<Math.abs(b.x-start*fraction)?a:b);
+    targets.splice(targets.indexOf(best),1);
+    return best;
+  };
+  course.powers={double:take(.025),shield:take(.31)};
+  course.levelCoins=[.17,.5,.92].map(take);
+  const ring=take(.64+slot*.014);
+  placeSecret(course);
+  course.ringX=ring.x;course.ringY=ring.y;
+  courses.push(course);
+}
+function emberSection(p){return p.course.sections[p.section]}
+function enterSection(p,index){
+  p.section=index;p.sectionTick=0;
+  const s=emberSection(p);
+  p.x=s.start;p.angle=p.vy=p.buffer=0;p.orb=null;
+  p.grounded=s.mode==='R'||s.mode==='G';
+  p.y=s.mode==='G'?emberHeight-SIZE:p.grounded?0:emberHeight/2-SIZE/2;
+  p.ringQueued=false;p.boost=0;
+}
+function emberPress(p){
+  const s=emberSection(p);
+  if(s.mode==='U'){p.vy=310;p.boost=.13;return}
+  if(!p.grounded){
+    if(!p.visited&&insideRing(p)){enterVault(p);return}
+    const orb=s.hazards.find(o=>o.type==='orb'&&p.orb!==o&&Math.abs(p.x-o.x)<s.speed*(.088-.003*p.course.slot));
+    if(orb&&Math.abs(p.y+SIZE/2-(orb.inverted?emberHeight-138:138))<40){
+      p.vy=orb.inverted?-570:570;p.orb=orb;p.orbFlash=.16;return;
+    }
+    if(!p.visited&&p.x<p.course.ringX&&p.course.ringX-p.x<s.speed*.4)p.ringQueued=true;
+  }
+  if(s.mode==='G'||s.mode==='R')p.buffer=.085;
+}
+function emberBlade(s,o){
+  const {center,half}=emberBand(s,o.x);
+  return center+o.side*(half-3+8*Math.sin((o.x-s.start)/80));
+}
+function stepEmber(p,held){
+  const s=emberSection(p),mode=s.mode;
+  p.jumped=p.landed=false;
+  p.sectionTick++;p.x=s.start+s.speed*p.sectionTick*DT;
+  p.boost=Math.max(0,p.boost-DT);p.orbFlash=Math.max(0,(p.orbFlash||0)-DT);
+  if(p.sectionTick>=s.ticks){
+    if(p.section+1===p.course.sections.length){p.status='won';p.x=p.course.end}
+    else enterSection(p,p.section+1);
+    return;
+  }
+  if(mode==='R'||mode==='G'){
+    const sign=mode==='R'?1:-1;
+    if(p.grounded&&(p.buffer>0||held)){
+      p.vy=sign*668;p.jumped=true;p.grounded=false;p.buffer=0;
+    }
+    p.buffer-=DT;p.vy-=sign*1840*DT;p.y+=p.vy*DT;
+    let altitude=sign===1?p.y:emberHeight-SIZE-p.y;
+    if(altitude<=0){
+      p.landed=!p.grounded;p.grounded=true;p.vy=p.angle=0;
+      p.y=sign===1?0:emberHeight-SIZE;altitude=0;p.ringQueued=false;
+    }else p.angle+=sign*DT*8.65;
+    if(!p.visited&&(held||p.ringQueued)&&insideRing(p))enterVault(p);
+    for(const o of s.hazards){
+      const dx=Math.abs(p.x-o.x);
+      if(o.type==='low'){
+        if(dx<54&&altitude>28)p.status='dead';
+      }else if(o.type==='orb'){
+        if(Math.abs(p.x-o.wall)<s.speed*.095+13&&altitude<152)p.status='dead';
+      }else if(o.type==='saw'){
+        if(Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(altitude+22-55)-17))<28)p.status='dead';
+      }else if(dx<o.width/2+6&&altitude<49)p.status='dead';
+    }
+  }else{
+    if(mode==='W')p.vy=(held?1:-1)*Math.min(510,s.speed*.68);
+    if(mode==='F')p.vy=Math.max(-370,Math.min(370,p.vy+(held?1:-1)*1950*DT));
+    if(mode==='U')p.vy-=1780*DT;
+    p.y+=p.vy*DT;p.angle=-Math.atan2(p.vy,s.speed);
+    const {center,half}=emberBand(s,p.x),y=p.y+SIZE/2;
+    if(Math.abs(y-center)>half-17||y<17||y>emberHeight-17)p.status='dead';
+    for(const o of s.hazards){
+      if(Math.abs(o.x-p.x)>50)continue;
+      if(o.type==='blade'){
+        if(Math.hypot(o.x-p.x,emberBlade(s,o)-y)<39)p.status='dead';
+      }else if(Math.abs(o.x-p.x)<38&&(y-center)*o.side>half-39)p.status='dead';
+    }
+  }
+}
+worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
+emberRoutes.forEach(buildEmber);
+
+if(typeof module!=='undefined')module.exports={emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};

@@ -1,4 +1,5 @@
 // Requires Playwright and Chrome. Run after building the standalone page.
+const {control}=require('./ember');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const url=require('node:url').pathToFileURL(require('path').resolve('index.html')).href;
@@ -21,6 +22,22 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      // Drive keyboard input on the fixed simulation clock. No state edits.
      const result=await p.evaluate(()=>{
        const {modal,run,save,update,render}=window.gameTest;
+       if(run.course.sections){
+         let holding=false;
+         const key=type=>window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));
+         for(let i=0;i<30000&&!modal.open;i++){
+           if(run.sectionTick%6===0||'RG'.includes(run.course.sections[run.section].mode)){
+             const action=window.gameTest.control(run);
+             if(holding&&action!=='hold')key('keyup');
+             if(action==='tap'||action==='hold'&&!holding)key('keydown');
+             if(action==='tap')key('keyup');
+             holding=action==='hold';
+           }
+           update();
+         }
+         if(holding)key('keyup');
+         render();return [run.course.id,window.gameTest.mode,save.coins];
+       }
        let j=0;
        for(let i=0;i<30000&&!modal.open;i++){
          const o=run.course.obstacles[j];
@@ -58,13 +75,13 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.evaluate(()=>window.t),123);
    await snap('home');
    await click('#worlds');
-   assert.equal(await p.locator('.worldCard:disabled').count(),2);
+   assert.equal(await p.locator('.worldCard:disabled').count(),3);
    await snap('locked');await click('#close');
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8')
      .replace('freshRun(course,random=Math.random)','freshRun(course,random=()=>window.skipPowers?1:0)')
      .replace('})();\n</script>',`
-     window.gameTest={update,render,modal,save,sounds,enterVault,progress,
+     window.gameTest={control: ${control.toString()},update,render,modal,save,sounds,enterVault,progress,
        sweepVault(){
          progress();
          for(const radius of [.49,1])for(let i=0;i<=32;i++){
@@ -101,7 +118,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      localStorage.setItem(key,JSON.stringify(old));
    });
    await p.reload();
-   assert.deepEqual((await getSave()).best,[0,10,20,30,40,50,...Array(30).fill(0)]);
+   assert.deepEqual((await getSave()).best,[0,10,20,30,40,50,...Array(43).fill(0)]);
    assert.equal((await getSave()).attempts[5],5);
    await click('#settings');
    await p.waitForFunction(()=>window.gameTest.mixer?.state==='running');
@@ -302,11 +319,15 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).coins,0);
    assert.equal((await getSave()).trailId,1);
    await click('#close');await click('#worlds');await snap('worldmobile');
-   assert.equal(await p.locator('.worldCard').count(),3);
+   assert.equal(await p.locator('.worldCard').count(),4);
    await p.setViewportSize({width:1366,height:768});await snap('worlds');
-   for(const w of [1,2]){
-     assert.equal(await p.locator('.worldCard:disabled').count(),2-w);
+   for(const w of [1,2,3]){
+     assert.equal(await p.locator('.worldCard:disabled').count(),3-w);
      await p.locator('.worldCard').nth(w).click();
+     if(w===3){
+       assert.equal(await p.locator('#dots button').count(),13);
+       assert.ok(await p.locator('#dots button:last-child').isDisabled());
+     }
      await waitTrack(12*w);
      assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 01');
      for(let i=1;i<=12;i++){await click('#next');await waitTrack(12*w+i%12)}
@@ -317,7 +338,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        if(w===2&&i===11){
          await click('#openStore');
          assert.ok(await p.locator('.guardian').isDisabled());
-         assert.equal(await p.textContent('.guardian span'),'35 / 36');
+         assert.equal(await p.textContent('.guardian span'),'35 / 49');
          await click('#trails');
          assert.ok(await p.locator('.voidTrail').isDisabled());
          assert.ok(!(await getSave()).ownedTrails.includes(11));
@@ -325,11 +346,15 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        }
        await click('#retry');await finish(12*w+i);
      }
-     if(w===2){
+     if(w===3){
+       assert.equal(await p.textContent('#retry'),'Play finale');
+       await click('#levels');await click('#dots button:last-child');await waitTrack(48);
+       await click('#play');await finish(48);
+       assert.equal(await p.textContent('#retry'),'Play again');
        assert.ok(await p.locator('.guardianPrize').isVisible());
        const coins=(await getSave()).coins;
-       assert.equal(coins,21584);
-       assert.equal(await p.textContent('.earned'),'+30002×');
+       assert.equal(coins,58082);
+       assert.equal(await p.textContent('.earned'),'+100002×');
        assert.match(await p.textContent('.guardianPrize'),/2× coins/);
        await click('#openStore');await click('.guardian');
        await click('#trails');await click('.voidTrail');
@@ -339,11 +364,11 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        await click('#close');
      }
      await click('#levels');await p.reload();
-     assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 12');
+     assert.equal(await p.innerText('#number'),w===3?'WORLD 4 · FINALE 13':'WORLD '+(w+1)+' · LEVEL 12');
      await click('#worlds');
    }
    assert.ok((await getSave()).best.every(x=>x===100));
-   assert.equal(backgrounds.size,36);
+   assert.equal(backgrounds.size,49);
    await p.locator('.worldCard').first().click();
    assert.equal((await getSave()).selected,12);
    assert.equal((await getSave()).trailId,11);
@@ -395,7 +420,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.textContent('#retry'),'Next world');
    await click('#retry');await finish(12);
    await click('#levels');await click('#worlds');
-   assert.equal(await p.locator('.worldCard:disabled').count(),1);
+   assert.equal(await p.locator('.worldCard:disabled').count(),2);
    await click('#close');await click('#dots button:nth-child(5)');await click('#play');await finish(16);
    assert.ok((await getSave()).owned.includes(12));
    assert.ok((await getSave()).ownedTrails.includes(11));
@@ -490,6 +515,16 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    assert.deepEqual(flightBonus,['won',12,24]);
    assert.equal((await getSave()).coins,30+24+1000+12);
+   // Existing Guardian owners keep the reward on a 36-level save upgrade.
+   await p.evaluate(()=>{
+     const s=window.gameTest.save;
+     s.best=Array(36).fill(100);s.level=35;
+     localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+   });
+   await p.reload();const upgraded=await getSave();
+   assert.ok(upgraded.owned.includes(12)&&upgraded.ownedTrails.includes(11));
+   assert.equal(upgraded.best.length,49);
+   assert.equal(upgraded.best[36],0);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

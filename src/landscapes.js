@@ -23,7 +23,20 @@ const vistas=[
   ['flare','190622 6d1031 d84027 ffba37 992032 4a0a33 20091e'],
   ['beacon','04112c 1b385c 597eab e3ffcf 224571 101f46 070b1f'],
   ['singularity','05031a 180e35 632264 ffabe4 481445 210d31 0b0617'],
-  ['citadel','120220 550833 c91352 ff4969 82113b 3b0a28 120419']
+  ['citadel','120220 550833 c91352 ff4969 82113b 3b0a28 120419'],
+  ['reactor','100317 650e28 dc3326 ff8c51 912839 410b23 19061b'],
+  ['switch','070624 412354 e34948 ffad5a 6f2948 380d39 160c29'],
+  ['gear','020d24 133955 177a94 5bfff0 255676 111f39 0d0a22'],
+  ['fall','17062f 652147 d95157 ffb8af 9c3d5b 511a41 120720'],
+  ['weld','210c29 93252e d76b21 ffe376 7b332b 561521 240b22'],
+  ['shift','1b071c 8a0924 d82334 ff4c79 931037 480922 1a0412'],
+  ['railway','040924 291b53 783cc7 c592ff 542678 260c46 0c0926'],
+  ['coil','001411 113942 07886d 72ff92 16625b 0e3131 071020'],
+  ['burn','190513 6e102f d8472b ff9e30 9c2734 4b0b21 1b0516'],
+  ['eclipse','09061d 3e103b 8d2f45 ffcc6c 552241 2a102d 0f0715'],
+  ['heat','160622 6e0d55 c12d70 ff82ae 7c2549 410933 17041f'],
+  ['melt','1a0413 800b16 eb4524 ffa95b ab2423 4e0b1a 180311'],
+  ['core','0d041b 59081d b71f2b ffd779 8e1824 450918 180511']
 ].map(([kind,colors])=>({kind,colors:colors.split(' ').map(s=>'#'+s)}));
 
 // Low resolution art is drawn only on level changes and resizes.
@@ -84,6 +97,31 @@ function landscape(w,h,id){
   }
   at(x,y,r,()=>{
     switch(kind){
+      case 'reactor':case 'switch':case 'gear':case 'fall':case 'weld':
+      case 'shift':case 'railway':case 'coil':case 'burn':case 'eclipse':
+      case 'heat':case 'melt':case 'core':{
+        const n=id-36;
+        c.rotate(n*.27);
+        for(let j=0;j<3;j++){
+          const radius=26+j*10;
+          oval(0,0,radius,radius,far,5);
+          oval(0,0,radius+2,radius+2,light,1);
+          spokes(8+n+j,radius-3,radius+3,light,1.5);
+        }
+        for(let i=0;i<4+n%5;i++){
+          c.rotate(Math.PI*2/(4+n%5));
+          line(rim,4,0,48,0,68,13,81,13,135);
+          line(light,1,0,48,0,68,13,81,13,135);
+          rect(c,-4,55,8,8,light);
+        }
+        oval(0,0,22,22,dark);
+        if(kind==='eclipse')oval(0,0,19,19,light,2);
+        else if(n%3===1)for(let k=-1;k<2;k++)line(light,4,-14,k*10-5,0,k*10+2,14,k*10-5);
+        else if(n%3===2)spokes(5+n%6,4,20,light,4);
+        else {poly(light,0,-20,14,0,0,20,-14,0);poly(far,0,-12,8,0,0,12,-8,0)}
+        glow(c,0,0,38,light+'55');
+        break;
+      }
       case 'harbor':
         disc(23);oval(-28,-17,7,7,light);
         for(const a of [-39,30]){

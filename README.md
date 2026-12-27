@@ -2,13 +2,13 @@
 
 **[Play Bloc City](https://zhangzgster.github.io/pixel-rush/)**
 
-Jump over spikes, clear gaps, and land on platforms across 36 levels in three worlds. Yellow warning triangles mark tall spikes that spring out of the ground. Later spikes spring up faster and closer to you. Use the warning to time your jump. Follow the arrows on spinning saws. Overhead saws get lower as you progress. In World 3 levels 8–12, floor and ceiling traps have no warning markers and spring 0.1 seconds earlier. In Worlds 2 and 3, saws move up and down faster with each level and as you approach the finish. Stay on the ground under high saws. In Worlds 2 and 3, yellow downward arrows mark ceiling spikes that drop faster as you approach the finish. In Worlds 2 and 3, clear low saws and their flanking spikes in one jump. Each world’s last level swaps jumps for a jetpack flight above spikes and airborne saws. In Tap Storm and Tap Havoc, match the displayed tap rate to fly between the tall spikes and the descending ceiling. Tapping too fast lifts you into it. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 14 characters, including ALIEN (500 coins), MONSTER (1,000), KNIGHT (10,000), and the purple-and-gold glowing VOID KING (50,000). Every finish pays out, including replays. Clear all 36 levels to earn the glowing Void Guardian. Starting with your next run, every level pays double coins with any character. Equip the Guardian in Shop → Characters for free.
+Jump over spikes, clear gaps, and land on platforms across 49 levels in four worlds. Yellow warning triangles mark tall spikes that spring out of the ground. Later spikes spring up faster and closer to you. Use the warning to time your jump. Follow the arrows on spinning saws. Overhead saws get lower as you progress. In World 3 levels 8–12, floor and ceiling traps have no warning markers and spring 0.1 seconds earlier. In Worlds 2 and 3, saws move up and down faster with each level and as you approach the finish. Stay on the ground under high saws. In Worlds 2 and 3, yellow downward arrows mark ceiling spikes that drop faster as you approach the finish. In Worlds 2 and 3, clear low saws and their flanking spikes in one jump. In Worlds 1–3, the last level swaps jumps for a jetpack flight above spikes and airborne saws. In Tap Storm and Tap Havoc, match the displayed tap rate to fly between the tall spikes and the descending ceiling. Tapping too fast lifts you into it. Finish Neon City twice to earn 60 coins, enough to unlock Mochi for 50. The shop has 14 characters, including ALIEN (500 coins), MONSTER (1,000), KNIGHT (10,000), and the purple-and-gold glowing VOID KING (50,000). Every finish pays out, including replays. Clear all 49 levels to earn the glowing Void Guardian. Starting with your next run, every level pays double coins with any character. Equip the Guardian in Shop → Characters for free.
 
 [![Bloc City showing Neon City, the first level](docs/bloc-city.png)](https://zhangzgster.github.io/pixel-rush/)
 
 ## Worlds
 
-Open **Worlds** next to Shop. Clear all 12 levels in Neon District to unlock Prism Drift, then all 12 in Prism Drift to unlock Void Core. You can finish a world's levels in any order. Each world remembers your last level and best results. Your coins and purchases travel with you.
+Open **Worlds** next to Shop. Clear all 12 levels in Neon District to unlock Prism Drift, then all 12 in Prism Drift to unlock Void Core. Clear Void Core to open Ember Circuit. You can play the first 12 levels of each world in any order. Clearing all 12 in Ember Circuit unlocks the diamond-shaped finale button. Each world remembers your last level and best results. Your coins and purchases travel with you.
 
 | World | Levels | Obstacles and rewards | Full charge at 8 taps/sec |
 | --- | --- | --- | --- |
@@ -17,6 +17,20 @@ Open **Worlds** next to Shop. Clear all 12 levels in Neon District to unlock Pri
 | Void Core | 12 | 6× | 0.208 seconds |
 
 The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto the gold launch pads in Prism Drift to clear extra-wide spike rows. In Void Core, release jump and stay low beneath hanging spikes.
+
+## World 4 · Ember Circuit
+
+Ember Circuit has 12 courses and a 13th finale, **Core Break**. The finale has 27 sections and pays 5,000 base coins. Players who earned the Void Guardian in the previous 36-level edition keep it and the Void Flame. New players earn both after completing all 49 levels.
+
+Portals show the next movement mode and the speed relative to the level's starting speed. The HUD announces the next portal. Gold rings still open optional vaults. A shield rewinds to the current portal after a crash.
+
+| Mode | Controls |
+| --- | --- |
+| Run | Jump over spikes and low saws. Jump at pink chevrons and tap again at the pink orb to clear a tall barrier. Tap once per orb in a chain, up to three in the finale. |
+| Invert | Run on the ceiling. Jump down and use the same pink orbs. |
+| Jet | Hold to thrust upward, release to fall. Allow for momentum. |
+| Wave | Hold to climb diagonally, release to dive. |
+| Pulse | Tap in midair to bounce. |
 
 ## Analytics
 
@@ -33,13 +47,13 @@ The published GitHub Pages game uses Google Analytics for Firebase in the [pixel
 
 ## Soundtrack
 
-All 36 levels have their own instrumental cyberpunk loops created with Sound. Neon District starts with retro synthwave, Prism Drift brings bright electro and breakbeats, and Void Core moves into darker industrial bass. The numbered MP3s in `music/` follow the course order, including the three different rapid-tap finales.
+All 49 levels have their own instrumental cyberpunk loops created with Sound. Neon District starts with retro synthwave, Prism Drift brings bright electro and breakbeats, and Void Core moves into darker industrial bass. Ember Circuit uses 13 distinct edits of an original 160 BPM electronic suite. The numbered MP3s in `music/` follow the course order, including the three different rapid-tap finales.
 
 Music starts when you open the game. If your browser blocks autoplay, tap, click or press a key to start the music. The music changes as you browse levels and continues through retries. Adjust Music and Effects separately in Settings or Pause. M mutes both.
 
 ## Trails
 
-Open **Shop → Trails** to preview trails with your current character. The 10 purchasable trails range from 30 coins for Blaze to 1,000 for Rainbow. Buying a trail equips it immediately. The glowing purple Void Flame unlocks for free with the Void Guardian after all 36 levels are cleared. You can equip it with any character. Character and trail selections save independently. Reduced effects hides trails during a run.
+Open **Shop → Trails** to preview trails with your current character. The 10 purchasable trails range from 30 coins for Blaze to 1,000 for Rainbow. Buying a trail equips it immediately. The glowing purple Void Flame unlocks for free with the Void Guardian after all 49 levels are cleared. You can equip it with any character. Character and trail selections save independently. Reduced effects hides trails during a run.
 
 ## Controls
 
@@ -48,7 +62,7 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 | Choose a level | Left and right arrows or the level dots |
 | Jump | Tap, click, Space, W, or Up Arrow |
 | Repeat jumps in levels 1–11 | Hold the jump control |
-| Fly in level 12 | Tap, click, or press Space repeatedly. Holding gives just one boost. |
+| Fly in level 12 of Worlds 1–3 | Tap, click, or press Space repeatedly. Holding gives just one boost. |
 | Pause or resume | P, Escape, or the on-screen controls |
 | Restart a run | R |
 | Mute or unmute | M or the sound controls in Settings and Pause |
@@ -67,7 +81,7 @@ The cyan **shield bubble** gives you two lives. After a crash, you rewind to a r
 
 ## Secret vaults
 
-Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and hold jump through the ring or tap again while rising toward it. A short single tap skips the vault. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in World 3. If time runs out or you hit a spike or saw, you immediately return to the level and lose every coin from this visit, including the Void Guardian bonus. Coins already in your wallet are safe. Choose Save & return or press Enter before the timer reaches zero to keep your coins. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25 and 35 coins across the three worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Owning Void Guardian doubles pickups and level payouts.
+Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and hold jump through the ring or tap again while rising toward it. A short single tap skips the vault. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in Worlds 3 and 4. If time runs out or you hit a spike or saw, you immediately return to the level and lose every coin from this visit, including the Void Guardian bonus. Coins already in your wallet are safe. Choose Save & return or press Enter before the timer reaches zero to keep your coins. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25, 35 and 45 coins across the four worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Owning Void Guardian doubles pickups and level payouts.
 
 ## Rapid-tap finales
 
@@ -77,7 +91,7 @@ Keep the yellow charge meter above zero for 36 seconds to earn 250, 500 or 1,500
 
 ## Run and build
 
-Open `index.html` in a browser to play offline. Keep the `music/` folder beside it for the soundtrack, or use `node build.js --offline` to create a self-contained `Bloc City.html` with all 36 tracks embedded.
+Open `index.html` in a browser to play offline. Keep the `music/` folder beside it for the soundtrack, or use `node build.js --offline` to create a self-contained `Bloc City.html` with all 49 tracks embedded.
 
 Edit the files in `src/`, then run the following commands with Node.js.
 
@@ -86,7 +100,7 @@ node build.js
 node tests/courses.js
 ```
 
-The build uses only Node.js built-ins. The course tests check jump timing and pacing on levels 1–11 and the charge and input rules on level 12.
+The build uses only Node.js built-ins. The course tests check timing, flight, vaults, recovery and the five Ember Circuit movement modes.
 
 For browser tests, install Google Chrome and run these commands in the project folder.
 
@@ -95,13 +109,13 @@ npm install --no-save --package-lock=false playwright
 node tests/browser.cjs
 ```
 
-The browser tests cover keyboard and pointer input, audio, all 36 finishes, coin rewards, character purchases, saved progress, and screen layouts.
+The browser tests cover keyboard and pointer input, audio, all 49 finishes, coin rewards, character purchases, saved progress, and screen layouts.
 
 ## Project files
 
 - `src/engine.js` defines courses, jump physics, and collisions.
 - `src/game.js` runs the game, shop, and local saves.
-- `src/art.js` draws characters and lettering. `src/scene.js` and `src/landscapes.js` draw the scrolling layers and landmarks for 36 distinct backgrounds.
+- `src/art.js` draws characters and lettering. `src/scene.js` , `src/ember-art.js` and `src/landscapes.js` draw the scrolling layers and landmarks for 49 distinct backgrounds.
 - `src/audio.js` plays arcade effects from `src/sound/`.
 - `src/page.html` and `src/style.css` define the menus and responsive layout.
 

@@ -303,6 +303,17 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #powers span{padding:.35em .75em;background:#100c30e8;border:1.5px solid currentColor;border-radius:1em;box-shadow:0 2px #10082c}
 #doubleCoins{color:#ffdc52}
 #shieldState{color:#70ffff}
+
+#dots [data-finale]:before{background:#ffae47;border-radius:2px;transform:rotate(45deg)}
+#dots [data-finale]:disabled:before{background:#312449;border:2px solid #ba90b0}
+#dots [data-finale][aria-current]:before{transform:none;background:#ffb54d;box-shadow:0 0 14px #ff8b46}
+.worldPicker .worldCard{height:clamp(79px,15vh,126px)}
+@media(max-height:510px){
+  dialog.worldPicker{width:min(94vw,780px);display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  dialog.worldPicker:not([open]){display:none}
+  .worldPicker .storeHead{grid-column:1/-1}
+  .worldPicker .worldCard{height:30vh;margin:0}
+}
 </style>
 </head>
 <body>
@@ -461,17 +472,17 @@ function passageRoof(course,x){
 const secretLane=3;
 const vaultWidth=640,vaultHeight=460;
 function placeSecret(course){
-  const difficulty=course.id/(courses.length-1);
+  const difficulty=course.id/35;
   course.ringRadius=28-13*difficulty;
   course.revealTime=.92-.44*difficulty;
   const count=course.flight?12+8*course.world:15+10*course.world;
   // Leave space between the coin rings for patrols and stationary spikes.
-  course.vaultSeconds=[15,12,10][course.world];
+  course.vaultSeconds=[15,12,10,10][course.world];
   course.patrolSpeed=1.6+1.9*difficulty;
   const outer=course.world?.84:.74;
   course.vaultSaws=[{radius:outer,angle:0}];
   if(course.world)course.vaultSaws.push({radius:.52,angle:Math.PI});
-  if(course.world===2)course.vaultSaws.push({radius:outer,angle:Math.PI});
+  if(course.world>=2)course.vaultSaws.push({radius:outer,angle:Math.PI});
   const traps=[[1.55,outer],[-1.6,outer],[.83,outer],[-2.35,outer],
     [1.17,.52],[-.22,.52],[2.31,outer],[-1.88,.52]];
   course.vaultSpikes=traps.slice(0,2+Math.floor(course.id/5.5)).map(([angle,r])=>vaultPoint(r,angle));
@@ -484,6 +495,7 @@ function placeSecret(course){
       course.pickups.push(vaultPoint(radius,angle));
     }
   });
+  if(course.sections){course.airRing=true;return}
   if(course.flight){
     course.ringX=forks[course.world]*course.speed;
     return;
@@ -503,7 +515,7 @@ function placeSecret(course){
 function insideRing(p){
   const {ringX,airRing,ringRadius}=p.course;
   const dx=(p.x-ringX)/(airRing?ringRadius+10:20);
-  const dy=(p.y+SIZE/2-138)/ringRadius;
+  const dy=(p.y+SIZE/2-(p.course.ringY||138))/ringRadius;
   return dx*dx+dy*dy<1;
 }
 function vaultPoint(radius,angle){
@@ -849,6 +861,7 @@ function routeFlight(p,rate){
 }
 function press(p){
   if(p.room||p.readyTicks)return;
+  if(p.course.sections)return emberPress(p);
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -898,7 +911,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course,random=Math.random){
   const spawnDouble=random()<.2,spawnShield=random()<.2;
-  return {course,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 // Save only movement state. A second life must not reset collected loot or vault visits.
@@ -923,9 +936,14 @@ function useSecondLife(p){
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
-  rememberPosition(p);
-  if(p.course.flight)fly(p);
-  else runGround(p,held);
+  if(p.course.sections){
+    stepEmber(p,held);
+    if(p.status==='dead'&&p.shield){
+      p.lifeUsed=true;p.shield=false;p.status='running';p.readyTicks=120;
+      enterSection(p,p.section);return;
+    }
+  }else if(p.course.flight){rememberPosition(p);fly(p)}
+  else{rememberPosition(p);runGround(p,held)}
   if(p.status==='dead'&&p.shield)return useSecondLife(p);
   if(p.status!=='running'||p.room)return;
   const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
@@ -993,7 +1011,179 @@ function checkGround(p,prev){
   if(hitsDrop(p)||hitsSawSpike(p))p.status='dead';
   return floor;
 }
-if(typeof module!=='undefined')module.exports={enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+// Ember Circuit uses fixed-tick sections. Portal positions, speed and the
+// tunnel outline are shared by the renderer, collisions and the input tests.
+const emberHeight=390;
+const emberModes={
+  R:['Run','#80ffba','Tap to jump · Tap pink orbs in midair'],
+  G:['Invert','#ffa24f','Jump down · Tap pink orbs in midair'],
+  W:['Wave','#53faff','Hold to rise · Release to dive'],
+  F:['Jet','#ff67cb','Hold for thrust · Release to fall'],
+  U:['Pulse','#c8a2ff','Tap repeatedly to bounce']
+};
+const emberRoutes=[
+  ['Kindling','RGFWRGUWF',360],
+  ['Switchback','RFGRUWGRUG',480],
+  ['Ion Teeth','RWRGFWUGRW',600],
+  ['Free Fall','RGRUGWFRGUF',720],
+  ['Arc Weld','RUFWGRWGUWG',840],
+  ['Red Shift','RFGWURFWGRFW',960],
+  ['Night Rail','RGWGRUFWRGUW',1100],
+  ['Viper Coil','RWFUWGRGWFURG',1250],
+  ['Afterburn','RFUWFGWRUGRWUG',1400],
+  ['Black Sun','RGRFWUWGFRUWFR',1600],
+  ['Overheat','RWGURFWUGWRGFUW',1800],
+  ['Meltdown','RUFWRGWUFGWURWFG',2100],
+  ['Core Break','RGWFUGRFWUWGURGWFUGRWFRUGWF',5000]
+];
+function emberBand(section,x){
+  const u=(x-section.start)/section.speed;
+  const phase=u*section.rate;
+  const wave=section.mode==='W';
+  const bend=wave?2/Math.PI*Math.asin(Math.sin(phase)):Math.sin(phase);
+  const center=emberHeight/2+section.sign*bend*(wave?91:section.mode==='U'?48:61);
+  const opening=Math.max(0,.74-u,u-section.duration+.48);
+  return {center,half:section.half+opening*232};
+}
+function buildEmber([name,order,reward],slot){
+  const id=courses.length,finale=slot===12;
+  const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
+    speed:665+slot*11,sections:[],obstacles:[],drops:[],sawSpikes:[]};
+  const targets=[];
+  let start=0;
+  for(const [index,mode] of [...order].entries()){
+    const difficulty=(slot+.9*index/order.length)/13;
+    const tempo=[1,1.22,.92,1.32,1.03,1.28,.95][index%7];
+    const speed=Math.round(course.speed*tempo);
+    const section={index,mode,start,speed,tempo,sign:(index+slot)%2?-1:1,
+      rate:(mode==='W'?5.2:3.4)+difficulty*1.35+.15*(index%3),
+      half:95-27*difficulty+(mode==='U'?15:mode==='W'?10:0),hazards:[]};
+    const ground=mode==='R'||mode==='G';
+    let time=index===0?1.65:1.13;
+    const count=(ground?6:9)+((slot+index)%3)+Math.floor(slot/5);
+    for(let k=0;k<count;k++){
+      const pattern=(k*5+slot*3+index*7)%11;
+      const x=start+time*speed;
+      if(ground){
+        const type=k===0?'spikes':k===2||pattern===8?'orb':pattern<3?'saw':pattern===4?'low':'spikes';
+        const inverted=mode==='G';
+        const hazard={type,x,inverted,width:(.42+.07*difficulty)*speed};
+        if(type==='orb')hazard.wall=x+.32*speed;
+        if(type==='spikes')targets.push({x,y:inverted?emberHeight-142:142,inverted});
+        section.hazards.push(hazard);
+        // Successive taps carry the player over back-to-back walls.
+        if(type==='orb'&&k===2){
+          const links=finale?2:slot>=3||index%2?1:0;
+          for(let link=0;link<links;link++){
+            time+=.61;
+            const next=start+time*speed;
+            section.hazards.push({type,x:next,wall:next+.32*speed,inverted,chained:true});
+          }
+        }
+        time+=type==='orb'?1.56-difficulty*.1:.86-.091*difficulty+(pattern%3)*.018;
+      }else{
+        const side=(k+index)%2?1:-1;
+        section.hazards.push({x,side,type:pattern%3?'blade':'teeth'});
+        time+=.62-.18*difficulty+(pattern%4)*.04;
+      }
+    }
+    section.ticks=Math.round((time+.25)*120);
+    section.duration=section.ticks*DT;
+    section.end=start+section.duration*speed;
+    course.sections.push(section);
+    start=section.end;
+  }
+  course.end=start;
+  // Reserve distinct normal jumps for the vault, powers and three coins.
+  const take=fraction=>{
+    const best=targets.reduce((a,b)=>Math.abs(a.x-start*fraction)<Math.abs(b.x-start*fraction)?a:b);
+    targets.splice(targets.indexOf(best),1);
+    return best;
+  };
+  course.powers={double:take(.025),shield:take(.31)};
+  course.levelCoins=[.17,.5,.92].map(take);
+  const ring=take(.64+slot*.014);
+  placeSecret(course);
+  course.ringX=ring.x;course.ringY=ring.y;
+  courses.push(course);
+}
+function emberSection(p){return p.course.sections[p.section]}
+function enterSection(p,index){
+  p.section=index;p.sectionTick=0;
+  const s=emberSection(p);
+  p.x=s.start;p.angle=p.vy=p.buffer=0;p.orb=null;
+  p.grounded=s.mode==='R'||s.mode==='G';
+  p.y=s.mode==='G'?emberHeight-SIZE:p.grounded?0:emberHeight/2-SIZE/2;
+  p.ringQueued=false;p.boost=0;
+}
+function emberPress(p){
+  const s=emberSection(p);
+  if(s.mode==='U'){p.vy=310;p.boost=.13;return}
+  if(!p.grounded){
+    if(!p.visited&&insideRing(p)){enterVault(p);return}
+    const orb=s.hazards.find(o=>o.type==='orb'&&p.orb!==o&&Math.abs(p.x-o.x)<s.speed*(.088-.003*p.course.slot));
+    if(orb&&Math.abs(p.y+SIZE/2-(orb.inverted?emberHeight-138:138))<40){
+      p.vy=orb.inverted?-570:570;p.orb=orb;p.orbFlash=.16;return;
+    }
+    if(!p.visited&&p.x<p.course.ringX&&p.course.ringX-p.x<s.speed*.4)p.ringQueued=true;
+  }
+  if(s.mode==='G'||s.mode==='R')p.buffer=.085;
+}
+function emberBlade(s,o){
+  const {center,half}=emberBand(s,o.x);
+  return center+o.side*(half-3+8*Math.sin((o.x-s.start)/80));
+}
+function stepEmber(p,held){
+  const s=emberSection(p),mode=s.mode;
+  p.jumped=p.landed=false;
+  p.sectionTick++;p.x=s.start+s.speed*p.sectionTick*DT;
+  p.boost=Math.max(0,p.boost-DT);p.orbFlash=Math.max(0,(p.orbFlash||0)-DT);
+  if(p.sectionTick>=s.ticks){
+    if(p.section+1===p.course.sections.length){p.status='won';p.x=p.course.end}
+    else enterSection(p,p.section+1);
+    return;
+  }
+  if(mode==='R'||mode==='G'){
+    const sign=mode==='R'?1:-1;
+    if(p.grounded&&(p.buffer>0||held)){
+      p.vy=sign*668;p.jumped=true;p.grounded=false;p.buffer=0;
+    }
+    p.buffer-=DT;p.vy-=sign*1840*DT;p.y+=p.vy*DT;
+    let altitude=sign===1?p.y:emberHeight-SIZE-p.y;
+    if(altitude<=0){
+      p.landed=!p.grounded;p.grounded=true;p.vy=p.angle=0;
+      p.y=sign===1?0:emberHeight-SIZE;altitude=0;p.ringQueued=false;
+    }else p.angle+=sign*DT*8.65;
+    if(!p.visited&&(held||p.ringQueued)&&insideRing(p))enterVault(p);
+    for(const o of s.hazards){
+      const dx=Math.abs(p.x-o.x);
+      if(o.type==='low'){
+        if(dx<54&&altitude>28)p.status='dead';
+      }else if(o.type==='orb'){
+        if(Math.abs(p.x-o.wall)<s.speed*.095+13&&altitude<152)p.status='dead';
+      }else if(o.type==='saw'){
+        if(Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(altitude+22-55)-17))<28)p.status='dead';
+      }else if(dx<o.width/2+6&&altitude<49)p.status='dead';
+    }
+  }else{
+    if(mode==='W')p.vy=(held?1:-1)*Math.min(510,s.speed*.68);
+    if(mode==='F')p.vy=Math.max(-370,Math.min(370,p.vy+(held?1:-1)*1950*DT));
+    if(mode==='U')p.vy-=1780*DT;
+    p.y+=p.vy*DT;p.angle=-Math.atan2(p.vy,s.speed);
+    const {center,half}=emberBand(s,p.x),y=p.y+SIZE/2;
+    if(Math.abs(y-center)>half-17||y<17||y>emberHeight-17)p.status='dead';
+    for(const o of s.hazards){
+      if(Math.abs(o.x-p.x)>50)continue;
+      if(o.type==='blade'){
+        if(Math.hypot(o.x-p.x,emberBlade(s,o)-y)<39)p.status='dead';
+      }else if(Math.abs(o.x-p.x)<38&&(y-center)*o.side>half-39)p.status='dead';
+    }
+  }
+}
+worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
+emberRoutes.forEach(buildEmber);
+
+if(typeof module!=='undefined')module.exports={emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -1850,7 +2040,7 @@ function vaultView(){
 }
 function drawVault(c,p){
   const {x,y,s}=vaultView(),room=p.room;
-  const neon=['#4affed','#ff83ce','#ba95ff'][p.course.world];
+  const neon=['#4affed','#ff83ce','#ba95ff','#ff734d'][p.course.world];
   rect(c,0,0,W,H,'#060323df');
   c.save();c.translate(x,y);c.scale(s,s);
   for(const [d,color] of [[0,'#090729'],[4,'#ffdf7a'],[8,'#874965'],[15,'#382559'],[19,neon],[21,'#100b32']]){
@@ -1921,6 +2111,183 @@ function drawPower(c,point,shield){
   c.restore();
 }
 
+// World 4 is drawn in the same upward-positive course coordinates as the runner.
+function emberOrb(c,x,y){
+  glow(c,x,y,60,'#ff25efbb');
+  for(const [r,col] of [[23,'#230c36'],[21,'#ff67f9'],[16,'#fff'],[12,'#ff16c7']]){
+    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill();
+  }
+  for(let i=0;i<6;i++){
+    const angle=i*Math.PI/3+(save.reduced?0:t*3);
+    rect(c,x+29*Math.cos(angle)-2,y+29*Math.sin(angle)-2,4,4,'#ffbaff');
+  }
+}
+function emberPortal(c,x,y,s){
+  const [label,col]=emberModes[s.mode];
+  c.save();c.translate(x,y);
+  c.scale(1,2.9);glow(c,0,0,84,col+'72');c.restore();
+  c.save();c.translate(x,y);
+  for(const [r,ink,width] of [[36,'#08061d',13],[36,col,7],[35,'white',2],[26,col,2]]){
+    c.beginPath();c.ellipse(0,0,r,r*4.7,0,0,2*Math.PI);c.strokeStyle=ink;c.lineWidth=width;c.stroke();
+  }
+  for(let i=0;i<24;i++){
+    const a=i*Math.PI/12+(save.reduced?0:t*1.6);
+    rect(c,45*Math.cos(a)-3,174*Math.sin(a)-3,6,6,i%2?col:'white');
+  }
+  rect(c,-71,-34,142,68,'#0b0929f0');
+  c.font='900 24px Arial';c.textAlign='center';c.fillStyle=col;c.fillText(label.toUpperCase(),0,-6);
+  c.font='bold 19px Arial';c.fillStyle='white';c.fillText(s.tempo.toFixed(2)+'×',0,20);
+  c.restore();
+}
+function emberRail(c,s,from,to,side,edge,col){
+  const wall=x=>{
+    if(s.mode==='R'||s.mode==='G')return side>0?-emberHeight:0;
+    const {center,half}=emberBand(s,x);
+    return -Math.max(0,Math.min(emberHeight,center+side*half));
+  };
+  const points=new Path2D();
+  points.moveTo(from,wall(from));
+  for(let x=from+9;x<to;x+=9)points.lineTo(x,wall(x));
+  points.lineTo(to,wall(to));
+  const panel=new Path2D(points);
+  panel.lineTo(to,edge);panel.lineTo(from,edge);panel.closePath();
+  c.save();c.clip(panel);c.fillStyle='#0b0317e3';c.fill(panel);
+  for(let x=Math.floor(from/84)*84;x<to+84;x+=84){
+    const y=wall(x);
+    rect(c,x,y,2,-side*138,col+'44');
+    rect(c,x+7,y-side*46,68,side*22,col+'24');
+    rect(c,x+14,y-side*35,27,side*3,col);
+    rect(c,x+47,y-side*35,12,side*3,col+'88');
+  }
+  for(const [width,ink] of [[40,col+'23'],[19,col+'48'],[9,col],[3,'#ffece5']]){
+    c.lineWidth=width;c.strokeStyle=ink;c.stroke(points);
+  }
+  c.restore();
+}
+function emberObstacle(c,s,o){
+  c.save();
+  if(o.side){
+    const {center,half}=emberBand(s,o.x);
+    if(o.type==='blade')hoverSaw(c,o.x-24,{w:48,passUnder:o.side===1},emberBlade(s,o));
+    else{
+      c.translate(o.x,-center-o.side*half);c.scale(1,-o.side);
+      for(let i=-1;i<=1;i++)spike(c,i*24-12,0,24,27);
+    }
+  }else{
+    c.translate(o.x,o.inverted?-emberHeight:0);if(o.inverted)c.scale(1,-1);
+    if(o.type==='orb'){
+      if(o.chained){
+        for(let i=1;i<12;i++){
+          const t=.05*i;
+          rect(c,(t-.61)*s.speed,-138-570*t+920*t*t,5,5,'#ffaff8');
+        }
+      }else{
+        // Mark the takeoff point and arc for jumps that need an extra tap.
+        const takeoff=-s.speed*.36;
+        rect(c,takeoff-31,-5,62,10,'#ff60eb');
+        for(let i=0;i<2;i++){
+          c.beginPath();c.moveTo(takeoff-13,-14-i*11);c.lineTo(takeoff,-23-i*11);c.lineTo(takeoff+13,-14-i*11);
+          c.lineWidth=4;c.strokeStyle='#ffe2fa';c.stroke();
+        }
+        for(let i=1;i<8;i++){
+          const t=.04*i;
+          rect(c,takeoff+s.speed*t,-22-668*t+920*t*t,5,5,'#ffaff8');
+        }
+      }
+      emberOrb(c,0,-138);
+      const x=o.wall-o.x,w=.19*s.speed;
+      rect(c,x-w/2,-121,w,121,'#21081e');
+      rect(c,x-w/2,-121,w,6,'#ff4573');
+      for(let i=0;i<4;i++){
+        spike(c,x-w/2+i*w/4,-121,w/4,36);
+        rect(c,x-w/2+i*w/4,-110,4,110,'#ba1c4c');
+      }
+      glow(c,x,-100,w*.75,'#ff003632');
+    }else if(o.type==='low'||o.type==='saw'){
+      const high=o.type==='low';
+      if(high)for(let y=-emberHeight;y<-131;y+=17)rect(c,-4,y,8,11,'#df467e');
+      hoverSaw(c,-31,{w:62,passUnder:high},high?103:55);
+    }else{
+      const n=Math.round(o.width/39);
+      for(let i=0;i<n;i++)spike(c,-o.width/2+i*o.width/n,0,o.width/n,56);
+    }
+  }
+  c.restore();
+}
+function drawEmber(c,p,left,right,depth){
+  const {course,x}=p;
+  const col=vistas[course.id-12].colors[3];
+  rect(c,left,-emberHeight,right-left,emberHeight,'#10051b66');
+  if(!save.reduced){
+    for(let i=0;i<36;i++){
+      const a=left+((i*1391+x*.19)%(right-left)),b=(i*73+t*32)%emberHeight;
+      rect(c,a,-b,3,3,i%2?col+'ac':'#ffcca666');
+    }
+  }
+  c.save();c.translate(-x,0);
+  const lo=left+x,hi=right+x;
+  for(const s of course.sections){
+    if(s.end<lo-220||s.start>hi+120)continue;
+    const from=Math.max(lo,s.index?s.start:lo),to=Math.min(hi,s.end);
+    if(from<to){
+      for(const side of [-1,1])emberRail(c,s,from,to,side,side>0?-H/scale:depth,col);
+      if(s.mode==='W'||s.mode==='F'||s.mode==='U'){
+        for(let a=s.start+110;a<to;a+=98){
+          if(a<from)continue;
+          const {center}=emberBand(s,a);
+          rect(c,a,-center,6,6,emberModes[s.mode][1]+'91');
+        }
+      }
+    }
+    for(const o of s.hazards)if(o.x>lo-450&&o.x<hi+230)emberObstacle(c,s,o);
+  }
+  for(const s of course.sections){
+    if(!s.index||s.start<lo-90||s.start>hi+90)continue;
+    emberPortal(c,s.start,-emberHeight/2,s);
+  }
+  if(!p.visited)secretRing(c,p,course.ringX,-course.ringY);
+  if(hi>course.end-80){
+    glow(c,course.end,-180,240,'#ffbe50aa');
+    for(let i=0;i<14;i++)for(let j=0;j<3;j++)rect(c,course.end+j*28,-28*(i+1),28,28,(i+j)%2?'#ffc74f':'#160b25');
+  }
+  c.restore();
+}
+function drawWaveTrail(c,p){
+  if(!trail.length)return;
+  c.beginPath();c.moveTo(0,-p.y-22);
+  for(let i=trail.length-1;i>=0;i--)c.lineTo(trail[i].x-p.x,-trail[i].y-22);
+  c.lineJoin='round';
+  for(const [w,ink] of [[16,'#38f9ff44'],[8,'#33d9ff'],[3,'white']]){
+    c.lineWidth=w;c.strokeStyle=ink;c.stroke();
+  }
+}
+function emberSprite(c,p){
+  const s=emberSection(p),color=emberModes[s.mode][1];
+  c.save();c.translate(0,-p.y-22);
+  if(p.orbFlash)glow(c,0,0,70,'#ff56eeaa');
+  if(s.mode==='R'||s.mode==='G'){
+    if(s.mode==='G')c.scale(1,-1);
+    sprite(c,save.selected,0,0,44,p.angle);
+  }else{
+    c.rotate(p.angle);glow(c,0,0,42,color+'66');
+    c.strokeStyle=color;c.fillStyle='#0c1238';c.lineWidth=3;
+    if(s.mode==='W'){
+      c.beginPath();c.moveTo(27,0);c.lineTo(-21,-20);c.lineTo(-12,0);c.lineTo(-21,20);c.closePath();c.fill();c.stroke();
+      sprite(c,save.selected,-2,0,16,0);
+    }else{
+      if(s.mode==='F'){
+        rect(c,-37,-5,19,10,'#ff9635');rect(c,-30,-3,12,6,'white');
+        c.beginPath();c.moveTo(-23,-16);c.lineTo(31,5);c.lineTo(-21,17);c.closePath();c.fill();c.stroke();
+      }else{
+        c.beginPath();c.ellipse(0,6,26,10,0,0,Math.PI*2);c.fill();c.stroke();
+        if(p.boost)glow(c,0,17,29,'#f475ffbb');
+      }
+      sprite(c,save.selected,0,-5,26,0);
+    }
+  }
+  c.restore();
+}
+
 // Course order matches the map. Sky, horizon, light, rim, middle and near inks.
 const vistas=[
   ['harbor','100f43 2646a6 32c7d1 feda85 125598 102860 091535'],
@@ -1946,7 +2313,20 @@ const vistas=[
   ['flare','190622 6d1031 d84027 ffba37 992032 4a0a33 20091e'],
   ['beacon','04112c 1b385c 597eab e3ffcf 224571 101f46 070b1f'],
   ['singularity','05031a 180e35 632264 ffabe4 481445 210d31 0b0617'],
-  ['citadel','120220 550833 c91352 ff4969 82113b 3b0a28 120419']
+  ['citadel','120220 550833 c91352 ff4969 82113b 3b0a28 120419'],
+  ['reactor','100317 650e28 dc3326 ff8c51 912839 410b23 19061b'],
+  ['switch','070624 412354 e34948 ffad5a 6f2948 380d39 160c29'],
+  ['gear','020d24 133955 177a94 5bfff0 255676 111f39 0d0a22'],
+  ['fall','17062f 652147 d95157 ffb8af 9c3d5b 511a41 120720'],
+  ['weld','210c29 93252e d76b21 ffe376 7b332b 561521 240b22'],
+  ['shift','1b071c 8a0924 d82334 ff4c79 931037 480922 1a0412'],
+  ['railway','040924 291b53 783cc7 c592ff 542678 260c46 0c0926'],
+  ['coil','001411 113942 07886d 72ff92 16625b 0e3131 071020'],
+  ['burn','190513 6e102f d8472b ff9e30 9c2734 4b0b21 1b0516'],
+  ['eclipse','09061d 3e103b 8d2f45 ffcc6c 552241 2a102d 0f0715'],
+  ['heat','160622 6e0d55 c12d70 ff82ae 7c2549 410933 17041f'],
+  ['melt','1a0413 800b16 eb4524 ffa95b ab2423 4e0b1a 180311'],
+  ['core','0d041b 59081d b71f2b ffd779 8e1824 450918 180511']
 ].map(([kind,colors])=>({kind,colors:colors.split(' ').map(s=>'#'+s)}));
 
 // Low resolution art is drawn only on level changes and resizes.
@@ -2007,6 +2387,31 @@ function landscape(w,h,id){
   }
   at(x,y,r,()=>{
     switch(kind){
+      case 'reactor':case 'switch':case 'gear':case 'fall':case 'weld':
+      case 'shift':case 'railway':case 'coil':case 'burn':case 'eclipse':
+      case 'heat':case 'melt':case 'core':{
+        const n=id-36;
+        c.rotate(n*.27);
+        for(let j=0;j<3;j++){
+          const radius=26+j*10;
+          oval(0,0,radius,radius,far,5);
+          oval(0,0,radius+2,radius+2,light,1);
+          spokes(8+n+j,radius-3,radius+3,light,1.5);
+        }
+        for(let i=0;i<4+n%5;i++){
+          c.rotate(Math.PI*2/(4+n%5));
+          line(rim,4,0,48,0,68,13,81,13,135);
+          line(light,1,0,48,0,68,13,81,13,135);
+          rect(c,-4,55,8,8,light);
+        }
+        oval(0,0,22,22,dark);
+        if(kind==='eclipse')oval(0,0,19,19,light,2);
+        else if(n%3===1)for(let k=-1;k<2;k++)line(light,4,-14,k*10-5,0,k*10+2,14,k*10-5);
+        else if(n%3===2)spokes(5+n%6,4,20,light,4);
+        else {poly(light,0,-20,14,0,0,20,-14,0);poly(far,0,-12,8,0,0,12,-8,0)}
+        glow(c,0,0,38,light+'55');
+        break;
+      }
       case 'harbor':
         disc(23);oval(-28,-17,7,7,light);
         for(const a of [-39,30]){
@@ -2514,23 +2919,28 @@ try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
 }catch{}
+const worldCount=index=>index===3?13:worldSize;
+const finaleReady=()=>save.best.slice(36,48).every(score=>score===100);
+const available=id=>!!courses[id]&&unlocked(courses[id].world)&&(!courses[id].finale||finaleReady());
+// Preserve rewards earned before the expansion.
+if(save.best.length===36&&save.best.every(v=>v===100))save.legacyGuardian=true;
 // Keep existing six-level profiles and initialize only the missing entries.
 for(const field of ['best','attempts']){
   save[field]=courses.map((_,i)=>Number.isFinite(save[field]?.[i])?save[field][i]:0);
 }
 save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
-  return Number.isInteger(slot)&&slot>=0&&slot<worldSize?slot:0;
+  return Number.isInteger(slot)&&slot>=0&&slot<worldCount(i)&&(!courses[i*worldSize+slot].finale||finaleReady())?slot:0;
 });
 function firstUnfinished(index){
   const first=index*worldSize;
-  return save.best.findIndex((p,i)=>i>=first&&i<first+worldSize&&p!==100);
+  return save.best.findIndex((p,i)=>i>=first&&i<first+worldCount(index)&&p!==100);
 }
 function unlocked(index){
   return save.best.slice(0,index*worldSize).every(p=>p===100);
 }
 function syncGuardian(){
-  const complete=save.best.every(p=>p===100);
+  const complete=save.best.every(p=>p===100)||(save.legacyGuardian&&save.best.slice(0,36).every(p=>p===100));
   const owned=save.owned.includes(guardianId);
   if(complete&&!owned)save.owned.push(guardianId);
   if(!complete&&owned){
@@ -2554,7 +2964,7 @@ function rewardLabel(course,amount){
   return icon('coin')+'+'+amount+(multiplier>1?'<small class="doubleCoins">'+multiplier+'×</small>':'');
 }
 // Older saves could select any world. Keep their records and resume at the first gap.
-if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
+if(!available(save.level))save.level=save.best.findIndex(p=>p!==100);
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -2586,14 +2996,15 @@ function resize(){
   }
   // Keep enough track visible to react in portrait and wide windows.
   const wideRoutes=courses[level].flight&&courses[level].world;
-  scale=Math.min(H/(wideRoutes?770:660),W/665);
-  ground=Math.round((wideRoutes?.635:.685)*H);px=W*(W<H?.163:.203);
+  scale=courses[level].sections?Math.min(H/740,W/770):Math.min(H/(wideRoutes?770:660),W/665);
+  ground=Math.round((courses[level].sections?.75:wideRoutes?.635:.685)*H);px=W*(W<H?.163:.203);
   prepareSky(W,H,level);lastSky=-1;
   render();
 }
 function browse(delta){
   const {slot,world}=courses[level];
-  lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
+  const count=world===3&&!finaleReady()?12:worldCount(world);
+  lobby(world*worldSize+(slot+delta+count)%count);
 }
 function openWorlds(){
   returnFocus=$('#worlds');
@@ -2603,15 +3014,15 @@ function openWorlds(){
   $('#close').onclick=dismiss;
   worlds.forEach(({name,factor,color},index)=>{
     const first=index*worldSize;
-    const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
+    const cleared=save.best.slice(first,first+worldCount(index)).filter(p=>p===100).length;
     const card=document.createElement('button');
     card.className='worldCard';
     card.disabled=!unlocked(index);
     card.style.setProperty('--tint',color);
     card.setAttribute('aria-pressed',courses[level].world===index);
     card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
-      '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
-      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / 12 cleared')+'</span>'+
+      '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+(index===3?'EXTREME':factor+'×')+'</small><strong>'+name+'</strong>'+
+      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / '+worldCount(index)+' cleared')+'</span>'+
       '<i aria-hidden="true">'+icon(card.disabled?'lock':'check')+'</i>';
     const context=card.firstChild.getContext('2d');
     for(const layer of backgroundLayers(330,244,first))context.drawImage(layer,0,-35);
@@ -2624,33 +3035,38 @@ function openWorlds(){
   });
 }
 function lobby(id=level){
-  if(!unlocked(courses[id].world))return;
+  if(!available(id))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
-  $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
+  $('#number').textContent='WORLD '+(course.world+1)+(course.finale?' · FINALE ':' · LEVEL ')+String(course.slot+1).padStart(2,'0');
   $('#title').innerHTML=letters(course.name);
   let bars='';
   for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<Math.min(4,course.world+(course.slot<2?2:course.slot<4?3:4))?1:.24)+'"></b>';
-  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][course.slot]);
+  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48','#ff805c'][course.slot]);
   $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+rewardLabel(course,levelReward(course))+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
   $('#dots').replaceChildren();
   const first=course.world*worldSize;
-  courses.slice(first,first+worldSize).forEach((course,slot)=>{
+  courses.slice(first,first+worldCount(course.world)).forEach((course,slot)=>{
     const i=first+slot;
     const b=document.createElement('button');
     b.title='Level '+(slot+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
+    if(course.finale){
+      b.disabled=!finaleReady();
+      b.title=b.disabled?'Finale locked · Clear the first 12 levels':b.title;
+      b.dataset.finale='true';
+    }
     b.setAttribute('aria-label',b.title);if(i===level)b.setAttribute('aria-current','true');
     if(save.best[i]===100)b.className='done';b.onclick=()=>lobby(i);$('#dots').append(b);
   });
   resize();
 }
 function start(id=level){
-  if(!unlocked(courses[id].world))return;
+  if(!available(id))return;
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
@@ -2673,11 +3089,12 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
+  if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
     world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap to rise or ease off to descend. Fly into a passage.');
   }
-  $('#hint').hidden=false;
+  $('#hint').style.color='';$('#hint').hidden=false;
   progress();
   if(change)resize();else render();
 }
@@ -2701,7 +3118,18 @@ function progress(){
     return pct;
   }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
-  if(run.course.flight){
+  if(run.course.sections){
+    const s=emberSection(run),[name,color,how]=emberModes[s.mode];
+    const ring=!run.visited&&Math.abs(run.course.ringX-run.x)<s.speed*run.course.revealTime;
+    const next=run.course.sections[s.index+1];
+    const approaching=next&&s.end-run.x<s.speed*.72;
+    const hint=ring?'Hold jump for the gold vault':approaching?
+      'Next · '+emberModes[next.mode][0]+' · '+next.tempo.toFixed(2)+'×':name+' · '+how;
+    if($('#hint').textContent!==hint){
+      $('#hint').textContent=hint;
+      $('#hint').style.color=ring?'#ffdf65':approaching?emberModes[next.mode][1]:color;
+    }
+  }else if(run.course.flight){
     const steering=forkAhead(run);
     const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
     const hint=steering?'Fly into a gap · Tap to rise, release to drop':
@@ -2747,18 +3175,20 @@ function result(){
   const won=mode==='won',index=run.course.world;
   const missing=firstUnfinished(index);
   const advance=won&&index+1<worlds.length&&unlocked(index+1)&&(run.course.flight||run.unlockedNext);
-  const catchUp=won&&run.course.flight&&missing!==-1;
-  const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
+  const catchUp=won&&missing!==-1&&(run.course.flight||(index===3&&run.course.slot===11&&!finaleReady()));
+  const finaleNext=won&&index===3&&!run.course.finale&&finaleReady()&&save.best[48]!==100;
+  const target=finaleNext?48:advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight&&!run.course.finale?level+1:level;
   const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
-    !won?'Retry':run.course.flight?'Play again':'Next level';
+    !won?'Retry':run.course.flight||run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
-  show('result',title(won?'Complete':'Crashed')+
+  show('result',title(won?(run.course.finale?'Victory':'Complete'):'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
     (run.levelBonus?'<p>'+run.levelPickups.size+'/3 level coins · +'+run.levelBonus+' saved</p>':'')+
     (run.bonus?'<div class="guardianPrize">'+icon('coin')+' +'+run.bonus+' secret coins saved</div>':'')+
+    (won&&run.course.finale?'<p>Ember Circuit conquered · All 49 levels cleared!</p>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(target);
@@ -2801,7 +3231,7 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear all 36 levels to unlock Void Guardian and Void Flame.'):'';
+  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear all 49 levels to unlock Void Guardian and Void Flame.'):'';
   $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
@@ -2815,9 +3245,9 @@ function populate(){
       b.classList.add('guardian');
       b.disabled=!owned;
       b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
-        (owned?'2× coins active':'Clear all 36 for 2× coins')+'</small></strong><span>'+
+        (owned?'2× coins active':'Clear all 49 for 2× coins')+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
-      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 36 levels cleared'));
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 49 levels cleared'));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
     }else if(!trailShop&&i===voidKingId){
       b.classList.add('voidKing');
@@ -2878,8 +3308,13 @@ function bankVault(){
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
+    const oldSection=run.section;
     const hadDouble=run.double,hadShield=run.shield;
     step(run,held);
+    if(run.section!==oldSection){
+      trail=[];effect('tap');
+      burst(run.x,run.y+22,24,[emberModes[emberSection(run).mode][1],'white'],.75);
+    }
     if(!hadDouble&&run.double){
       $('#doubleCoins').hidden=false;
       $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
@@ -2919,7 +3354,7 @@ function update(){
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
-      if(trail.length>(save.trailId?19:10))trail.shift();
+      if(trail.length>(run.course.sections?30:save.trailId?19:10))trail.shift();
     }
     if(run.status!=='running'){
       release();mode=run.status;adjustMusic();
@@ -2979,6 +3414,13 @@ function preview(c){
     return;
   }
   sprite(c,save.selected,x,y,s,-.20+Math.sin(tick*2.9)*.049);
+  if(courses[level].sections){
+    const unit=Math.min(s/52,W/625);
+    c.save();c.translate(W*.49,ground);c.scale(unit,unit);
+    for(let j=0;j<3;j++)spike(c,38*j,0,38,46);
+    emberOrb(c,56,-128);emberPortal(c,230,-173,courses[level].sections[1]);
+    c.restore();floorStrip(c,0,ground,W,H-ground,Math.round(s*.93));return;
+  }
   if(courses[level].world===1){
     c.save();c.translate(W*.44,ground);c.scale(s/44,s/44);launchPad(c,0);c.restore();
   }
@@ -2998,7 +3440,8 @@ function preview(c){
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
-  drawCourse(c,left,right,depth);
+  if(run.course.sections)drawEmber(c,run,left,right,depth);
+  else drawCourse(c,left,right,depth);
   for(const coin of run.course.levelCoins){
     const x=coin.x-run.x;
     if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
@@ -3007,13 +3450,15 @@ function track(c){
   if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
   if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
-    if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+    if(run.course.sections&&emberSection(run).mode==='W')drawWaveTrail(c,run);
+    else if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){
       const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
       c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
     }
     if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
-    sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+    if(run.course.sections)emberSprite(c,run);
+    else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
     if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
@@ -3104,7 +3549,11 @@ function frame(now){
 function jump(){
   if(mode!=='play')return;
   if(run.room||run.readyTicks)return;
+  const orb=run.orb;
   press(run);
+  if(run.orb!==orb||run.course.sections&&emberSection(run).mode==='U'){
+    effect('tap');burst(run.x,run.y+22,10,['#ff7dff','white'],.4);
+  }
   if(run.room){release();return}
   if(run.course.flight){
     effect('tap');

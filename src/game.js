@@ -5,23 +5,28 @@ try{
   const old=JSON.parse(localStorage.getItem(key));
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
 }catch{}
+const worldCount=index=>index===3?13:worldSize;
+const finaleReady=()=>save.best.slice(36,48).every(score=>score===100);
+const available=id=>!!courses[id]&&unlocked(courses[id].world)&&(!courses[id].finale||finaleReady());
+// Preserve rewards earned before the expansion.
+if(save.best.length===36&&save.best.every(v=>v===100))save.legacyGuardian=true;
 // Keep existing six-level profiles and initialize only the missing entries.
 for(const field of ['best','attempts']){
   save[field]=courses.map((_,i)=>Number.isFinite(save[field]?.[i])?save[field][i]:0);
 }
 save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
-  return Number.isInteger(slot)&&slot>=0&&slot<worldSize?slot:0;
+  return Number.isInteger(slot)&&slot>=0&&slot<worldCount(i)&&(!courses[i*worldSize+slot].finale||finaleReady())?slot:0;
 });
 function firstUnfinished(index){
   const first=index*worldSize;
-  return save.best.findIndex((p,i)=>i>=first&&i<first+worldSize&&p!==100);
+  return save.best.findIndex((p,i)=>i>=first&&i<first+worldCount(index)&&p!==100);
 }
 function unlocked(index){
   return save.best.slice(0,index*worldSize).every(p=>p===100);
 }
 function syncGuardian(){
-  const complete=save.best.every(p=>p===100);
+  const complete=save.best.every(p=>p===100)||(save.legacyGuardian&&save.best.slice(0,36).every(p=>p===100));
   const owned=save.owned.includes(guardianId);
   if(complete&&!owned)save.owned.push(guardianId);
   if(!complete&&owned){
@@ -45,7 +50,7 @@ function rewardLabel(course,amount){
   return icon('coin')+'+'+amount+(multiplier>1?'<small class="doubleCoins">'+multiplier+'×</small>':'');
 }
 // Older saves could select any world. Keep their records and resume at the first gap.
-if(!unlocked(courses[save.level].world))save.level=save.best.findIndex(p=>p!==100);
+if(!available(save.level))save.level=save.best.findIndex(p=>p!==100);
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -77,14 +82,15 @@ function resize(){
   }
   // Keep enough track visible to react in portrait and wide windows.
   const wideRoutes=courses[level].flight&&courses[level].world;
-  scale=Math.min(H/(wideRoutes?770:660),W/665);
-  ground=Math.round((wideRoutes?.635:.685)*H);px=W*(W<H?.163:.203);
+  scale=courses[level].sections?Math.min(H/740,W/770):Math.min(H/(wideRoutes?770:660),W/665);
+  ground=Math.round((courses[level].sections?.75:wideRoutes?.635:.685)*H);px=W*(W<H?.163:.203);
   prepareSky(W,H,level);lastSky=-1;
   render();
 }
 function browse(delta){
   const {slot,world}=courses[level];
-  lobby(world*worldSize+(slot+delta+worldSize)%worldSize);
+  const count=world===3&&!finaleReady()?12:worldCount(world);
+  lobby(world*worldSize+(slot+delta+count)%count);
 }
 function openWorlds(){
   returnFocus=$('#worlds');
@@ -94,15 +100,15 @@ function openWorlds(){
   $('#close').onclick=dismiss;
   worlds.forEach(({name,factor,color},index)=>{
     const first=index*worldSize;
-    const cleared=save.best.slice(first,first+worldSize).filter(p=>p===100).length;
+    const cleared=save.best.slice(first,first+worldCount(index)).filter(p=>p===100).length;
     const card=document.createElement('button');
     card.className='worldCard';
     card.disabled=!unlocked(index);
     card.style.setProperty('--tint',color);
     card.setAttribute('aria-pressed',courses[level].world===index);
     card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
-      '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+factor+'×</small><strong>'+name+'</strong>'+
-      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / 12 cleared')+'</span>'+
+      '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+(index===3?'EXTREME':factor+'×')+'</small><strong>'+name+'</strong>'+
+      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / '+worldCount(index)+' cleared')+'</span>'+
       '<i aria-hidden="true">'+icon(card.disabled?'lock':'check')+'</i>';
     const context=card.firstChild.getContext('2d');
     for(const layer of backgroundLayers(330,244,first))context.drawImage(layer,0,-35);
@@ -115,33 +121,38 @@ function openWorlds(){
   });
 }
 function lobby(id=level){
-  if(!unlocked(courses[id].world))return;
+  if(!available(id))return;
   if(id!==level)effect('tap');
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
   wallet();
-  $('#number').textContent='WORLD '+(course.world+1)+' · LEVEL '+String(course.slot+1).padStart(2,'0');
+  $('#number').textContent='WORLD '+(course.world+1)+(course.finale?' · FINALE ':' · LEVEL ')+String(course.slot+1).padStart(2,'0');
   $('#title').innerHTML=letters(course.name);
   let bars='';
   for(let i=0;i<4;i++)bars+='<b style="height:'+(34+22*i)+'%;opacity:'+(i<Math.min(4,course.world+(course.slot<2?2:course.slot<4?3:4))?1:.24)+'"></b>';
-  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48'][course.slot]);
+  $('#info').style.setProperty('--accent',['#71ffa0','#59edff','#ffe063','#ffa967','#ff749a','#fd7bff','#79ffca','#afcaff','#ffa869','#6dfaff','#ff99c5','#ffdf48','#ff805c'][course.slot]);
   $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+rewardLabel(course,levelReward(course))+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
   $('#dots').replaceChildren();
   const first=course.world*worldSize;
-  courses.slice(first,first+worldSize).forEach((course,slot)=>{
+  courses.slice(first,first+worldCount(course.world)).forEach((course,slot)=>{
     const i=first+slot;
     const b=document.createElement('button');
     b.title='Level '+(slot+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
+    if(course.finale){
+      b.disabled=!finaleReady();
+      b.title=b.disabled?'Finale locked · Clear the first 12 levels':b.title;
+      b.dataset.finale='true';
+    }
     b.setAttribute('aria-label',b.title);if(i===level)b.setAttribute('aria-current','true');
     if(save.best[i]===100)b.className='done';b.onclick=()=>lobby(i);$('#dots').append(b);
   });
   resize();
 }
 function start(id=level){
-  if(!unlocked(courses[id].world))return;
+  if(!available(id))return;
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
@@ -164,11 +175,12 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
+  if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
     world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap to rise or ease off to descend. Fly into a passage.');
   }
-  $('#hint').hidden=false;
+  $('#hint').style.color='';$('#hint').hidden=false;
   progress();
   if(change)resize();else render();
 }
@@ -192,7 +204,18 @@ function progress(){
     return pct;
   }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
-  if(run.course.flight){
+  if(run.course.sections){
+    const s=emberSection(run),[name,color,how]=emberModes[s.mode];
+    const ring=!run.visited&&Math.abs(run.course.ringX-run.x)<s.speed*run.course.revealTime;
+    const next=run.course.sections[s.index+1];
+    const approaching=next&&s.end-run.x<s.speed*.72;
+    const hint=ring?'Hold jump for the gold vault':approaching?
+      'Next · '+emberModes[next.mode][0]+' · '+next.tempo.toFixed(2)+'×':name+' · '+how;
+    if($('#hint').textContent!==hint){
+      $('#hint').textContent=hint;
+      $('#hint').style.color=ring?'#ffdf65':approaching?emberModes[next.mode][1]:color;
+    }
+  }else if(run.course.flight){
     const steering=forkAhead(run);
     const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
     const hint=steering?'Fly into a gap · Tap to rise, release to drop':
@@ -238,18 +261,20 @@ function result(){
   const won=mode==='won',index=run.course.world;
   const missing=firstUnfinished(index);
   const advance=won&&index+1<worlds.length&&unlocked(index+1)&&(run.course.flight||run.unlockedNext);
-  const catchUp=won&&run.course.flight&&missing!==-1;
-  const target=advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight?level+1:level;
+  const catchUp=won&&missing!==-1&&(run.course.flight||(index===3&&run.course.slot===11&&!finaleReady()));
+  const finaleNext=won&&index===3&&!run.course.finale&&finaleReady()&&save.best[48]!==100;
+  const target=finaleNext?48:advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight&&!run.course.finale?level+1:level;
   const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
-    !won?'Retry':run.course.flight?'Play again':'Next level';
+    !won?'Retry':run.course.flight||run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
     catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
-  show('result',title(won?'Complete':'Crashed')+
+  show('result',title(won?(run.course.finale?'Victory':'Complete'):'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
     (run.levelBonus?'<p>'+run.levelPickups.size+'/3 level coins · +'+run.levelBonus+' saved</p>':'')+
     (run.bonus?'<div class="guardianPrize">'+icon('coin')+' +'+run.bonus+' secret coins saved</div>':'')+
+    (won&&run.course.finale?'<p>Ember Circuit conquered · All 49 levels cleared!</p>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(target);
@@ -292,7 +317,7 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear all 36 levels to unlock Void Guardian and Void Flame.'):'';
+  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear all 49 levels to unlock Void Guardian and Void Flame.'):'';
   $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
@@ -306,9 +331,9 @@ function populate(){
       b.classList.add('guardian');
       b.disabled=!owned;
       b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
-        (owned?'2× coins active':'Clear all 36 for 2× coins')+'</small></strong><span>'+
+        (owned?'2× coins active':'Clear all 49 for 2× coins')+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
-      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 36 levels cleared'));
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 49 levels cleared'));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
     }else if(!trailShop&&i===voidKingId){
       b.classList.add('voidKing');
@@ -369,8 +394,13 @@ function bankVault(){
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
+    const oldSection=run.section;
     const hadDouble=run.double,hadShield=run.shield;
     step(run,held);
+    if(run.section!==oldSection){
+      trail=[];effect('tap');
+      burst(run.x,run.y+22,24,[emberModes[emberSection(run).mode][1],'white'],.75);
+    }
     if(!hadDouble&&run.double){
       $('#doubleCoins').hidden=false;
       $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
@@ -410,7 +440,7 @@ function update(){
     if(!save.reduced){
       if(run.jumped||run.landed)burst(run.x,run.y,8,[cast[save.selected][2],'white'],.36);
       if(!trail.length||run.x-trail[trail.length-1].x>7)trail.push({x:run.x,y:run.y,a:run.angle});
-      if(trail.length>(save.trailId?19:10))trail.shift();
+      if(trail.length>(run.course.sections?30:save.trailId?19:10))trail.shift();
     }
     if(run.status!=='running'){
       release();mode=run.status;adjustMusic();
@@ -470,6 +500,13 @@ function preview(c){
     return;
   }
   sprite(c,save.selected,x,y,s,-.20+Math.sin(tick*2.9)*.049);
+  if(courses[level].sections){
+    const unit=Math.min(s/52,W/625);
+    c.save();c.translate(W*.49,ground);c.scale(unit,unit);
+    for(let j=0;j<3;j++)spike(c,38*j,0,38,46);
+    emberOrb(c,56,-128);emberPortal(c,230,-173,courses[level].sections[1]);
+    c.restore();floorStrip(c,0,ground,W,H-ground,Math.round(s*.93));return;
+  }
   if(courses[level].world===1){
     c.save();c.translate(W*.44,ground);c.scale(s/44,s/44);launchPad(c,0);c.restore();
   }
@@ -489,7 +526,8 @@ function preview(c){
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
-  drawCourse(c,left,right,depth);
+  if(run.course.sections)drawEmber(c,run,left,right,depth);
+  else drawCourse(c,left,right,depth);
   for(const coin of run.course.levelCoins){
     const x=coin.x-run.x;
     if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
@@ -498,13 +536,15 @@ function track(c){
   if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
   if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
-    if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+    if(run.course.sections&&emberSection(run).mode==='W')drawWaveTrail(c,run);
+    else if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
     else for(let i=0;i<trail.length;i++){
       const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
       c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
     }
     if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
-    sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+    if(run.course.sections)emberSprite(c,run);
+    else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
     if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
@@ -595,7 +635,11 @@ function frame(now){
 function jump(){
   if(mode!=='play')return;
   if(run.room||run.readyTicks)return;
+  const orb=run.orb;
   press(run);
+  if(run.orb!==orb||run.course.sections&&emberSection(run).mode==='U'){
+    effect('tap');burst(run.x,run.y+22,10,['#ff7dff','white'],.4);
+  }
   if(run.room){release();return}
   if(run.course.flight){
     effect('tap');

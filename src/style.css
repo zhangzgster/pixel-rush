@@ -296,3 +296,14 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #powers span{padding:.35em .75em;background:#100c30e8;border:1.5px solid currentColor;border-radius:1em;box-shadow:0 2px #10082c}
 #doubleCoins{color:#ffdc52}
 #shieldState{color:#70ffff}
+
+#dots [data-finale]:before{background:#ffae47;border-radius:2px;transform:rotate(45deg)}
+#dots [data-finale]:disabled:before{background:#312449;border:2px solid #ba90b0}
+#dots [data-finale][aria-current]:before{transform:none;background:#ffb54d;box-shadow:0 0 14px #ff8b46}
+.worldPicker .worldCard{height:clamp(79px,15vh,126px)}
+@media(max-height:510px){
+  dialog.worldPicker{width:min(94vw,780px);display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  dialog.worldPicker:not([open]){display:none}
+  .worldPicker .storeHead{grid-column:1/-1}
+  .worldPicker .worldCard{height:30vh;margin:0}
+}

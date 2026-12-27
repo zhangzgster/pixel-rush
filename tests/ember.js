@@ -1,0 +1,58 @@
+const assert=require('node:assert/strict');
+const {courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
+function control(p){
+  const s=emberSection(p),x=p.x,center=t=>emberBand(s,x+t*s.speed).center;
+  if(s.mode==='W')return center(.05)>p.y+22?'hold':'release';
+  if(s.mode==='F')return center(.20)>p.y+22+p.vy*.19?'hold':'release';
+  if(s.mode==='U')return p.vy<195&&p.y+22<center(.12)-16?'tap':'release';
+  for(const o of s.hazards){
+    if(o.type==='low')continue;
+    const until=(o.x-x)/s.speed;
+    if(p.grounded&&until>0&&until<=.36)return 'tap';
+    if(o.type==='orb'&&o!==p.orb&&until<0&&until>-.02)return 'tap';
+  }
+  return 'release';
+}
+function check(){
+  assert.equal(courses.length,49);
+  for(const c of courses.slice(36)){
+    const p=freshRun(c,()=>0);
+    let held=false;
+    while(p.status==='running'){
+      const action=p.sectionTick%6&&['W','F','U'].includes(emberSection(p).mode)?(held?'hold':'release'):control(p);
+      if(action==='tap'||action==='hold'&&!held)press(p);
+      held=action==='hold';
+      if(!p.visited&&p.x>=c.ringX&&p.x<c.ringX+10)press(p);
+      if(p.room){
+        for(const radius of [.36,.68,1])for(let i=0;i<=32;i++){
+          p.room.target=vaultPoint(radius,-.95+i*Math.PI/16);
+          while(p.room?.target)step(p,false);
+          assert.ok(p.room,c.name);
+        }
+        assert.equal(p.collected.size,45);
+        leaveVault(p);
+      }
+      step(p,held);
+    }
+    assert.equal(p.status,'won',c.name+' '+p.section+' '+emberSection(p).mode+' '+p.sectionTick);
+    assert.ok(p.visited&&p.shield&&p.double&&!p.lifeUsed,c.name);
+    assert.equal(p.levelPickups.size,3);
+    assert.equal(new Set(c.sections.map(s=>s.mode)).size,5);
+    const idle=freshRun(c,()=>1);
+    for(let i=0;i<400&&idle.status==='running';i++)step(idle,false);
+    assert.equal(idle.status,'dead');
+    const retry=freshRun(c,()=>0);
+    for(let i=0;i<30000&&!retry.lifeUsed&&retry.status==='running';i++){
+      const action=retry.shield?'release':control(retry);
+      if(action==='tap')press(retry);
+      step(retry,action==='hold');
+    }
+    assert.ok(retry.lifeUsed&&!retry.shield&&retry.status==='running',c.name+' shield');
+    assert.equal(retry.x,emberSection(retry).start);
+
+    console.log(c.name,Math.round(c.sections.reduce((sum,s)=>sum+s.duration,0))+'s',c.sections.length,'sections');
+  }
+}
+
+module.exports={control,check};
+if(require.main===module)check();
