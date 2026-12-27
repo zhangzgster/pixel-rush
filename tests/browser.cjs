@@ -103,6 +103,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        export function logEvent(app,name,params){window.events.push({name,...params})}
      `
    }));
+   await p.route(testURL+'?progress=complete',route=>route.fulfill({contentType:'text/html',body:fixture}));
    await p.route(testURL,route=>route.fulfill({contentType:'text/html',body:fixture}));
    await p.route('**/music/*.mp3',route=>route.fulfill({
      path:require('path').join('music',require('path').basename(route.request().url())),contentType:'audio/mpeg'
@@ -525,6 +526,14 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.ok(upgraded.owned.includes(12)&&upgraded.ownedTrails.includes(11));
    assert.equal(upgraded.best.length,49);
    assert.equal(upgraded.best[36],0);
+   await p.goto(testURL+'?progress=complete');
+   await click('#cancelProgress');
+   assert.deepEqual(await getSave(),upgraded);
+   await p.goto(testURL+'?progress=complete');
+   await click('#completeProgress');
+   assert.equal(await p.locator('.worldCard:enabled').count(),4);
+   await p.reload();
+   assert.deepEqual(await getSave(),{...upgraded,best:Array(49).fill(100)});
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

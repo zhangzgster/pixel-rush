@@ -3627,6 +3627,22 @@ $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=set
 // Queue the saved level's loop on entry. The input listeners resume blocked audio.
 if(musicLevel())enableAudio();
 lobby();requestAnimationFrame(frame);
+// A progress link only offers the change on this device. Normal visits keep progression.
+if(new URLSearchParams(location.search).get('progress')==='complete'){
+  const clean=new URL(location.href);
+  clean.searchParams.delete('progress');
+  history.replaceState(null,'',clean.href);
+  show('progress',title('All levels')+
+    '<p>Mark all '+courses.length+' levels as cleared in this browser? This replaces your best percentages and unlocks Void Guardian and Void Flame. Your coins and purchases stay the same.</p>'+
+    btn('Cancel','cancelProgress')+btn('Mark all cleared','completeProgress',true));
+  $('#cancelProgress').onclick=dismiss;
+  $('#completeProgress').onclick=()=>{
+    save.best.fill(100);
+    syncGuardian();
+    lobby(level);
+    openWorlds();
+  };
+}
 
 })();
 </script>
