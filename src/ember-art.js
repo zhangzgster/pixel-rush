@@ -51,7 +51,7 @@ function emberRail(c,s,from,to,side,edge,col){
   }
   c.restore();
 }
-function emberObstacle(c,s,o){
+function emberObstacle(c,s,o,x){
   c.save();
   if(o.side){
     const {center,half}=emberBand(s,o.x);
@@ -91,9 +91,9 @@ function emberObstacle(c,s,o){
       }
       glow(c,x,-100,w*.75,'#ff003632');
     }else if(o.type==='low'||o.type==='saw'){
-      const high=o.type==='low';
-      if(high)for(let y=-emberHeight;y<-131;y+=17)rect(c,-4,y,8,11,'#df467e');
-      hoverSaw(c,-31,{w:62,passUnder:high},high?103:55);
+      const high=o.type==='low',height=emberSawHeight(s,o,x);
+      if(high)for(let y=-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
+      hoverSaw(c,-31,{w:62,passUnder:high},height);
     }else{
       const n=Math.round(o.width/39);
       for(let i=0;i<n;i++)spike(c,-o.width/2+i*o.width/n,0,o.width/n,56);
@@ -126,7 +126,7 @@ function drawEmber(c,p,left,right,depth){
         }
       }
     }
-    for(const o of s.hazards)if(o.x>lo-450&&o.x<hi+230)emberObstacle(c,s,o);
+    for(const o of s.hazards)if(o.x>lo-450&&o.x<hi+230)emberObstacle(c,s,o,x);
   }
   for(const s of course.sections){
     if(!s.index||s.start<lo-90||s.start>hi+90)continue;

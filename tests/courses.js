@@ -115,7 +115,16 @@ for(const course of courses){
     sample.x=tick*DT*course.speed;
     return sawHeight(sample,saws[0]);
   });
-  if(!course.world)assert.ok(path.every(h=>h===saws[0].h));
+  if(!course.world){
+    assert.ok(path.every(h=>h===saws[0].h));
+    if(!course.flight)for(const high of [false,true]){
+      const o=saws.find(o=>o.moving&&o.passUnder===high);
+      assert.ok(o,course.name);
+      const heights=path.map((_,i)=>sawHeight({...sample,x:i*DT*course.speed},o));
+      assert.ok(Math.max(...heights)-Math.min(...heights)>21);
+      if(high)assert.ok(Math.min(...heights)>44+o.w/2);
+    }
+  }
   else{
     assert.ok(Math.max(...path)-Math.min(...path)>23);
     sample.x=0;

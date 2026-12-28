@@ -292,12 +292,14 @@ for(const course of courses){
     }
     continue;
   }
-  let next=2,high=true;
+  let next=2,high=true,sawIndex=0;
   course.obstacles.forEach((o,i)=>{
     if(i<next||o.type!=='spikes')return;
     const progress=i/(course.obstacles.length-1);
     const drop=course.world*6+course.slot+16*progress;
     course.obstacles[i]=high?saw(o.x+o.w/2,118-drop,30,true):saw(o.x+o.w/2,44-drop/4,25);
+    // Move one low and one overhead saw in each group of four.
+    if(!course.world)course.obstacles[i].moving=[false,true,true,false][sawIndex++%4];
     high=!high;
     next=i+(course.world===0&&progress<.55?3:2);
   });
@@ -408,7 +410,11 @@ function hitsSawSpike(p){
 // Distance is the simulation clock, so pauses and retries keep saws in sync.
 function sawHeight(p,o){
   const {world,slot,speed,end,flight}=p.course;
-  if(!world)return o.h;
+  if(!world){
+    if(!o.moving)return o.h;
+    const phase=p.x/speed*(.48+.035*slot+.14*p.x/end)+o.x/speed*.37;
+    return o.h+(o.passUnder?14:11)*Math.sin(2*Math.PI*phase);
+  }
   const seconds=p.x/speed;
   const frequency=.55+.05*((world-1)*worldSize+slot);
   // Integrate a gradual speed-up over the course. Stagger neighboring saws.
@@ -683,7 +689,7 @@ function buildEmber([name,order,reward],slot){
   const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
     speed:665+slot*11,sections:[],obstacles:[],drops:[],sawSpikes:[]};
   const targets=[];
-  let start=0;
+  let start=0,sawIndex=0;
   for(const [index,mode] of [...order].entries()){
     const difficulty=(slot+.9*index/order.length)/13;
     const tempo=[1,1.22,.92,1.32,1.03,1.28,.95][index%7];
@@ -701,6 +707,7 @@ function buildEmber([name,order,reward],slot){
         const type=k===0?'spikes':k===2||pattern===8?'orb':pattern<3?'saw':pattern===4?'low':'spikes';
         const inverted=mode==='G';
         const hazard={type,x,inverted,width:(.42+.07*difficulty)*speed};
+        if(type==='saw'||type==='low')hazard.moving=sawIndex++%2===0;
         if(type==='orb')hazard.wall=x+.32*speed;
         if(type==='spikes')targets.push({x,y:inverted?emberHeight-142:142,inverted});
         section.hazards.push(hazard);
@@ -762,6 +769,13 @@ function emberPress(p){
   }
   if(s.mode==='G'||s.mode==='R')p.buffer=.085;
 }
+// Distance from the running surface, including inverted sections.
+function emberSawHeight(s,o,x){
+  const high=o.type==='low',base=high?103:55;
+  if(!o.moving)return base;
+  const phase=(x-s.start)/s.speed*(.85+s.speed/1500)+o.x/s.speed*.37;
+  return base+(high?21:17)*Math.sin(2*Math.PI*phase);
+}
 function emberBlade(s,o){
   const {center,half}=emberBand(s,o.x);
   return center+o.side*(half-3+8*Math.sin((o.x-s.start)/80));
@@ -791,11 +805,11 @@ function stepEmber(p,held){
     for(const o of s.hazards){
       const dx=Math.abs(p.x-o.x);
       if(o.type==='low'){
-        if(dx<54&&altitude>28)p.status='dead';
+        if(dx<54&&altitude>emberSawHeight(s,o,p.x)-75)p.status='dead';
       }else if(o.type==='orb'){
         if(Math.abs(p.x-o.wall)<s.speed*.095+13&&altitude<152)p.status='dead';
       }else if(o.type==='saw'){
-        if(Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(altitude+22-55)-17))<28)p.status='dead';
+        if(Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(altitude+22-emberSawHeight(s,o,p.x))-17))<28)p.status='dead';
       }else if(dx<o.width/2+6&&altitude<49)p.status='dead';
     }
   }else{
@@ -816,4 +830,4 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
