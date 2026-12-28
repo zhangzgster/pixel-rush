@@ -233,6 +233,7 @@ for(const course of courses.filter(c=>c.flight)){
     const margin=.34-.04*index;
     for(const lane of course.world===1?[1,-1]:[1,2,-1]){
       const pattern=routePatterns[lane];
+      let sawIndex=0;
       lanes[lane]=Array.from({length:count},(_,i)=>{
         const [type,side]=pattern[(i+index)%pattern.length];
         // Shorten the intervals toward the exit without crowding the ramps.
@@ -242,18 +243,25 @@ for(const course of courses.filter(c=>c.flight)){
         const wall=routeCenter(course,index,lane,x)+side*passageHalf(course,x);
         const gap=(course.world===1?33:31)-4*progress-(side===-1&&type==='spike'?3:0);
         const tip=passageCenter(course,x,lane)+side*gap;
-        return {type,side,x,wall,tip,sawRate:8+course.world+2.5*index+2*u,w:type==='saw'?40:50,passUnder:side===1};
+        const sideways=type==='saw'&&sawIndex++%2===0;
+        const travel=sideways?19+3*course.world+2*progress:0;
+        return {type,side,x,wall,tip,travel,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
       });
     }
     return lanes;
   });
 }
+function routeSawPhase(p,o){
+  return (p.x-o.x)/p.course.speed*o.sawRate+o.x*.01;
+}
+function routeSawX(p,o){
+  return o.travel?o.x+o.travel*Math.cos(routeSawPhase(p,o)):o.x;
+}
 function routeSawY(p,o){
-  const phase=(p.x-o.x)/p.course.speed;
-  return o.tip+o.side*(o.w/2+4*Math.sin(phase*o.sawRate+o.x*.01));
+  return o.tip+o.side*(o.w/2+4*Math.sin(routeSawPhase(p,o)));
 }
 function hitsPassageObstacle(p,o){
-  const dx=Math.max(0,Math.abs(p.x-o.x)-15);
+  const dx=Math.max(0,Math.abs(p.x-routeSawX(p,o))-15);
   if(dx>=o.w/2)return false;
   const y=p.routeY+SIZE/2;
   if(o.type==='saw'){
@@ -843,4 +851,4 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawX,routeSawY};

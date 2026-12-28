@@ -1,4 +1,4 @@
-const {sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawX,routeSawY}=require('../src/engine');
 const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
@@ -196,6 +196,27 @@ for(const course of courses.filter(c=>c.flight)){
         const previous=course.passages[index-1][lane];
         assert.ok(hazards.length>previous.length);
         assert.ok(hazards.find(o=>o.type==='saw').sawRate>previous.filter(o=>o.type==='saw').at(-1).sawRate);
+      }
+      const blades=hazards.filter(o=>o.type==='saw');
+      assert.ok(blades.some(o=>o.travel)&&blades.some(o=>!o.travel));
+      assert.ok(blades.every((o,i)=>!i||o.sawRate>blades[i-1].sawRate));
+      for(const blade of blades.filter(o=>o.travel)){
+        // Sample a full cycle and check both edges outside the parked hitbox.
+        const p=freshRun(course);
+        const offsets=Array.from({length:121},(_,i)=>{
+          p.x=blade.x+course.speed*2*Math.PI*i/(120*blade.sawRate);
+          return routeSawX(p,blade)-blade.x;
+        });
+        assert.ok(Math.max(...offsets)-Math.min(...offsets)>43);
+        for(const sign of [-1,1]){
+          const atEdge={...blade,sawRate:0};
+          // Set an exact crest at the probe by shifting the anchor and player together.
+          atEdge.x=(sign===1?2:3)*Math.PI*100;
+          p.x=atEdge.x+sign*42;
+          p.routeY=routeSawY(p,atEdge)-22;
+          assert.ok(hitsPassageObstacle(p,atEdge));
+          assert.ok(!hitsPassageObstacle(p,{...atEdge,travel:0}));
+        }
       }
       patterns.add(hazards.map(o=>o.type+o.side).join(','));
       assert.ok(hazards.some(o=>o.type==='spike')&&hazards.some(o=>o.type==='saw'));

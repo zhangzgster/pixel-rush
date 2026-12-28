@@ -487,7 +487,7 @@ function drawPassages(c,p,left,right){
       c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
       const hazards=course.passages[index][lane]||[];
       for(let dx=28;dx<width;dx+=86){
-        if(hazards.some(o=>Math.abs(o.x-start-dx)<38))continue;
+        if(hazards.some(o=>Math.abs(o.x-start-dx)<38+o.travel))continue;
         const y=-routeCenter(course,index,lane,start+dx);
         const slope=routeCenter(course,index,lane,start+dx-5)-routeCenter(course,index,lane,start+dx+5);
         c.save();c.translate(dx,y);c.rotate(Math.atan2(slope,10));
@@ -498,7 +498,7 @@ function drawPassages(c,p,left,right){
         c.restore();
       }
       for(const o of hazards){
-        const dx=o.x-start;
+        const dx=routeSawX(p,o)-start;
         if(o.type==='saw'){
           hoverSaw(c,dx-o.w/2,o,routeSawY(p,o));
         }else{
