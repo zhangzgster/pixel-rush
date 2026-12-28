@@ -1,4 +1,4 @@
-const {enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
+const {sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY}=require('../src/engine');
 const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
@@ -145,6 +145,23 @@ for(const course of courses){
     assert.ok(rate>previousRate,course.name);
     assert.ok(measuredRate(course.end-4*course.speed)>rate);
     previousRate=rate;
+  }
+  if(!course.flight){
+    const slider=saws.find(o=>o.travel);
+    assert.ok(slider&&saws.some(o=>!o.travel),course.name);
+    const positions=path.map((_,i)=>sawX(course,slider,i*DT*course.speed));
+    assert.ok(Math.max(...positions)-Math.min(...positions)>50);
+    // At either extreme, a player beyond the original bounds still hits the blade.
+    for(const sign of [-1,1]){
+      const blade={...slider,x:500};
+      const x=blade.x+blade.w/2+sign*(blade.w/2+23);
+      const track={...course,obstacles:[blade],drops:[],sawSpikes:[],sawRamp:0,
+        sawRate:(2+(sign<0?.5:0)-blade.x/course.speed*.37)*course.speed/x};
+      const p=freshRun(track);
+      p.x=x-course.speed*DT;p.y=blade.h-22;p.grounded=false;
+      step(p,false);
+      assert.equal(p.status,'dead',course.name+' lateral hit');
+    }
   }
   const overhead=saws.filter(o=>o.passUnder);
   if(!course.flight){

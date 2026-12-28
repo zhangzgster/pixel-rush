@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
+const {sawX,emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
 function control(p){
   const s=emberSection(p),x=p.x,center=t=>emberBand(s,x+t*s.speed).center;
   if(s.mode==='W')return center(.05)>p.y+22?'hold':'release';
@@ -18,7 +18,11 @@ function check(){
   for(const c of courses.slice(36)){
     const blades=c.sections.flatMap(s=>s.hazards.filter(o=>['low','saw'].includes(o.type)).map(o=>({s,o})));
     assert.ok(blades.some(({o})=>o.moving)&&blades.some(({o})=>!o.moving),c.name);
+    assert.ok(blades.some(({o})=>o.travel));
     for(const {s,o} of blades){
+      const xs=Array.from({length:121},(_,i)=>sawX(s,o,o.x-s.speed*i/120));
+      const sweep=Math.max(...xs)-Math.min(...xs);
+      assert.ok(o.travel?sweep>83:sweep===0);
       const heights=Array.from({length:121},(_,i)=>emberSawHeight(s,o,o.x-s.speed*i/120));
       const travel=Math.max(...heights)-Math.min(...heights);
       assert.ok(o.moving?travel>33:travel===0);

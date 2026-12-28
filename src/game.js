@@ -554,7 +554,7 @@ function drawCourse(c,left,right,depth){
   if(!run.course.flight&&!run.visited)secretRing(c,run,run.course.ringX-run.x,-138);
   let start=left;
   for(const o of run.course.obstacles){
-    const x=o.x-run.x;
+    const x=sawX(run.course,o,run.x)-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
     if(o.type==='popSpike'){

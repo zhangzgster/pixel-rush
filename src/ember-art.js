@@ -61,7 +61,7 @@ function emberObstacle(c,s,o,x){
       for(let i=-1;i<=1;i++)spike(c,i*24-12,0,24,27);
     }
   }else{
-    c.translate(o.x,o.inverted?-emberHeight:0);if(o.inverted)c.scale(1,-1);
+    c.translate(sawX(s,o,x),o.inverted?-emberHeight:0);if(o.inverted)c.scale(1,-1);
     if(o.type==='orb'){
       if(o.chained){
         for(let i=1;i<12;i++){

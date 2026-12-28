@@ -651,6 +651,8 @@ function trapTiming(course,progress){
   return {hidden,trigger:.62-.23*progress+(hidden?.1:0)};
 }
 for(const course of courses){
+  course.sawRate=.58+.05*course.id;
+  course.sawRamp=.28;
   if(course.flight){
     const count=7*worlds[course.world].factor;
     for(let i=0;i<count;i++){
@@ -666,7 +668,10 @@ for(const course of courses){
     const drop=course.world*6+course.slot+16*progress;
     course.obstacles[i]=high?saw(o.x+o.w/2,118-drop,30,true):saw(o.x+o.w/2,44-drop/4,25);
     // Move one low and one overhead saw in each group of four.
-    if(!course.world)course.obstacles[i].moving=[false,true,true,false][sawIndex++%4];
+    const blade=course.obstacles[i];
+    blade.moving=course.world>0||sawIndex%4===1||sawIndex%4===2;
+    if(blade.moving&&sawIndex%3===1)blade.travel=26+3*course.world;
+    sawIndex++;
     high=!high;
     next=i+(course.world===0&&progress<.55?3:2);
   });
@@ -775,18 +780,21 @@ function hitsSawSpike(p){
 }
 
 // Distance is the simulation clock, so pauses and retries keep saws in sync.
+function sawPhase(track,o,x){
+  const start=track.start||0,elapsed=(x-start)/track.speed;
+  const progress=(x-start)/(track.end-start);
+  // Integrate a linear increase in cycles per second without phase jumps.
+  return 2*Math.PI*(elapsed*(track.sawRate+track.sawRamp*progress)+o.x/track.speed*.37);
+}
+function sawX(track,o,x){
+  return o.travel?o.x+o.travel*Math.cos(sawPhase(track,o,x)):o.x;
+}
 function sawHeight(p,o){
-  const {world,slot,speed,end,flight}=p.course;
-  if(!world){
-    if(!o.moving)return o.h;
-    const phase=p.x/speed*(.48+.035*slot+.14*p.x/end)+o.x/speed*.37;
-    return o.h+(o.passUnder?14:11)*Math.sin(2*Math.PI*phase);
-  }
-  const seconds=p.x/speed;
-  const frequency=.55+.05*((world-1)*worldSize+slot);
-  // Integrate a gradual speed-up over the course. Stagger neighboring saws.
-  const cycles=seconds*(frequency+.1*p.x/end)+o.x/speed*.37;
-  const wave=.5+.5*Math.sin(2*Math.PI*cycles);
+  const {world,flight}=p.course;
+  if(!world&&!o.moving)return o.h;
+  const sine=Math.sin(sawPhase(p.course,o,p.x));
+  if(!world)return o.h+(o.passUnder?14:11)*sine;
+  const wave=.5+.5*sine;
   if(flight)return Math.max(66,o.h-12)+24*wave;
   if(o.passUnder)return Math.max(78,o.h-12)+36*wave;
   return Math.max(26,o.h-12)+28*wave;
@@ -794,7 +802,7 @@ function sawHeight(p,o){
 
 function hitsSaw(p,o){
   // Distance from the axle to the nearest point of the player's hitbox.
-  const dx=Math.max(0,Math.abs(p.x-o.x-o.w/2)-16);
+  const dx=Math.max(0,Math.abs(p.x-sawX(p.course,o,p.x)-o.w/2)-16);
   const dy=Math.max(0,Math.abs(p.y+SIZE/2-sawHeight(p,o))-SIZE/2+3);
   return dx*dx+dy*dy<(o.w/2-3)**2;
 }
@@ -991,8 +999,8 @@ function checkGround(p,prev){
   const {obstacles}=p.course;
   const left=p.x-16,right=p.x+16;
   let floor=0;
-  while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w<left) p.head++;
-  for(let i=p.head;i<obstacles.length&&obstacles[i].x<right;i++){
+  while(p.head<obstacles.length&&obstacles[p.head].x+obstacles[p.head].w+(obstacles[p.head].travel||0)<left) p.head++;
+  for(let i=p.head;i<obstacles.length&&obstacles[i].x-(obstacles[i].travel||0)<right;i++){
     const o=obstacles[i];
     if(o.type==='saw'){
       if(hitsSaw(p,o))p.status='dead';
@@ -1061,7 +1069,9 @@ function buildEmber([name,order,reward],slot){
     const difficulty=(slot+.9*index/order.length)/13;
     const tempo=[1,1.22,.92,1.32,1.03,1.28,.95][index%7];
     const speed=Math.round(course.speed*tempo);
-    const section={index,mode,start,speed,tempo,sign:(index+slot)%2?-1:1,
+    const section={index,mode,start,speed,tempo,
+      sawRate:2.38+.05*slot+.6*index/order.length,sawRamp:.3/order.length,
+      sign:(index+slot)%2?-1:1,
       rate:(mode==='W'?5.2:3.4)+difficulty*1.35+.15*(index%3),
       half:95-27*difficulty+(mode==='U'?15:mode==='W'?10:0),hazards:[]};
     const ground=mode==='R'||mode==='G';
@@ -1074,7 +1084,11 @@ function buildEmber([name,order,reward],slot){
         const type=k===0?'spikes':k===2||pattern===8?'orb':pattern<3?'saw':pattern===4?'low':'spikes';
         const inverted=mode==='G';
         const hazard={type,x,inverted,width:(.42+.07*difficulty)*speed};
-        if(type==='saw'||type==='low')hazard.moving=sawIndex++%2===0;
+        if(type==='saw'||type==='low'){
+          hazard.moving=sawIndex%2===0;
+          if(sawIndex%4===0)hazard.travel=42;
+          sawIndex++;
+        }
         if(type==='orb')hazard.wall=x+.32*speed;
         if(type==='spikes')targets.push({x,y:inverted?emberHeight-142:142,inverted});
         section.hazards.push(hazard);
@@ -1140,8 +1154,7 @@ function emberPress(p){
 function emberSawHeight(s,o,x){
   const high=o.type==='low',base=high?103:55;
   if(!o.moving)return base;
-  const phase=(x-s.start)/s.speed*(.85+s.speed/1500)+o.x/s.speed*.37;
-  return base+(high?21:17)*Math.sin(2*Math.PI*phase);
+  return base+(high?21:17)*Math.sin(sawPhase(s,o,x));
 }
 function emberBlade(s,o){
   const {center,half}=emberBand(s,o.x);
@@ -1170,7 +1183,7 @@ function stepEmber(p,held){
     }else p.angle+=sign*DT*8.65;
     if(!p.visited&&(held||p.ringQueued)&&insideRing(p))enterVault(p);
     for(const o of s.hazards){
-      const dx=Math.abs(p.x-o.x);
+      const dx=Math.abs(p.x-sawX(s,o,p.x));
       if(o.type==='low'){
         if(dx<54&&altitude>emberSawHeight(s,o,p.x)-75)p.status='dead';
       }else if(o.type==='orb'){
@@ -1197,7 +1210,7 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
+if(typeof module!=='undefined')module.exports={sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawY};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -2188,7 +2201,7 @@ function emberObstacle(c,s,o,x){
       for(let i=-1;i<=1;i++)spike(c,i*24-12,0,24,27);
     }
   }else{
-    c.translate(o.x,o.inverted?-emberHeight:0);if(o.inverted)c.scale(1,-1);
+    c.translate(sawX(s,o,x),o.inverted?-emberHeight:0);if(o.inverted)c.scale(1,-1);
     if(o.type==='orb'){
       if(o.chained){
         for(let i=1;i<12;i++){
@@ -3482,7 +3495,7 @@ function drawCourse(c,left,right,depth){
   if(!run.course.flight&&!run.visited)secretRing(c,run,run.course.ringX-run.x,-138);
   let start=left;
   for(const o of run.course.obstacles){
-    const x=o.x-run.x;
+    const x=sawX(run.course,o,run.x)-run.x;
     if(o.type==='pad'&&o.padX-run.x<right+30&&o.padX-run.x>left-30)launchPad(c,o.padX-run.x);
     if(x+o.w<left||x>right)continue;
     if(o.type==='popSpike'){
