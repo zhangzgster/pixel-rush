@@ -363,8 +363,31 @@ for(const course of courses){
   }
 }
 
+// Insert extra jumps between beats without moving a pad away from its spikes
+// or putting a wall in the landing area around a vault.
+function placeRunOrbs(course){
+  const {speed,obstacles,world,slot}=course;
+  const count=world===1?2+Math.floor(slot/4):4+Math.floor(slot/3);
+  const spacing=obstacles.length/(count+1);
+  course.orbs=[];
+  for(let i=1;i<=count;i++){
+    let index=Math.round(i*spacing);
+    if(obstacles[index-1].x<course.ringX&&obstacles[index].x>course.ringX)index++;
+    const prev=obstacles[index-1],next=obstacles[index];
+    const x=prev.x+prev.w/2+1.14*speed;
+    const shift=Math.max(0,x+1.55*speed-(next.x+next.w/2));
+    course.orbs.push({type:'orb',x,wall:x+.32*speed,wallWidth:.19*speed*3/4});
+    if(next.x<course.ringX)course.ringX+=shift;
+    for(const o of obstacles.slice(index)){
+      o.x+=shift;
+      if(o.type==='pad')o.padX+=shift;
+    }
+    course.end+=shift;
+  }
+}
 for(const course of courses){
   placeSecret(course);
+  if(course.world&&!course.flight)placeRunOrbs(course);
   if(course.flight){
     // Stay in free flight, outside the fork approach and vault rewind.
     const flightPoint=seconds=>{
@@ -632,7 +655,7 @@ function press(p){
       p.routeV+=180*Math.max(0,Math.min(1.5,1-altitude/14));
     }
     p.boost=.13;
-  }else p.buffer=.12;
+  }else if(!queueOrb(p,p.course.orbs,p.course.speed))p.buffer=.12;
 }
 function fly(p){
   const rate=tapRate(p);
@@ -682,6 +705,7 @@ function useSecondLife(p){
   Object.assign(p,checkpoint,{shield:false,lifeUsed:true,status:'running',readyTicks:Math.round(1/DT),
     vy:0,grounded:!p.course.flight,grace:0,buffer:0,spinning:false,jumped:false,landed:false,
     lane:0,charge:100,boost:0,lift:0,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
+  p.orb=p.queuedOrb=null;p.orbFlash=p.orbBlendTicks=0;
   p.routes.length=p.fork;
   p.checkpoints.length=0;
 }
@@ -707,6 +731,31 @@ function step(p,held){
   if(p.spawnShield&&!p.shield&&!p.lifeUsed&&touches(powers.shield))p.shield=true;
   for(const coin of levelCoins)if(touches(coin))p.levelPickups.add(coin);
 }
+function queueOrb(p,hazards,speed){
+  if(!hazards||p.grounded)return false;
+  const orb=hazards.find(o=>o.type==='orb'&&o!==p.orb&&
+    o.x-p.x<=speed*.16&&p.x-o.x<=speed*.12);
+  if(!orb)return false;
+  p.queuedOrb=orb;
+  return true;
+}
+function advanceJump(p,speed,sign){
+  const orb=p.queuedOrb;
+  if(orb&&p.x>=orb.x){
+    p.queuedOrb=null;
+    const altitude=sign===1?p.y:emberHeight-SIZE-p.y;
+    if(!p.grounded&&Math.abs(altitude-116)<90){
+      // Blend a late press back onto the same arc before the next wall.
+      const lag=Math.max(0,(p.x-orb.x)/speed-DT);
+      p.orbBlendTicks=9;
+      p.orbCatchup=(116+570*lag-920*lag*lag-altitude)/p.orbBlendTicks;
+      p.vy=sign*(570-1840*lag);
+      p.orb=orb;p.orbFlash=.16;p.buffer=0;
+    }
+  }
+  p.vy-=sign*1840*DT;p.y+=p.vy*DT;
+  if(p.orbBlendTicks>0){p.y+=sign*p.orbCatchup;p.orbBlendTicks--}
+}
 function runGround(p,held){
   const {speed,obstacles,end}=p.course;
   p.jumped=p.landed=false;
@@ -720,8 +769,9 @@ function runGround(p,held){
   p.grace-=DT;
   const prev=p.y;
   p.x+=speed*DT;
-  p.vy-=1840*DT;
-  p.y+=p.vy*DT;
+  p.orbFlash=Math.max(0,(p.orbFlash||0)-DT);
+  advanceJump(p,speed,1);
+  if(p.course.orbs?.some(o=>Math.abs(p.x-o.wall)<o.wallWidth/2+13&&p.y<152))p.status='dead';
   const floor=checkGround(p,prev);
   if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
@@ -927,12 +977,7 @@ function enterSection(p,index){
 function emberPress(p){
   const s=emberSection(p);
   if(s.mode==='U'){p.vy=310;p.boost=.13;return}
-  if(!p.grounded){
-    // Buffer one press for one orb, even if the button is released early.
-    const orb=s.hazards.find(o=>o.type==='orb'&&o!==p.orb&&
-      o.x-p.x<=s.speed*.16&&p.x-o.x<=s.speed*.12);
-    if(orb){p.queuedOrb=orb;return}
-  }
+  if(queueOrb(p,s.hazards,s.speed))return;
   if(emberRunner(s.mode))p.buffer=.085;
 }
 // Distance from the running surface, including inverted sections.
@@ -960,21 +1005,8 @@ function stepEmber(p,held){
     if(p.grounded&&(p.buffer>0||held)){
       p.vy=sign*668;p.jumped=true;p.grounded=false;p.buffer=0;
     }
-    const orb=p.queuedOrb;
-    if(orb&&p.x>=orb.x){
-      p.queuedOrb=null;
-      const altitude=sign===1?p.y:emberHeight-SIZE-p.y;
-      if(!p.grounded&&Math.abs(altitude-116)<90){
-        // Blend a late press back onto the same arc before the next wall.
-        const lag=Math.max(0,(p.x-orb.x)/s.speed-DT);
-        p.orbBlendTicks=9;
-        p.orbCatchup=(116+570*lag-920*lag*lag-altitude)/p.orbBlendTicks;
-        p.vy=sign*(570-1840*lag);
-        p.orb=orb;p.orbFlash=.16;p.buffer=0;
-      }
-    }
-    p.buffer-=DT;p.vy-=sign*1840*DT;p.y+=p.vy*DT;
-    if(p.orbBlendTicks>0){p.y+=sign*p.orbCatchup;p.orbBlendTicks--}
+    p.buffer-=DT;
+    advanceJump(p,s.speed,sign);
     let altitude=sign===1?p.y:emberHeight-SIZE-p.y;
     if(altitude<=0){
       p.landed=!p.grounded;p.grounded=true;p.vy=p.angle=0;

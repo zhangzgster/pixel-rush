@@ -183,6 +183,7 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
+  if(run.course.orbs)world.setAttribute('aria-label',world.getAttribute('aria-label')+'. Jump at pink arrows and tap again at the orb.');
   if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode. In Twin, one tap jumps both runners.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
@@ -244,6 +245,9 @@ function progress(){
   }else if(!run.visited&&run.x<run.course.ringX+run.course.speed*.12&&run.course.ringX-run.x<run.course.speed*run.course.revealTime){
     $('#hint').hidden=false;
     $('#hint').textContent='Tap at the gold ring to enter';
+  }else if(run.course.orbs?.some(o=>o.x-run.x<run.course.speed*1.1&&run.x-o.x<run.course.speed*.12)){
+    $('#hint').hidden=false;
+    $('#hint').textContent='Jump at the arrows · Tap again at pink';
   }else if(run.visited||run.x>run.course.ringX||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
@@ -428,8 +432,8 @@ function update(){
     step(run,held);
     if(run.orb&&run.orb!==oldOrb){
       effect('tap');burst(run.x,run.y+22,20,['#ff7dff','white'],.4);
-      const s=emberSection(run);
-      if(s.mode==='D')burst(run.x,s.height-run.y-22,20,['#ff7dff','white'],.4);
+      const s=run.inTwin||run.course.sections?emberSection(run):null;
+      if(s?.mode==='D')burst(run.x,s.height-run.y-22,20,['#ff7dff','white'],.4);
     }
     if(run.section!==oldSection||run.inTwin!==wasTwin){
       if(run.inTwin){
@@ -570,7 +574,10 @@ function drawRunner(c){
   }
   if(run.course.flight&&!run.inTwin)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
   if(run.course.sections||run.inTwin)emberSprite(c,run);
-  else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+  else{
+    if(run.orbFlash)glow(c,0,-run.y-SIZE/2,70,'#ff56eeaa');
+    sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+  }
   if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
 }
 function track(c){
@@ -635,6 +642,14 @@ function drawCourse(c,left,right,depth){
     if(x+s.w/2<left)continue;
     if(x-s.w/2>right)break;
     spike(c,x-s.w/2,0,s.w,s.h);
+  }
+  if(run.course.orbs){
+    c.save();c.translate(-run.x,0);
+    for(const orb of run.course.orbs){
+      if(orb.wall-run.x>left-100&&orb.x-run.x<right+run.course.speed*.36+40)
+        emberObstacle(c,run.course,orb,run.x);
+    }
+    c.restore();
   }
   const finish=run.course.end-run.x;
   if(run.course.twin&&finish<right+90)emberPortal(c,finish,-emberHeight/2,run.course.twin);

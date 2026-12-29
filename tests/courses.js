@@ -32,11 +32,19 @@ for(const c of courses){
     assert.equal(activated.size,orbs.length,c.name);
   }
 }
-function play(course,offset,skip=false) {
+function tapRunOrb(p,lead=0){
+  if(p.course.orbs?.some(o=>{
+    const until=(o.x-p.x)/p.course.speed;
+    const target=p.grounded?.36:lead;
+    return until<=target&&until>target-DT;
+  }))press(p);
+}
+function play(course,offset,skip=false,lead=0) {
   const p=freshRun(course);
   let index=0;
   while(p.status==='running'){
     if(p.inTwin){playTwin(p);continue}
+    if(!skip)tapRunOrb(p,lead);
     const obstacle=course.obstacles[index];
     const delta=typeof offset==='function'?offset(index):offset;
     if(!skip && obstacle && p.x>=obstacle.x+obstacle.w/2-course.speed*((obstacle.type==='block'?.505:.36)+delta)){
@@ -51,6 +59,10 @@ assert.equal(allCourses.length,49);
 for(const course of courses.filter(c=>!c.flight)) {
   assert.ok(course.obstacles.every(o=>o.w>0&&Number.isFinite(o.h)));
 
+  if(course.world){
+    assert.ok(course.orbs.length>=2);
+    for(const lead of [.15,-.11])assert.equal(play(course,0,false,lead).status,'won',course.name+' orb lead '+lead);
+  }
   const traps=course.obstacles.filter(o=>o.type==='popSpike');
   assert.ok(traps.length>=2,course.name);
   for(const [i,trap] of traps.entries()){
@@ -496,6 +508,7 @@ for(const course of courses){
       const seekRing=!p.visited&&forkAhead(p)&&p.fork===course.world;
       if(seekRing?p.x>=course.ringX:p.flightTicks%15===0)press(p);
     }else{
+      tapRunOrb(p);
       const o=course.obstacles[index];
       if(!p.visited&&p.x>=course.ringX)press(p);
       else if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
@@ -565,6 +578,7 @@ for(const course of courses){
       if(course.flight){
         if(p.flightTicks%15===0)press(p);
       }else{
+        tapRunOrb(p);
         const o=course.obstacles[index];
         if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
           if(!o.passUnder&&!['ceiling','pad'].includes(o.type))press(p);

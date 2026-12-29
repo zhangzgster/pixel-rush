@@ -20,6 +20,8 @@ Open **Worlds** next to Shop to start any of the four worlds. Each starts with l
 
 The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto white launch pads to clear extra-wide spike rows. Void Core pads launch about 32% higher than Prism Drift pads. Stay low beneath hanging spikes.
 
+In the regular running sections of Worlds 2 and 3, jump at the pink arrows and tap again at the orb to clear the tall spikes. World 2 has 2–4 of these jumps per course and World 3 has 4–7.
+
 Every level in Worlds 2 and 3 ends with a Twin portal, including the flight levels. Tap once to jump both runners together. Tap again at a pink orb on either rail to boost both runners over the spiked wall.
 
 ## World 4 · Ember Circuit
