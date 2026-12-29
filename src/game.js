@@ -175,7 +175,7 @@ function start(id=level){
     ?(touch?'Tap rapidly to fly · Don’t hold':'Click or press Space rapidly · Don’t hold')
     :(touch?'Tap to jump · Follow saw arrows':'Space or click to jump · Follow saw arrows');
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto white pads to launch';
-  if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
+  if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'White pads launch higher · Dodge spikes';
   if(run.course.flight&&!run.course.world){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between the saws and ceiling spikes');
@@ -214,10 +214,10 @@ function progress(){
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
   if(run.course.sections){
     const s=emberSection(run),[name,color,how]=emberModes[s.mode];
-    const ring=!run.visited&&Math.abs(run.course.ringX-run.x)<s.speed*run.course.revealTime;
+    const ring=!run.visited&&run.x<run.course.ringX+s.speed*.12&&run.course.ringX-run.x<s.speed*run.course.revealTime;
     const next=run.course.sections[s.index+1];
     const approaching=next&&s.end-run.x<s.speed*.72;
-    const hint=ring?'Hold jump for the gold vault':approaching?
+    const hint=ring?'Tap at the gold ring to enter':approaching?
       'Next · '+emberModes[next.mode][0]+' · '+next.tempo.toFixed(2)+'×':name+' · '+how;
     if($('#hint').textContent!==hint){
       $('#hint').textContent=hint;
@@ -226,7 +226,8 @@ function progress(){
   }else if(run.course.flight){
     const steering=forkAhead(run);
     const name=run.lane===2?'Middle':run.lane===1?'Sky':'Underground';
-    const hint=steering?'Fly into a gap · Tap to rise, release to drop':
+    const nearVault=steering&&!run.visited&&run.fork===run.course.world;
+    const hint=nearVault?'Drop low · Tap at gold to enter':steering?'Fly into a gap · Tap to rise, release to drop':
       run.lane?name+' · Keep tapping to fly':run.flightHint;
     if($('#hint').textContent!==hint)$('#hint').textContent=hint;
     const amount=Math.ceil(run.charge);
@@ -236,10 +237,10 @@ function progress(){
     $('#tapTarget').textContent=steering?'Steer':(amount<30?'LOW! ':'')+tapRate(run)+' taps/sec';
     $('#flightTime').textContent=Math.ceil((run.course.end-run.x)/run.course.speed)+'s';
     $('#tapCount').textContent=run.taps+' taps';
-  }else if(run.course.airRing&&!run.visited&&run.x<run.course.ringX+run.course.ringRadius+10&&run.course.ringX-run.x<run.course.speed*run.course.revealTime){
+  }else if(!run.visited&&run.x<run.course.ringX+run.course.speed*.12&&run.course.ringX-run.x<run.course.speed*run.course.revealTime){
     $('#hint').hidden=false;
-    $('#hint').textContent='Hold jump or tap again for the vault';
-  }else if(run.visited||run.x/run.course.speed>3.3)$('#hint').hidden=true;
+    $('#hint').textContent='Tap at the gold ring to enter';
+  }else if(run.visited||run.x>run.course.ringX||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
 function closeModal(){
@@ -575,7 +576,7 @@ function track(c){
   c.restore();
 }
 function drawCourse(c,left,right,depth){
-  if(!run.course.flight&&!run.visited)secretRing(c,run,run.course.ringX-run.x,-138);
+  if(!run.course.flight&&!run.visited)secretRing(c,run,run.course.ringX-run.x,-run.course.ringY);
   let start=left;
   for(const o of run.course.obstacles){
     const x=sawX(run.course,o,run.x)-run.x;

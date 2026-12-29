@@ -477,7 +477,12 @@ function drawPassages(c,p,left,right){
       rect(c,-4,y,4,h,'#ff567a');
       for(let k=4;k<h-5;k+=13)rect(c,-4,y+k,8,4,'#fff1c9');
     }
-    if(!p.visited&&!entered&&start===course.ringX)secretRing(c,p,0,-passageCenter(course,start,secretLane));
+    if(!p.visited&&!entered&&index===course.world){
+      const dx=course.ringX-start,ledge=course.ringY-course.ringRadius*1.15;
+      rect(c,dx-44,-ledge,88,ledge-low,'#241340');
+      rect(c,dx-44,-ledge,88,4,'#ffcf60');
+      secretRing(c,p,dx,-course.ringY);
+    }
     lanes.forEach(lane=>{
       const color=lane===1?'#44fff0':lane===2?'#ffdf5e':'#ff73ec';
       const a=passageCenter(course,start,lane),b=passageCenter(course,end,lane);
@@ -489,7 +494,7 @@ function drawPassages(c,p,left,right){
       // Draw just the exit ramp. Entry is controlled by actual altitude.
       {
         const edge=width,distance=.5*course.speed,y=b,r=tail;
-        const junction=course.world?(passageRoof(course,start+edge+distance)+98)/2:218;
+        const junction=(flightCeiling(course,start+edge+distance)+98)/2;
         const ramp=new Path2D();
         for(let i=0;i<=24;i++){
           const dx=distance*i/24;

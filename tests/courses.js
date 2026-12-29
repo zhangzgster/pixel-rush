@@ -1,4 +1,4 @@
-const {hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
+const {hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
 const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
@@ -415,26 +415,31 @@ for(const c of courses.filter(c=>c.flight)){
   }
 }
 
-// Sky Surge: allow a second tap on the way up or a held jump.
-// A single short jump still lets the player skip the vault.
-for(const input of ['second tap','hold','skip']){
-  const p=freshRun(courses[9]);
-  for(let tick=0;tick<9*120&&!p.room;tick++){
-    if([191,304,511,666,773,877,982].includes(tick))press(p);
-    if(input==='second tap'&&tick===1004){
-      press(p);
-      assert.equal(p.room,null);
-    }
-    step(p,input==='hold'&&tick>=982);
-  }
-  assert.equal(p.status,'running');
-  assert.equal(!!p.room,input!=='skip',input);
-  assert.equal(p.levelPickups.size,1);
-  if(p.room){
-    leaveVault(p);
-    while(p.x<9.7*p.course.speed&&p.status==='running')step(p,false);
-    assert.equal(p.status,'running');
-    assert.equal(p.room,null);
+// Ground vaults allow a full second to react even after a late entry.
+for(const c of courses.filter(c=>!c.flight)){
+  const next=c.obstacles.find(o=>o.x>c.ringX);
+  assert.ok((next.padX??next.x)-(next.travel||0)-c.ringX>=1.12*c.speed,c.name);
+  assert.equal(c.ringY,c.ringRadius*1.15);
+  const p=freshRun(c);
+  p.x=c.ringX+.11*c.speed;
+  press(p);assert.ok(p.room,c.name);leaveVault(p);
+  for(let i=0;i<120;i++)step(p,false);
+  assert.ok(p.grounded&&!p.room&&p.status==='running',c.name);
+  if(!c.world)continue;
+  const pads=c.obstacles.filter(o=>o.type==='pad');
+  assert.ok(pads.length,c.name);
+  if(c.world===2)assert.ok(c.obstacles.some(o=>o.type==='ceiling'));
+  for(const pad of pads){
+    const launch=freshRun(c);
+    launch.head=c.obstacles.indexOf(pad);
+    launch.x=pad.padX-c.speed*DT/2;
+    let apex=0;
+    do{
+      step(launch,false);
+      apex=Math.max(apex,launch.y);
+      assert.equal(launch.status,'running',c.name);
+    }while(!launch.grounded);
+    assert.ok(c.world===2?apex>310:apex>230&&apex<240,c.name);
   }
 }
 
@@ -460,11 +465,10 @@ for(const course of courses){
     }
     if(course.flight){
       const seekRing=!p.visited&&forkAhead(p)&&p.fork===course.world;
-      if(p.flightTicks%(seekRing?35:15)===0)press(p);
+      if(seekRing?p.x>=course.ringX:p.flightTicks%15===0)press(p);
     }else{
       const o=course.obstacles[index];
-      if(!p.visited&&course.airRing&&p.x>=course.ringX)press(p);
-      else if(!p.visited&&!course.airRing&&course.ringX-p.x<course.speed*.36)press(p);
+      if(!p.visited&&p.x>=course.ringX)press(p);
       else if(o&&p.x>=o.x+o.w/2-course.speed*(o.type==='block'?.505:.36)){
         if(!o.passUnder&&!['ceiling','pad'].includes(o.type))press(p);
         index++;
@@ -517,21 +521,9 @@ for(const course of courses){
     assert.equal(trap.collected.size,0);
     assert.equal(trap.status,'running');
   }
-  if(course.airRing){
-    retry.grounded=false;
-    retry.x=course.ringX+course.ringRadius+12;
-    retry.y=138-22;
-    press(retry);
-    assert.equal(retry.room,null);
-    retry.x=course.ringX;
-    retry.y+=course.ringRadius+2;
-    press(retry);
-    assert.equal(retry.room,null);
-  }else if(course.flight){
-    retry.fork=course.world;
-    retry.y=passageCenter(course,course.ringX,secretLane)-22+course.ringRadius+1;
-    assert.notEqual(openingAt(retry),secretLane);
-  }
+  const above=freshRun(course);
+  above.x=course.ringX;above.grounded=false;above.y=120;
+  press(above);assert.equal(above.room,null);
 }
 
 // Stop jumping after getting the bubble. Recover, then finish on the second life.

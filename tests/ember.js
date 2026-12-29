@@ -22,6 +22,10 @@ function check(){
       if(i)assert.ok(s.speed>c.sections[i-1].speed,c.name);
       assert.equal(s.tempo,s.speed/c.speed);
     }
+    const vaultRun=c.sections.find(s=>s.start<=c.ringX&&s.end>c.ringX);
+    assert.equal(vaultRun.mode,'R');
+    assert.ok(vaultRun.end-c.ringX>vaultRun.speed*1.4);
+    assert.ok(vaultRun.hazards.every(o=>o.x<c.ringX));
     const blades=c.sections.flatMap(s=>s.hazards.filter(o=>['low','saw'].includes(o.type)).map(o=>({s,o})));
     assert.ok(blades.some(({o})=>o.moving)&&blades.some(({o})=>!o.moving),c.name);
     assert.ok(blades.some(({o})=>o.travel));

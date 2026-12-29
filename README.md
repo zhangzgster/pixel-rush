@@ -18,7 +18,7 @@ Open **Worlds** next to Shop to start any of the four worlds. Each starts with l
 | Prism Drift | 12 | 2× | 0.625 seconds |
 | Void Core | 12 | 6× | 0.208 seconds |
 
-The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto the white launch pads in Prism Drift to clear extra-wide spike rows. In Void Core, release jump and stay low beneath hanging spikes.
+The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto white launch pads to clear extra-wide spike rows. Void Core pads launch about 32% higher than Prism Drift pads. Stay low beneath hanging spikes.
 
 ## World 4 · Ember Circuit
 
@@ -83,7 +83,7 @@ The cyan **shield bubble** gives you two lives. After a crash, you rewind to a r
 
 ## Secret vaults
 
-Jump through a gold ring near the start of the first three levels. From level 4 on, look above obstacles and hold jump through the ring or tap again while rising toward it. A short single tap skips the vault. Rings get smaller and appear later as you progress. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in Worlds 3 and 4. If time runs out or you hit a spike or saw, you immediately return to the level and lose every coin from this visit, including the Void Guardian bonus. Coins already in your wallet are safe. Choose Save & return or press Enter before the timer reaches zero to keep your coins. You resume the jump where you left it. In flight you get another approach to choose your route. Normal vaults hold 15, 25, 35 and 45 coins across the four worlds. Each flight has one hidden ring between routes, with 12, 20 and 28 coins respectively. Owning Void Guardian doubles pickups and level payouts.
+Look for a gold ring on the ground. Tap or press jump at the ring to enter, or pass it to skip the vault. In flight, stop tapping as you approach the vault fork, then tap at the gold ring on the lower ledge. Every exit gives you clear space before the next obstacle. The level pauses inside the vault. Tap or drag, click, or use WASD or arrow keys to move. Dodge pink spikes and moving saws. Saws speed up with each level, and later vaults add extra traps. You have 15 seconds in World 1, 12 in World 2 and 10 in Worlds 3 and 4. If time runs out or you hit a spike or saw, you immediately return to the level and lose every coin from this visit, including the Void Guardian bonus. Coins already in your wallet are safe. Choose Save & return or press Enter before the timer reaches zero to keep your coins. You return to the ground at the ring. In flight you get another approach to choose your route. Normal vaults hold 15, 25, 35 and 45 coins across the four worlds. Each flight has one hidden ring on a ledge, with 12, 20 and 28 coins respectively. Owning Void Guardian doubles pickups and level payouts.
 
 ## Rapid-tap finales
 

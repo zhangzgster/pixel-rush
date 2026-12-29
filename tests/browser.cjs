@@ -40,6 +40,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        }
        let j=0;
        for(let i=0;i<30000&&!modal.open;i++){
+         if(run.course.flight&&i%120===0)render();
          const o=run.course.obstacles[j];
          if(run.course.flight?i%15===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){
            if(!o||!['ceiling','pad'].includes(o.type)&&!o.passUnder)for(const key of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(key,{code:'Space'}));
@@ -512,7 +513,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        const {run,update,render,modal}=window.gameTest;
        const jump=()=>{for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}))};
        for(let i=0;i<5000&&!modal.open;i++){
-         if(!run.visited&&run.course.ringX-run.x<run.course.speed*.36)jump();
+         if(!run.visited&&run.x>=run.course.ringX)jump();
          if(run.room){window.gameTest.sweepVault();break}
          update();
        }
@@ -529,7 +530,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      for(let i=0;i<10000&&!modal.open;i++){
        if(run.room)window.gameTest.sweepVault();
        const tick=run.flightTicks;
-       if(tick%(!run.visited&&tick>=576&&tick<720?35:15)===0){
+       if(!run.visited&&tick>=576&&tick<720?run.x>=run.course.ringX:tick%15===0){
          for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));
        }
        update();

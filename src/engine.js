@@ -61,7 +61,7 @@ for(let world=1;world<worlds.length;world++){
     }else{
       // Seeded groups alternate short chains, pits and elevated landings.
       // Preserve a longer landing beat before and after raised blocks.
-      let seed=id*971+37,time=1.8;
+      let seed=id*971+37,time=1.8,specialIndex=0;
       const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       const count=base.obstacles.length*factor;
       for(let i=0;i<count;i++){
@@ -71,13 +71,13 @@ for(let world=1;world<worlds.length;world++){
         const last=course.obstacles[i-1];
         const beat=.79+(.44-.12*world)*(1-slot/12)*(1-progress)+random()*.115;
         const special=i===0||(i<count-1&&i%(6-slot%3)===1+slot%3&&i>2);
-        const pad=world===1&&special;
+        const pad=special&&(world===1||specialIndex++%2===1);
         if(i)time+=Math.max(beat,last.type==='block'?1.14:block?.97:0,
-          last.type==='pad'||pad?1.13:0);
+          last.type==='pad'||pad?(world===2?1.25:1.13):0);
         if(special){
           if(pad){
-            const n=Math.ceil(speed*.72/38),w=n*38;
-            course.obstacles.push({type:'pad',padX:(time-.51)*speed,x:time*speed-w/2,w,n,h:40});
+            const n=Math.ceil(speed*(world===2?.87:.72)/38),w=n*38;
+            course.obstacles.push({type:'pad',padX:(time-(world===2?.585:.51))*speed,x:time*speed-w/2,w,n,h:40});
           }else{
             const w=speed*(.32+.15*progress);
             course.obstacles.push({type:'ceiling',x:time*speed-w/2,w,h:72});
@@ -100,7 +100,6 @@ for(let world=1;world<worlds.length;world++){
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
 }
-const secretLane=3;
 const vaultWidth=640,vaultHeight=460;
 function placeSecret(course){
   const difficulty=course.id/35;
@@ -126,28 +125,33 @@ function placeSecret(course){
       course.pickups.push(vaultPoint(radius,angle));
     }
   });
-  if(course.sections){course.airRing=true;return}
+  course.ringY=course.ringRadius*1.15;
+  if(course.sections)return;
   if(course.flight){
-    course.ringX=forks[course.world]*course.speed;
+    course.ringX=(forks[course.world]-.12)*course.speed;
+    course.ringY=passageCenter(course,course.ringX,-1);
     return;
   }
-  course.airRing=course.id>=3;
-  if(course.airRing){
-    // Use the apex of a required jump, never a platform, launch pad or ceiling.
-    const jumps=course.obstacles.filter(o=>o.type==='spikes'||o.type==='popSpike'||(o.type==='saw'&&!o.passUnder));
-    const target=course.end*(.08+.77*difficulty);
-    const distance=o=>Math.abs(o.x+o.w/2-target);
-    const anchor=jumps.reduce((a,b)=>distance(a)<distance(b)?a:b);
-    course.ringX=anchor.x+anchor.w/2;
-  }else course.ringX=(.84+.065*course.slot)*course.speed;
+  // Reserve a flat landing before the ring and a full second to react after it.
+  const {speed,obstacles}=course;
+  const index=course.id<3?0:Math.floor(obstacles.length*(.08+.77*difficulty));
+  const prev=obstacles[index-1];
+  course.ringX=prev?prev.x+prev.w/2+speed*1.05:speed*(.84+.065*course.slot);
+  const next=obstacles[index];
+  const clearance=(next.padX??next.x)-Math.max(next.travel||0,next.type==='saw'&&!next.passUnder?90:0)-course.ringX;
+  const shift=Math.max(0,speed*1.25-clearance);
+  for(const o of obstacles.slice(index)){
+    o.x+=shift;
+    if(o.type==='pad')o.padX+=shift;
+  }
+  course.end+=shift;
 }
-// Check the jump against the round opening. Allow a little horizontal
-// overlap for the second tap as the character passes through the ring.
-function insideRing(p){
-  const {ringX,airRing,ringRadius}=p.course;
-  const dx=(p.x-ringX)/(airRing?ringRadius+10:20);
-  const dy=(p.y+SIZE/2-(p.course.ringY||138))/ringRadius;
-  return dx*dx+dy*dy<1;
+function atVault(p){
+  if(p.visited)return false;
+  const {course,x}=p;
+  const speed=course.sections?emberSection(p).speed:course.speed;
+  if(Math.abs(x-course.ringX)>speed*.12)return false;
+  return course.flight?forkAhead(p)&&Math.abs(p.y+SIZE/2-course.ringY)<=course.ringRadius+8:p.grounded;
 }
 function vaultPoint(radius,angle){
   return {x:320+260*radius*Math.cos(angle),y:230+172*radius*Math.sin(angle)};
@@ -199,7 +203,6 @@ function moveInVault(p){
   }
 }
 function passageCenter(course,x,lane){
-  if(lane===secretLane)return course.world===2?32:112;
   if(lane===1)return course.world?310:282;
   if(lane===-1)return course.world?-76:-57;
   return (42+flightCeiling(course,x))/2;
@@ -244,7 +247,8 @@ for(const course of courses.filter(c=>c.flight)){
         if(ambush&&lane===1&&sawIndex===1)side=-1;
         // Shorten the intervals toward the exit without crowding the ramps.
         const u=i/(count-1),progress=(index+u)/forks.length;
-        const time=margin+(passageLength-2*margin)*(u+.15*u*(1-u));
+        const entry=index===course.world?.74:margin;
+        const time=entry+(passageLength-entry-margin)*(u+.15*u*(1-u));
         const x=(start+time)*course.speed;
         const wall=routeCenter(course,index,lane,x)+side*passageHalf(course,x);
         const gap=(course.world===1?33:31)-4*progress-(side===-1&&type==='spike'?3:0);
@@ -565,7 +569,6 @@ function forkAhead(p){
 }
 function openingAt(p){
   const x=forks[p.fork]*p.course.speed;
-  if(!p.visited&&x===p.course.ringX&&Math.abs(p.y+SIZE/2-passageCenter(p.course,x,secretLane))<p.course.ringRadius)return secretLane;
   const lanes=p.course.world===2?[1,2,-1]:[1,-1];
   return lanes.find(lane=>Math.abs(p.y+SIZE/2-passageCenter(p.course,x,lane))<=passageHalf(p.course,x)-SIZE/2+2)||0;
 }
@@ -578,7 +581,6 @@ function steerFlight(p){
   p.y=Math.max(passageCenter(course,x,-1)-SIZE/2,Math.min(passageCenter(course,x,1)-SIZE/2,p.y));
   if(p.flightTicks*DT===forks[p.fork]){
     const opening=openingAt(p);
-    if(opening===secretLane){enterVault(p);return}
     p.lane=opening;
     if(!p.lane){p.missedGate=true;p.status='dead';return}
     // Keep the chosen exit visible until it scrolls off screen after merging.
@@ -617,6 +619,7 @@ function routeFlight(p,rate){
 }
 function press(p){
   if(p.room||p.readyTicks)return;
+  if(atVault(p)){enterVault(p);return}
   if(p.course.sections)return emberPress(p);
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
@@ -630,11 +633,6 @@ function press(p){
       p.routeV+=180*Math.max(0,Math.min(1.5,1-altitude/14));
     }
     p.boost=.13;
-  }else if(p.course.airRing&&!p.visited&&!p.grounded&&insideRing(p)){
-    enterVault(p);
-  }else if(p.course.airRing&&!p.visited&&!p.grounded&&p.x<p.course.ringX&&p.course.ringX-p.x<=p.course.speed*.4){
-    // Remember the second tap on the approach, but still require ring contact.
-    p.ringQueued=true;
   }else p.buffer=.12;
 }
 function fly(p){
@@ -666,7 +664,7 @@ function fly(p){
 const DT=1/120, SIZE=44;
 function freshRun(course,random=Math.random){
   const spawnDouble=random()<.2,spawnShield=random()<.2;
-  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,ringQueued:false,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 // Save only movement state. A second life must not reset collected loot or vault visits.
@@ -684,7 +682,7 @@ function useSecondLife(p){
   const checkpoint=p.checkpoints[0];
   Object.assign(p,checkpoint,{shield:false,lifeUsed:true,status:'running',readyTicks:Math.round(1/DT),
     vy:0,grounded:!p.course.flight,grace:0,buffer:0,spinning:false,jumped:false,landed:false,
-    lane:0,charge:100,boost:0,lift:0,ringQueued:false,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
+    lane:0,charge:100,boost:0,lift:0,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
   p.routes.length=p.fork;
   p.checkpoints.length=0;
 }
@@ -713,7 +711,7 @@ function runGround(p,held){
   const next=obstacles[p.head];
   const launch=next?.type==='pad'&&p.x<next.padX&&p.x+speed*DT>=next.padX&&p.grounded;
   if(launch||((held||p.buffer>0)&&(p.grounded||p.grace>0))){
-    p.vy=launch?940:668; p.spinning=true; p.grounded=false; p.jumped=true;
+    p.vy=launch?(p.course.world===2?1080:940):668; p.spinning=true; p.grounded=false; p.jumped=true;
     p.buffer=p.grace=0;
   }
   p.buffer-=DT;
@@ -722,11 +720,9 @@ function runGround(p,held){
   p.x+=speed*DT;
   p.vy-=1840*DT;
   p.y+=p.vy*DT;
-  if(!p.visited&&(!p.course.airRing||held||p.ringQueued)&&insideRing(p))enterVault(p);
   const floor=checkGround(p,prev);
   if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
-    p.ringQueued=false;
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;
   }else{
@@ -805,6 +801,8 @@ function buildEmber([name,order,reward],slot){
   const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
     speed:440+slot*10,sections:[],obstacles:[],drops:[],sawSpikes:[]};
   const targets=[];
+  const runs=[...order].flatMap((m,i)=>m==='R'?[i]:[]);
+  const vaultSection=runs.reduce((a,b)=>Math.abs(a-order.length*.65)<Math.abs(b-order.length*.65)?a:b);
   let start=0,sawIndex=0;
   for(const [index,mode] of [...order].entries()){
     const difficulty=(slot+.9*index/order.length)/13;
@@ -850,6 +848,10 @@ function buildEmber([name,order,reward],slot){
         time+=.62-.18*difficulty+(pattern%4)*.04;
       }
     }
+    if(index===vaultSection){
+      course.ringX=start+(time+.25)*speed;
+      time+=1.5;
+    }
     section.ticks=Math.round((time+.25)*120);
     section.duration=section.ticks*DT;
     section.end=start+section.duration*speed;
@@ -865,9 +867,7 @@ function buildEmber([name,order,reward],slot){
   };
   course.powers={double:take(.025),shield:take(.31)};
   course.levelCoins=[.17,.5,.92].map(take);
-  const ring=take(.64+slot*.014);
   placeSecret(course);
-  course.ringX=ring.x;course.ringY=ring.y;
   courses.push(course);
 }
 function emberSection(p){return p.course.sections[p.section]}
@@ -877,18 +877,16 @@ function enterSection(p,index){
   p.x=s.start;p.angle=p.vy=p.buffer=0;p.orb=null;
   p.grounded=s.mode==='R'||s.mode==='G';
   p.y=s.mode==='G'?emberHeight-SIZE:p.grounded?0:emberHeight/2-SIZE/2;
-  p.ringQueued=false;p.boost=0;
+  p.boost=0;
 }
 function emberPress(p){
   const s=emberSection(p);
   if(s.mode==='U'){p.vy=310;p.boost=.13;return}
   if(!p.grounded){
-    if(!p.visited&&insideRing(p)){enterVault(p);return}
     const orb=s.hazards.find(o=>o.type==='orb'&&p.orb!==o&&Math.abs(p.x-o.x)<s.speed*(.088-.003*p.course.slot));
     if(orb&&Math.abs(p.y+SIZE/2-(orb.inverted?emberHeight-138:138))<40){
       p.vy=orb.inverted?-570:570;p.orb=orb;p.orbFlash=.16;return;
     }
-    if(!p.visited&&p.x<p.course.ringX&&p.course.ringX-p.x<s.speed*.4)p.ringQueued=true;
   }
   if(s.mode==='G'||s.mode==='R')p.buffer=.085;
 }
@@ -921,9 +919,8 @@ function stepEmber(p,held){
     let altitude=sign===1?p.y:emberHeight-SIZE-p.y;
     if(altitude<=0){
       p.landed=!p.grounded;p.grounded=true;p.vy=p.angle=0;
-      p.y=sign===1?0:emberHeight-SIZE;altitude=0;p.ringQueued=false;
+      p.y=sign===1?0:emberHeight-SIZE;altitude=0;
     }else p.angle+=sign*DT*8.65;
-    if(!p.visited&&(held||p.ringQueued)&&insideRing(p))enterVault(p);
     for(const o of s.hazards){
       const dx=Math.abs(p.x-sawX(s,o,p.x));
       if(o.type==='low'){
@@ -952,4 +949,4 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
+if(typeof module!=='undefined')module.exports={hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
