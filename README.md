@@ -8,7 +8,7 @@ Jump over spikes, clear gaps, and land on platforms across 49 levels in four wor
 
 ## Worlds
 
-Open **Worlds** next to Shop. Clear all 12 levels in Neon District to unlock Prism Drift, then all 12 in Prism Drift to unlock Void Core. Clear Void Core to open Ember Circuit. You can play the first 12 levels of each world in any order. Clearing all 12 in Ember Circuit unlocks the diamond-shaped finale button. Each world remembers your last level and best results. Your coins and purchases travel with you.
+Open **Worlds** next to Shop to start any of the four worlds. Each starts with level 1 available. Complete each level to unlock the next one in that world. You can replay earlier levels at any time. Clearing all 12 in Ember Circuit unlocks its 13th level, Core Break. Each world remembers your last level and best results. Your coins and purchases travel with you.
 
 | World | Levels | Obstacles and rewards | Full charge at 8 taps/sec |
 | --- | --- | --- | --- |

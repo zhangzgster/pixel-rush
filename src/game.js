@@ -6,8 +6,16 @@ try{
   if(old&&Array.isArray(old.owned)&&old.owned.includes(old.selected)&&cast[old.selected]&&courses[old.level])Object.assign(save,old);
 }catch{}
 const worldCount=index=>index===3?13:worldSize;
-const finaleReady=()=>save.best.slice(36,48).every(score=>score===100);
-const available=id=>!!courses[id]&&unlocked(courses[id].world)&&(!courses[id].finale||finaleReady());
+// Each world has its own progression. Only the first gap blocks later levels.
+function openCount(world){
+  const first=world*worldSize,count=worldCount(world);
+  const gap=save.best.slice(first,first+count).findIndex(score=>score!==100);
+  return gap<0?count:gap+1;
+}
+function available(id){
+  const course=courses[id];
+  return !!course&&course.slot<openCount(course.world);
+}
 // Preserve rewards earned before the expansion.
 if(save.best.length===36&&save.best.every(v=>v===100))save.legacyGuardian=true;
 // Keep existing six-level profiles and initialize only the missing entries.
@@ -16,15 +24,8 @@ for(const field of ['best','attempts']){
 }
 save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
-  return Number.isInteger(slot)&&slot>=0&&slot<worldCount(i)&&(!courses[i*worldSize+slot].finale||finaleReady())?slot:0;
+  return Number.isInteger(slot)&&slot>=0?Math.min(slot,openCount(i)-1):0;
 });
-function firstUnfinished(index){
-  const first=index*worldSize;
-  return save.best.findIndex((p,i)=>i>=first&&i<first+worldCount(index)&&p!==100);
-}
-function unlocked(index){
-  return save.best.slice(0,index*worldSize).every(p=>p===100);
-}
 function syncGuardian(){
   const complete=save.best.every(p=>p===100)||(save.legacyGuardian&&save.best.slice(0,36).every(p=>p===100));
   const owned=save.owned.includes(guardianId);
@@ -49,8 +50,10 @@ function rewardLabel(course,amount){
   const multiplier=amount/course.reward;
   return icon('coin')+'+'+amount+(multiplier>1?'<small class="doubleCoins">'+multiplier+'×</small>':'');
 }
-// Older saves could select any world. Keep their records and resume at the first gap.
-if(!available(save.level))save.level=save.best.findIndex(p=>p!==100);
+if(!available(save.level)){
+  const world=courses[save.level].world;
+  save.level=world*worldSize+openCount(world)-1;
+}
 function persist(){
   try{localStorage.setItem(key,JSON.stringify(save))}
   catch{$('#notice').textContent='Storage unavailable. Progress lasts for this session.'}
@@ -89,7 +92,8 @@ function resize(){
 }
 function browse(delta){
   const {slot,world}=courses[level];
-  const count=world===3&&!finaleReady()?12:worldCount(world);
+  const count=openCount(world);
+  if(count===1)return;
   lobby(world*worldSize+(slot+delta+count)%count);
 }
 function openWorlds(){
@@ -103,13 +107,12 @@ function openWorlds(){
     const cleared=save.best.slice(first,first+worldCount(index)).filter(p=>p===100).length;
     const card=document.createElement('button');
     card.className='worldCard';
-    card.disabled=!unlocked(index);
     card.style.setProperty('--tint',color);
     card.setAttribute('aria-pressed',courses[level].world===index);
     card.innerHTML='<canvas aria-hidden="true" width="330" height="132"></canvas>'+
       '<small>WORLD '+(index+1)+' &nbsp;·&nbsp; '+(index===3?'EXTREME':factor+'×')+'</small><strong>'+name+'</strong>'+
-      '<span>'+(card.disabled?'Clear all 12 in World '+index:cleared+' / '+worldCount(index)+' cleared')+'</span>'+
-      '<i aria-hidden="true">'+icon(card.disabled?'lock':'check')+'</i>';
+      '<span>'+cleared+' / '+worldCount(index)+' cleared'+'</span>'+
+      '<i aria-hidden="true">'+icon('check')+'</i>';
     const context=card.firstChild.getContext('2d');
     for(const layer of backgroundLayers(330,244,first))context.drawImage(layer,0,-35);
     card.onclick=()=>{
@@ -135,19 +138,21 @@ function lobby(id=level){
   $('#info').innerHTML='<span class="bars">'+bars+'</span>'+course.difficulty+'<i></i><strong>'+rewardLabel(course,levelReward(course))+'</strong>';
   const best=save.best[level];
   if(best)$('#info').insertAdjacentHTML('beforeend','<i></i><span class="best">'+(best===100?icon('check'):'Best ')+best+'%</span>');
+  $('#prev').disabled=$('#next').disabled=openCount(course.world)===1;
   $('#dots').replaceChildren();
   const first=course.world*worldSize;
   courses.slice(first,first+worldCount(course.world)).forEach((course,slot)=>{
     const i=first+slot;
     const b=document.createElement('button');
     b.title='Level '+(slot+1)+' · '+course.name+(save.best[i]?' · Best '+save.best[i]+'%':'');
-    if(course.finale){
-      b.disabled=!finaleReady();
-      b.title=b.disabled?'Finale locked · Clear the first 12 levels':b.title;
-      b.dataset.finale='true';
+    b.disabled=!available(i);
+    if(course.finale)b.dataset.finale='true';
+    if(b.disabled){
+      b.title=(course.finale?'Finale':'Level '+(slot+1))+' locked · Clear level '+openCount(course.world)+' next';
+      b.innerHTML=icon('lock');
     }
     b.setAttribute('aria-label',b.title);if(i===level)b.setAttribute('aria-current','true');
-    if(save.best[i]===100)b.className='done';b.onclick=()=>lobby(i);$('#dots').append(b);
+    if(!b.disabled&&save.best[i]===100)b.className='done';b.onclick=()=>lobby(i);$('#dots').append(b);
   });
   resize();
 }
@@ -262,22 +267,18 @@ function resume(){
 }
 function result(){
   const won=mode==='won',index=run.course.world;
-  const missing=firstUnfinished(index);
-  const advance=won&&index+1<worlds.length&&unlocked(index+1)&&(run.course.flight||run.unlockedNext);
-  const catchUp=won&&missing!==-1&&(run.course.flight||(index===3&&run.course.slot===11&&!finaleReady()));
-  const finaleNext=won&&index===3&&!run.course.finale&&finaleReady()&&save.best[48]!==100;
-  const target=finaleNext?48:advance?(index+1)*worldSize:catchUp?missing:won&&!run.course.flight&&!run.course.finale?level+1:level;
-  const action=advance?'Next world':catchUp?'Play level '+(missing%worldSize+1):
-    !won?'Retry':run.course.flight||run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
-  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':run.unlockedNext?'<p>World '+(index+2)+' unlocked!</p>':
-    catchUp?'<p>Finish the remaining levels in World '+(index+1)+'.</p>':'';
+  const advance=won&&run.course.flight;
+  const target=!won||run.course.finale?level:advance?(index+1)*worldSize:level+1;
+  const action=!won?'Retry':advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
+  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
+    run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
   const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?(run.course.finale?'Victory':'Complete'):'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
     (run.levelBonus?'<p>'+run.levelPickups.size+'/3 level coins · +'+run.levelBonus+' saved</p>':'')+
     (run.bonus?'<div class="guardianPrize">'+icon('coin')+' +'+run.bonus+' secret coins saved</div>':'')+
-    (won&&run.course.finale?'<p>Ember Circuit conquered · All 49 levels cleared!</p>':'')+
+    (won&&run.course.finale?'<p>Ember Circuit conquered'+(save.best.every(v=>v===100)?' · All 49 levels cleared!':'!')+'</p>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
   $('#retry').onclick=()=>start(target);
@@ -456,7 +457,7 @@ function update(){
         // Stack the pickup with an already-owned Guardian before checking unlocks.
         run.payout=levelReward(run.course)*(run.double?2:1);
         run.guardianEarned=firstClear&&syncGuardian();
-        run.unlockedNext=firstClear&&run.course.world+1<worlds.length&&unlocked(run.course.world+1);
+        run.unlockedNext=firstClear&&run.course.slot+1<worldCount(run.course.world);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.payout,level_name:run.course.name});
         save.coins+=run.payout;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);
       }else burst(run.x,run.y+22,42,[cast[save.selected][2],'white',cast[save.selected][3]]);
@@ -716,19 +717,3 @@ $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=set
 // Queue the saved level's loop on entry. The input listeners resume blocked audio.
 if(musicLevel())enableAudio();
 lobby();requestAnimationFrame(frame);
-// A progress link only offers the change on this device. Normal visits keep progression.
-if(new URLSearchParams(location.search).get('progress')==='complete'){
-  const clean=new URL(location.href);
-  clean.searchParams.delete('progress');
-  history.replaceState(null,'',clean.href);
-  show('progress',title('All levels')+
-    '<p>Mark all '+courses.length+' levels as cleared in this browser? This replaces your best percentages and unlocks Void Guardian and Void Flame. Your coins and purchases stay the same.</p>'+
-    btn('Cancel','cancelProgress')+btn('Mark all cleared','completeProgress',true));
-  $('#cancelProgress').onclick=dismiss;
-  $('#completeProgress').onclick=()=>{
-    save.best.fill(100);
-    syncGuardian();
-    lobby(level);
-    openWorlds();
-  };
-}

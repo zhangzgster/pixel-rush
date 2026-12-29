@@ -75,8 +75,17 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.evaluate(()=>window.t),123);
    await snap('home');
    await click('#worlds');
-   assert.equal(await p.locator('.worldCard:disabled').count(),3);
-   await snap('locked');await click('#close');
+   assert.equal(await p.locator('.worldCard:enabled').count(),4);
+   await snap('worlds-open');
+   for(const w of [3,1,2,0]){
+     await p.locator('.worldCard').nth(w).click();
+     assert.equal(await p.locator('#dots button:enabled').count(),1);
+     assert.ok(await p.locator('#dots button:first-child').isEnabled());
+     assert.ok(await p.locator('#next').isDisabled());
+     await p.keyboard.press('ArrowRight');await p.keyboard.press('ArrowLeft');
+     assert.equal((await getSave()).level,w*12);
+     if(w)await click('#worlds');
+   }
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8')
      .replace('freshRun(course,random=Math.random)','freshRun(course,random=()=>window.skipPowers?1:0)')
@@ -173,7 +182,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.evaluate(()=>window.gameTest.music),null);
    await click('#settings');
    assert.equal(await p.innerText('#volumeText'),'Off');
-   await click('#done');await click('#next');await click('#prev');
+   await click('#done');await p.keyboard.press('ArrowRight');await p.keyboard.press('ArrowLeft');
    assert.deepEqual(await p.evaluate(()=>played),[]);
    await p.keyboard.press('m');
    assert.equal(await p.evaluate(()=>navigator.audioSession.type),'playback');
@@ -184,7 +193,6 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.waitForFunction(()=>window.gameTest.mixer.state==='running');
    await p.waitForFunction(()=>played.includes(82));
    assert.equal((await getSave()).volume,70);
-   for(let i=1;i<=12;i++){await click('#next');await waitTrack(i%12)}
    await click('#shop');await snap('shop2');await checkStore();
    await click('#trails');await checkStore();await snap('trails');
    await click('.item:nth-child(2)');
@@ -207,7 +215,10 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).coins,33);
    await click('#openStore');await click('.item:nth-child(2)');
    assert.match(await p.innerText('#storeNote'),/17 more/);
-   await click('#close');await click('#levels');await click('#play');await finish(0);
+   await click('#close');await click('#levels');
+   assert.equal(await p.locator('#dots button:enabled').count(),2);
+   await click('#prev');await waitTrack(1);await click('#next');await waitTrack(0);
+   await click('#play');await finish(0);
    assert.equal(await p.textContent('.earned'),'+602×');
    await click('#openStore');await click('.item:nth-child(2)');
    assert.equal(await p.evaluate(()=>played.at(-1)),633);
@@ -228,6 +239,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    for(let i=6;i<11;i++){await click('#retry');await finish(i)}
    assert.equal((await getSave()).coins,2295);
    await click('#levels');
+   for(let i=1;i<=12;i++){
+     await click('#next');await waitTrack((10+i)%12);
+   }
    for(let i=7;i<=12;i++){
      await click('#dots button:nth-child('+i+')');
      assert.equal(await p.innerText('#number'),'WORLD 1 · LEVEL '+String(i).padStart(2,'0'));
@@ -270,7 +284,11 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
    phone.on('pageerror',e=>errors.push(e.message));
    await phone.goto(url);
-   await phone.locator('#prev').tap();
+   await phone.evaluate(()=>{
+     const key='pixel-rush-save-1',s=JSON.parse(localStorage.getItem(key));
+     s.best.fill(100,0,11);localStorage.setItem(key,JSON.stringify(s));
+   });
+   await phone.reload();await phone.locator('#prev').tap();
    await phone.locator('#play').tap();
    for(let i=0;i<5;i++)await phone.touchscreen.tap(140,420);
    await phone.getByText('5 taps',{exact:true}).waitFor({state:'visible'});
@@ -323,7 +341,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.locator('.worldCard').count(),4);
    await p.setViewportSize({width:1366,height:768});await snap('worlds');
    for(const w of [1,2,3]){
-     assert.equal(await p.locator('.worldCard:disabled').count(),3-w);
+     assert.equal(await p.locator('.worldCard:enabled').count(),4);
      await p.locator('.worldCard').nth(w).click();
      if(w===3){
        assert.equal(await p.locator('#dots button').count(),13);
@@ -331,8 +349,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      }
      await waitTrack(12*w);
      assert.equal(await p.innerText('#number'),'WORLD '+(w+1)+' · LEVEL 01');
-     for(let i=1;i<=12;i++){await click('#next');await waitTrack(12*w+i%12)}
-     await click('#prev');await waitTrack(12*w+11);await click('#next');
+     assert.equal(await p.locator('#dots button:enabled').count(),1);
      await snap('world'+w);
      await click('#play');await finish(12*w);
      for(let i=1;i<12;i++){
@@ -364,7 +381,11 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        assert.equal((await getSave()).selected,12);
        await click('#close');
      }
-     await click('#levels');await p.reload();
+     await click('#levels');
+     const count=w===3?13:12;
+     assert.equal(await p.locator('#dots button:enabled').count(),count);
+     for(let i=0;i<count;i++){await click('#next');await waitTrack(12*w+i)}
+     await p.reload();
      assert.equal(await p.innerText('#number'),w===3?'WORLD 4 · FINALE 13':'WORLD '+(w+1)+' · LEVEL 12');
      await click('#worlds');
    }
@@ -405,28 +426,29 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await click('.guardian');await click('#close');
    assert.ok((await getSave()).level<12);
    assert.equal((await getSave()).trailId,1);
-   // An old save in a locked world must keep items but resume at the missing level.
+   // A gap only limits its own world. Preserve later scores and purchases.
    await p.evaluate(()=>{
      const s=window.gameTest.save;
-     s.level=32;s.best[2]=99;s.best[11]=0;s.best[16]=0;
+     s.level=11;s.best[2]=99;s.best[11]=0;s.best[16]=0;s.worldSlots[1]=11;
      localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
    });
    await p.reload();assert.equal((await getSave()).level,2);
    assert.ok(!(await getSave()).owned.includes(12));
    assert.ok(!(await getSave()).ownedTrails.includes(11));
    assert.equal((await getSave()).trailId,1);
-   await click('#dots button:last-child');await click('#play');await finish(11);
-   assert.equal(await p.textContent('#retry'),'Play level 3');
-   await click('#retry');await finish(2);
+   assert.equal(await p.locator('#dots button:enabled').count(),3);
+   await click('#play');await finish(2);
+   await click('#levels');await click('#dots button:last-child');await click('#play');await finish(11);
    assert.equal(await p.textContent('#retry'),'Next world');
    await click('#retry');await finish(12);
    await click('#levels');await click('#worlds');
-   assert.equal(await p.locator('.worldCard:disabled').count(),2);
-   await click('#close');await click('#dots button:nth-child(5)');await click('#play');await finish(16);
+   assert.equal(await p.locator('.worldCard:enabled').count(),4);
+   await click('#close');assert.equal(await p.locator('#dots button:enabled').count(),5);
+   await click('#dots button:nth-child(5)');await click('#play');await finish(16);
    assert.ok((await getSave()).owned.includes(12));
    assert.ok((await getSave()).ownedTrails.includes(11));
-   assert.equal(await p.textContent('#retry'),'Next world');
-   await click('#retry');await finish(24);
+   assert.equal(await p.textContent('#retry'),'Next level');
+   await click('#retry');await finish(17);
    for(const coins of [49999,50000]){
      await p.evaluate(coins=>{
        const s=window.gameTest.save;
@@ -527,13 +549,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(upgraded.best.length,49);
    assert.equal(upgraded.best[36],0);
    await p.goto(testURL+'?progress=complete');
-   await click('#cancelProgress');
+   assert.equal(await p.locator('#completeProgress').count(),0);
    assert.deepEqual(await getSave(),upgraded);
-   await p.goto(testURL+'?progress=complete');
-   await click('#completeProgress');
-   assert.equal(await p.locator('.worldCard:enabled').count(),4);
-   await p.reload();
-   assert.deepEqual(await getSave(),{...upgraded,best:Array(49).fill(100)});
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
