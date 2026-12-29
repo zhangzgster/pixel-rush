@@ -60,7 +60,7 @@ function emberObstacle(c,s,o,x){
     if(o.type==='blade')hoverSaw(c,o.x-24,{w:48,passUnder:o.side===1},emberBlade(s,o));
     else{
       c.translate(o.x,-center-o.side*half);c.scale(1,-o.side);
-      for(let i=-1;i<=1;i++)spike(c,i*24-12,0,24,27);
+      for(let i=-1;i<1;i++)spike(c,i*24,0,24,27);
     }
   }else{
     c.translate(sawX(s,o,x),o.inverted?-(s.height||emberHeight):0);if(o.inverted)c.scale(1,-1);
@@ -84,12 +84,12 @@ function emberObstacle(c,s,o,x){
         }
       }
       emberOrb(c,0,-138);
-      const x=o.wall-o.x,w=.19*s.speed;
+      const x=o.wall-o.x,w=o.wallWidth;
       rect(c,x-w/2,-121,w,121,'#21081e');
       rect(c,x-w/2,-121,w,6,'#ff4573');
-      for(let i=0;i<4;i++){
-        spike(c,x-w/2+i*w/4,-121,w/4,36);
-        rect(c,x-w/2+i*w/4,-110,4,110,'#ba1c4c');
+      for(let i=0;i<3;i++){
+        spike(c,x-w/2+i*w/3,-121,w/3,36);
+        rect(c,x-w/2+i*w/3,-110,4,110,'#ba1c4c');
       }
       glow(c,x,-100,w*.75,'#ff003632');
     }else if(o.type==='low'||o.type==='saw'){
@@ -97,7 +97,7 @@ function emberObstacle(c,s,o,x){
       if(high)for(let y=s.mode==='D'?-s.height/2:-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
       hoverSaw(c,-31,{w:62,passUnder:high},height);
     }else{
-      const n=Math.round(o.width/39);
+      const n=o.n;
       for(let i=0;i<n;i++)spike(c,-o.width/2+i*o.width/n,0,o.width/n,56);
     }
   }

@@ -406,9 +406,8 @@ for(const course of courses){
       const x=Math.floor((center-course.speed*.29)/40)*40+20;
       course.sawSpikes.push({x,w:68,h:course.world===2?108:98});
     }else{
-      const count=course.world===2&&course.speed>=400?2:1;
-      for(let i=-count;i<=count;i++){
-        if(i)course.sawSpikes.push({x:center+Math.sign(i)*(12+38*Math.abs(i)),w:38,h:40});
+      for(const side of [-1,1]){
+        course.sawSpikes.push({x:center+side*50,w:38,h:40});
       }
     }
   }
@@ -984,7 +983,7 @@ function stepEmber(p,held){
       if(o.type==='low'){
         if(dx<54&&altitude>emberSawHeight(s,o,p.x)-75)p.status='dead';
       }else if(o.type==='orb'){
-        if(Math.abs(p.x-o.wall)<s.speed*.095+13&&altitude<152)p.status='dead';
+        if(Math.abs(p.x-o.wall)<o.wallWidth/2+13&&altitude<152)p.status='dead';
       }else if(o.type==='saw'){
         if(Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(altitude+22-emberSawHeight(s,o,p.x))-17))<28)p.status='dead';
       }else if(dx<o.width/2+6&&altitude<49)p.status='dead';
@@ -1000,7 +999,7 @@ function stepEmber(p,held){
       if(Math.abs(o.x-p.x)>50)continue;
       if(o.type==='blade'){
         if(Math.hypot(o.x-p.x,emberBlade(s,o)-y)<39)p.status='dead';
-      }else if(Math.abs(o.x-p.x)<38&&(y-center)*o.side>half-39)p.status='dead';
+      }else if(Math.abs(o.x-p.x)<26&&(y-center)*o.side>half-39)p.status='dead';
     }
   }
 }
@@ -1016,6 +1015,37 @@ for(const course of courses){
   s.duration=s.ticks*DT;
   s.end=s.start+speed*s.duration;
   course.twin=s;
+}
+
+// Trim rows after placement to preserve jump timing, saw positions and vault spacing.
+for(const course of courses){
+  for(const o of course.obstacles){
+    if(o.type==='ceiling'){
+      const count=Math.ceil(o.w/38);
+      if(count>1){
+        const tooth=o.w/count;
+        o.x+=tooth/2;o.w-=tooth;
+      }
+    }else if((o.type==='spikes'||o.type==='pad')&&o.n>1){
+      o.n--;o.x+=19;o.w-=38;
+    }
+  }
+  if(course.flight){
+    // Gaps around forks can leave just one spike in a ceiling row.
+    course.ceilingSpikes=course.ceilingSpikes.filter((o,i,row)=>
+      row[i+1]?.x===o.x+o.w||row[i-1]?.x!==o.x-o.w);
+  }
+  for(const section of course.sections||(course.twin?[course.twin]:[])){
+    for(const o of section.hazards){
+      if(o.type==='spikes'){
+        const count=Math.round(o.width/39);
+        o.n=Math.max(1,count-1);
+        o.width*=o.n/count;
+      }else if(o.type==='orb'){
+        o.wallWidth=.19*section.speed*3/4;
+      }
+    }
+  }
 }
 
 if(typeof module!=='undefined')module.exports={hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
