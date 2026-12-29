@@ -1138,6 +1138,7 @@ function checkGround(p,prev){
 // tunnel outline are shared by the renderer, collisions and the input tests.
 const emberHeight=390;
 const emberModes={
+  D:['Twin','#73fff6','Tap to jump both together'],
   R:['Run','#80ffba','Tap to jump · Tap pink orbs in midair'],
   G:['Invert','#ffa24f','Jump down · Tap pink orbs in midair'],
   W:['Wave','#53faff','Hold to rise · Release to dive'],
@@ -1168,6 +1169,32 @@ function emberBand(section,x){
   const opening=Math.max(0,.74-u,u-section.duration+.48);
   return {center,half:section.half+opening*232};
 }
+function emberRunner(mode){return mode==='R'||mode==='G'||mode==='D'}
+// Both runners use one altitude measured away from their respective rail.
+// Offset paired blades within the same jump arc, never across a landing.
+function buildTwin(section,slot){
+  const {speed,start}=section;
+  const difficulty=slot/12;
+  let time=1.4;
+  for(let i=0;i<9+Math.floor(slot/2);i++){
+    const x=start+time*speed;
+    const inverted=(i+slot)%2===1;
+    const pattern=(i+slot)%7;
+    const width=(.32+.1*difficulty)*speed;
+    if(i<2){
+      section.hazards.push({type:i?'saw':'spikes',x,width,inverted});
+    }else if(pattern===3){
+      section.hazards.push({type:'low',x,inverted});
+    }else if(pattern===1||pattern===4||pattern===6){
+      section.hazards.push({type:'spikes',x,width,inverted});
+      section.hazards.push({type:'saw',x:x+speed*(.06+.025*difficulty),inverted:!inverted,moving:slot>=3});
+    }else{
+      section.hazards.push({type:pattern===0?'saw':'spikes',x,width,inverted});
+    }
+    time+=.98-.15*difficulty-.04*i/15+(pattern%3)*.025;
+  }
+  return time;
+}
 function buildEmber([name,order,reward],slot){
   const id=courses.length,finale=slot===12;
   const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
@@ -1175,20 +1202,26 @@ function buildEmber([name,order,reward],slot){
   const targets=[];
   const runs=[...order].flatMap((m,i)=>m==='R'?[i]:[]);
   const vaultSection=runs.reduce((a,b)=>Math.abs(a-order.length*.65)<Math.abs(b-order.length*.65)?a:b);
+  // Slot the split between two portals without changing the original beats.
+  const split=Math.floor(order.length*(.42+.07*(slot%3)));
+  const modes=[...order];
+  modes.splice(split,0,'D');
   let start=0,sawIndex=0;
-  for(const [index,mode] of [...order].entries()){
+  for(const [position,mode] of modes.entries()){
+    const index=position>split?position-1:position;
     const difficulty=(slot+.9*index/order.length)/13;
     // Each portal increases speed, reaching twice the opening pace at the last one.
-    const speed=Math.round(course.speed*(1+index/(order.length-1)));
+    const speed=Math.round(course.speed*(1+(mode==='D'?index-.5:index)/(order.length-1)));
     const tempo=speed/course.speed;
-    const section={index,mode,start,speed,tempo,
+    const section={index:position,mode,start,speed,tempo,
       sawRate:2.38+.05*slot+.6*index/order.length,sawRamp:.3/order.length,
       sign:(index+slot)%2?-1:1,
       rate:(mode==='W'?5.2:3.4)+difficulty*1.35+.15*(index%3),
       half:95-27*difficulty+(mode==='U'?25:mode==='W'?10:0),hazards:[]};
     const ground=mode==='R'||mode==='G';
     let time=index===0?1.65:1.13;
-    const count=(ground?6:9)+((slot+index)%3)+Math.floor(slot/5);
+    if(mode==='D')time=buildTwin(section,slot);
+    const count=mode==='D'?0:(ground?6:9)+((slot+index)%3)+Math.floor(slot/5);
     for(let k=0;k<count;k++){
       const pattern=(k*5+slot*3+index*7)%11;
       const x=start+time*speed;
@@ -1220,7 +1253,7 @@ function buildEmber([name,order,reward],slot){
         time+=.62-.18*difficulty+(pattern%4)*.04;
       }
     }
-    if(index===vaultSection){
+    if(mode==='R'&&index===vaultSection){
       course.ringX=start+(time+.25)*speed;
       time+=1.5;
     }
@@ -1247,7 +1280,7 @@ function enterSection(p,index){
   p.section=index;p.sectionTick=0;
   const s=emberSection(p);
   p.x=s.start;p.angle=p.vy=p.buffer=0;p.orb=null;
-  p.grounded=s.mode==='R'||s.mode==='G';
+  p.grounded=emberRunner(s.mode);
   p.y=s.mode==='G'?emberHeight-SIZE:p.grounded?0:emberHeight/2-SIZE/2;
   p.boost=0;
 }
@@ -1260,7 +1293,7 @@ function emberPress(p){
       p.vy=orb.inverted?-570:570;p.orb=orb;p.orbFlash=.16;return;
     }
   }
-  if(s.mode==='G'||s.mode==='R')p.buffer=.085;
+  if(emberRunner(s.mode))p.buffer=.085;
 }
 // Distance from the running surface, including inverted sections.
 function emberSawHeight(s,o,x){
@@ -1282,8 +1315,8 @@ function stepEmber(p,held){
     else enterSection(p,p.section+1);
     return;
   }
-  if(mode==='R'||mode==='G'){
-    const sign=mode==='R'?1:-1;
+  if(emberRunner(mode)){
+    const sign=mode==='G'?-1:1;
     if(p.grounded&&(p.buffer>0||held)){
       p.vy=sign*668;p.jumped=true;p.grounded=false;p.buffer=0;
     }
@@ -2335,7 +2368,7 @@ function emberPortal(c,x,y,s){
 }
 function emberRail(c,s,from,to,side,edge,col){
   const wall=x=>{
-    if(s.mode==='R'||s.mode==='G')return side>0?-emberHeight:0;
+    if(emberRunner(s.mode))return side>0?-emberHeight:0;
     const {center,half}=emberBand(s,x);
     return -Math.max(0,Math.min(emberHeight,center+side*half));
   };
@@ -2399,7 +2432,7 @@ function emberObstacle(c,s,o,x){
       glow(c,x,-100,w*.75,'#ff003632');
     }else if(o.type==='low'||o.type==='saw'){
       const high=o.type==='low',height=emberSawHeight(s,o,x);
-      if(high)for(let y=-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
+      if(high)for(let y=s.mode==='D'?-emberHeight/2:-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
       hoverSaw(c,-31,{w:62,passUnder:high},height);
     }else{
       const n=Math.round(o.width/39);
@@ -2424,7 +2457,18 @@ function drawEmber(c,p,left,right,depth){
     if(s.end<lo-220||s.start>hi+120)continue;
     const from=Math.max(lo,s.index?s.start:lo),to=Math.min(hi,s.end);
     if(from<to){
-      for(const side of [-1,1])emberRail(c,s,from,to,side,side>0?-H/scale:depth,col);
+      const twin=s.mode==='D';
+      for(const side of [-1,1]){
+        const ink=twin?(side>0?'#ff80c8':'#73fff6'):col;
+        emberRail(c,s,from,to,side,side>0?-H/scale:depth,ink);
+      }
+      if(twin){
+        const mid=-emberHeight/2;
+        rect(c,from,mid-2,to-from,4,'#0b092988');
+        for(let a=s.start+Math.ceil((from-s.start)/52)*52;a<to;a+=52){
+          rect(c,a,mid-1,17,2,'#d1d7ff99');
+        }
+      }
       if(s.mode==='W'||s.mode==='F'||s.mode==='U'){
         for(let a=s.start+110;a<to;a+=98){
           if(a<from)continue;
@@ -2459,7 +2503,7 @@ function emberSprite(c,p){
   const s=emberSection(p),color=emberModes[s.mode][1];
   c.save();c.translate(0,-p.y-22);
   if(p.orbFlash)glow(c,0,0,70,'#ff56eeaa');
-  if(s.mode==='R'||s.mode==='G'){
+  if(emberRunner(s.mode)){
     if(s.mode==='G')c.scale(1,-1);
     sprite(c,save.selected,0,0,44,p.angle);
   }else{
@@ -3291,7 +3335,7 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
-  if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode.');
+  if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode. In Twin, one tap jumps both runners.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
     world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap to rise or ease off to descend. Fly into a passage.');
@@ -3656,6 +3700,18 @@ function preview(c){
   floorStrip(c,W*.79+bw*2,ground-bw*2,W*.22,bw*2,bw,0,true);
   floorStrip(c,0,ground,W,H-ground,bw);
 }
+function drawRunner(c){
+  if(run.course.sections&&emberSection(run).mode==='W')drawWaveTrail(c,run);
+  else if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+  else for(let i=0;i<trail.length;i++){
+    const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
+    c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
+  }
+  if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
+  if(run.course.sections)emberSprite(c,run);
+  else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+  if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
+}
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
@@ -3669,16 +3725,13 @@ function track(c){
   if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
   if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
-    if(run.course.sections&&emberSection(run).mode==='W')drawWaveTrail(c,run);
-    else if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
-    else for(let i=0;i<trail.length;i++){
-      const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
-      c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
+    drawRunner(c);
+    if(run.course.sections&&emberSection(run).mode==='D'){
+      // Mirror the whole player, including the equipped trail and shared shield.
+      c.save();c.translate(0,-emberHeight);c.scale(1,-1);
+      drawRunner(c);
+      c.restore();
     }
-    if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
-    if(run.course.sections)emberSprite(c,run);
-    else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
-    if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
   c.restore();

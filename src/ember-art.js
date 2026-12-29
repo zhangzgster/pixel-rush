@@ -28,7 +28,7 @@ function emberPortal(c,x,y,s){
 }
 function emberRail(c,s,from,to,side,edge,col){
   const wall=x=>{
-    if(s.mode==='R'||s.mode==='G')return side>0?-emberHeight:0;
+    if(emberRunner(s.mode))return side>0?-emberHeight:0;
     const {center,half}=emberBand(s,x);
     return -Math.max(0,Math.min(emberHeight,center+side*half));
   };
@@ -92,7 +92,7 @@ function emberObstacle(c,s,o,x){
       glow(c,x,-100,w*.75,'#ff003632');
     }else if(o.type==='low'||o.type==='saw'){
       const high=o.type==='low',height=emberSawHeight(s,o,x);
-      if(high)for(let y=-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
+      if(high)for(let y=s.mode==='D'?-emberHeight/2:-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
       hoverSaw(c,-31,{w:62,passUnder:high},height);
     }else{
       const n=Math.round(o.width/39);
@@ -117,7 +117,18 @@ function drawEmber(c,p,left,right,depth){
     if(s.end<lo-220||s.start>hi+120)continue;
     const from=Math.max(lo,s.index?s.start:lo),to=Math.min(hi,s.end);
     if(from<to){
-      for(const side of [-1,1])emberRail(c,s,from,to,side,side>0?-H/scale:depth,col);
+      const twin=s.mode==='D';
+      for(const side of [-1,1]){
+        const ink=twin?(side>0?'#ff80c8':'#73fff6'):col;
+        emberRail(c,s,from,to,side,side>0?-H/scale:depth,ink);
+      }
+      if(twin){
+        const mid=-emberHeight/2;
+        rect(c,from,mid-2,to-from,4,'#0b092988');
+        for(let a=s.start+Math.ceil((from-s.start)/52)*52;a<to;a+=52){
+          rect(c,a,mid-1,17,2,'#d1d7ff99');
+        }
+      }
       if(s.mode==='W'||s.mode==='F'||s.mode==='U'){
         for(let a=s.start+110;a<to;a+=98){
           if(a<from)continue;
@@ -152,7 +163,7 @@ function emberSprite(c,p){
   const s=emberSection(p),color=emberModes[s.mode][1];
   c.save();c.translate(0,-p.y-22);
   if(p.orbFlash)glow(c,0,0,70,'#ff56eeaa');
-  if(s.mode==='R'||s.mode==='G'){
+  if(emberRunner(s.mode)){
     if(s.mode==='G')c.scale(1,-1);
     sprite(c,save.selected,0,0,44,p.angle);
   }else{

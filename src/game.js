@@ -183,7 +183,7 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
-  if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode.');
+  if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode. In Twin, one tap jumps both runners.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
     world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap to rise or ease off to descend. Fly into a passage.');
@@ -548,6 +548,18 @@ function preview(c){
   floorStrip(c,W*.79+bw*2,ground-bw*2,W*.22,bw*2,bw,0,true);
   floorStrip(c,0,ground,W,H-ground,bw);
 }
+function drawRunner(c){
+  if(run.course.sections&&emberSection(run).mode==='W')drawWaveTrail(c,run);
+  else if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
+  else for(let i=0;i<trail.length;i++){
+    const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
+    c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
+  }
+  if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
+  if(run.course.sections)emberSprite(c,run);
+  else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
+  if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
+}
 function track(c){
   c.save();c.translate(px,ground);c.scale(scale,scale);
   const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
@@ -561,16 +573,13 @@ function track(c){
   if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
   if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
-    if(run.course.sections&&emberSection(run).mode==='W')drawWaveTrail(c,run);
-    else if(save.trailId)paintTrail(c,save.trailId,t,0,-run.y-SIZE/2,SIZE,trail);
-    else for(let i=0;i<trail.length;i++){
-      const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
-      c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
+    drawRunner(c);
+    if(run.course.sections&&emberSection(run).mode==='D'){
+      // Mirror the whole player, including the equipped trail and shared shield.
+      c.save();c.translate(0,-emberHeight);c.scale(1,-1);
+      drawRunner(c);
+      c.restore();
     }
-    if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
-    if(run.course.sections)emberSprite(c,run);
-    else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
-    if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   }
   for(let p of particles){c.globalAlpha=Math.min(1,p.life*4);rect(c,p.x-run.x,-p.y,p.s,p.s,p.color)}
   c.restore();

@@ -22,6 +22,24 @@ function check(){
       if(i)assert.ok(s.speed>c.sections[i-1].speed,c.name);
       assert.equal(s.tempo,s.speed/c.speed);
     }
+    const twin=c.sections.filter(s=>s.mode==='D');
+    assert.equal(twin.length,1);
+    const split=twin[0];
+    assert.notEqual(split.hazards[0].inverted,split.hazards[1].inverted);
+    assert.notEqual(split.hazards[0].type,split.hazards[1].type);
+    // Miss the first floor and ceiling obstacles separately, then test a shared shield.
+    for(const target of split.hazards.slice(0,2)){
+      for(const shield of [false,true]){
+        const miss=freshRun(c,()=>1);
+        miss.section=split.index;
+        miss.sectionTick=Math.floor(((target.x-split.start)/split.speed-.3)*120);
+        miss.x=split.start+miss.sectionTick*split.speed/120;
+        miss.shield=shield;
+        for(let tick=0;tick<40&&miss.status==='running'&&!miss.lifeUsed;tick++)step(miss,false);
+        assert.equal(miss.status,shield?'running':'dead');
+        if(shield)assert.ok(miss.lifeUsed&&!miss.shield&&miss.x===split.start&&miss.grounded);
+      }
+    }
     const vaultRun=c.sections.find(s=>s.start<=c.ringX&&s.end>c.ringX);
     assert.equal(vaultRun.mode,'R');
     assert.ok(vaultRun.end-c.ringX>vaultRun.speed*1.4);
@@ -58,7 +76,7 @@ function check(){
     assert.equal(p.status,'won',c.name+' '+p.section+' '+emberSection(p).mode+' '+p.sectionTick);
     assert.ok(p.visited&&p.shield&&p.double&&!p.lifeUsed,c.name);
     assert.equal(p.levelPickups.size,3);
-    assert.equal(new Set(c.sections.map(s=>s.mode)).size,5);
+    assert.equal(new Set(c.sections.map(s=>s.mode)).size,6);
     const idle=freshRun(c,()=>1);
     for(let i=0;i<400&&idle.status==='running';i++)step(idle,false);
     assert.equal(idle.status,'dead');

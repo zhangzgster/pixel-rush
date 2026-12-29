@@ -25,8 +25,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        if(run.course.sections){
          let holding=false;
          const key=type=>window.dispatchEvent(new KeyboardEvent(type,{code:'KeyW'}));
-         for(let i=0;i<30000&&!modal.open;i++){
-           if(run.sectionTick%6===0||'RG'.includes(run.course.sections[run.section].mode)){
+         for(let i=0;i<36000&&!modal.open;i++){
+           if(run.course.sections[run.section].mode==='D'&&run.sectionTick%120===0)render();
+           if(run.sectionTick%6===0||'RGD'.includes(run.course.sections[run.section].mode)){
              const action=window.gameTest.control(run);
              if(holding&&action!=='hold')key('keyup');
              if(action==='tap'||action==='hold'&&!holding)key('keydown');
