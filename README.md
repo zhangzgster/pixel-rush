@@ -18,7 +18,7 @@ Open **Worlds** next to Shop to start any of the four worlds. Each starts with l
 | Prism Drift | 12 | 2× | 0.625 seconds |
 | Void Core | 12 | 6× | 0.208 seconds |
 
-The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto the gold launch pads in Prism Drift to clear extra-wide spike rows. In Void Core, release jump and stay low beneath hanging spikes.
+The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto the white launch pads in Prism Drift to clear extra-wide spike rows. In Void Core, release jump and stay low beneath hanging spikes.
 
 ## World 4 · Ember Circuit
 

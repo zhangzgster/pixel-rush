@@ -325,11 +325,15 @@ function thruster(c,x,y,size,power){
 }
 
 function launchPad(c,x){
-  glow(c,x,-14,44,'#ffdf3777');
-  rect(c,x-27,-8,54,8,'#ff9b28');
-  rect(c,x-27,-10,54,5,'#fff983');
-  for(const y of [-21,-32]){
-    for(let i=-3;i<=3;i++)rect(c,x+i*4-2,y+Math.abs(i)*3,4,5,'#fff573');
+  glow(c,x,-17,48,'#ffffff80');
+  rect(c,x-30,-13,60,13,'#100c30');
+  rect(c,x-27,-10,54,8,'#ffffff');
+  for(const border of [2,0]){
+    for(const y of [-25,-38]){
+      for(let i=-3;i<=3;i++){
+        rect(c,x+i*4-2-border,y+Math.abs(i)*3-border,4+2*border,6+2*border,border?'#100c30':'#ffffff');
+      }
+    }
   }
 }
 function ceiling(c,x,w,h){
