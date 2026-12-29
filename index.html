@@ -2447,13 +2447,24 @@ function drawPower(c,point,shield){
 // World 4 is drawn in the same upward-positive course coordinates as the runner.
 function emberOrb(c,x,y){
   c.save();c.translate(x,y);c.scale(1.2,1.2);
-  glow(c,0,0,60,'#ff25efbb');
-  for(const [r,col] of [[23,'#230c36'],[21,'#ff67f9'],[16,'#fff'],[12,'#ff16c7']]){
+  // Keep a dark rim against bright skies and a luminous pink halo on dark ones.
+  const halo=c.createRadialGradient(0,0,21,0,0,60);
+  halo.addColorStop(0,'#ff9aff');
+  halo.addColorStop(.32,'#ff28ec99');
+  halo.addColorStop(1,'#ff28ec00');
+  c.save();c.globalCompositeOperation='screen';
+  rect(c,-60,-60,120,120,halo);
+  c.restore();
+  const core=c.createRadialGradient(0,0,0,0,0,12);
+  core.addColorStop(0,'#fff4ff');
+  core.addColorStop(.52,'#ff90ed');
+  core.addColorStop(1,'#ff18ce');
+  for(const [r,col] of [[23,'#33083e'],[21,'#ff94fb'],[17,'#fff'],[12,core]]){
     c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=col;c.fill();
   }
   for(let i=0;i<6;i++){
     const angle=i*Math.PI/3+(save.reduced?0:t*3);
-    rect(c,29*Math.cos(angle)-2,29*Math.sin(angle)-2,4,4,'#ffbaff');
+    rect(c,29*Math.cos(angle)-2,29*Math.sin(angle)-2,4,4,'#fff4ff');
   }
   c.restore();
 }
