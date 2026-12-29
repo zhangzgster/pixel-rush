@@ -503,7 +503,16 @@ function drawPassages(c,p,left,right){
           hoverSaw(c,dx-o.w/2,o,routeSawY(p,o));
         }else{
           c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
-          spike(c,-o.w/2,0,o.w,Math.abs(o.wall-o.tip));
+          const height=routeSpikeHeight(p,o);
+          if(o.extend){
+            rect(c,-27,-3,54,8,'#240f36');
+            for(let i=-2;i<=2;i++)rect(c,i*10-3,-1,6,4,'#ffbd33');
+            if(!height){
+              c.beginPath();c.moveTo(-10,-8);c.lineTo(0,-18);c.lineTo(10,-8);
+              c.lineWidth=4;c.strokeStyle='#ffda48';c.stroke();
+            }
+          }
+          if(height)spike(c,-o.w/2,0,o.w,height);
           c.restore();
         }
       }

@@ -600,9 +600,13 @@ for(const course of courses.filter(c=>c.flight)){
     const margin=.34-.04*index;
     for(const lane of course.world===1?[1,-1]:[1,2,-1]){
       const pattern=routePatterns[lane];
-      let sawIndex=0;
+      let sawIndex=0,spikeIndex=0;
       lanes[lane]=Array.from({length:count},(_,i)=>{
-        const [type,side]=pattern[(i+index)%pattern.length];
+        const [type,anchor]=pattern[(i+index)%pattern.length];
+        // Two spring traps followed by a fixed spike. The underground route
+        // also gets a ceiling trap in each pair.
+        const spring=type==='spike'&&spikeIndex++%3!==2;
+        const side=spring&&lane===-1&&spikeIndex%2===0?1:anchor;
         // Shorten the intervals toward the exit without crowding the ramps.
         const u=i/(count-1),progress=(index+u)/forks.length;
         const time=margin+(passageLength-2*margin)*(u+.15*u*(1-u));
@@ -612,7 +616,9 @@ for(const course of courses.filter(c=>c.flight)){
         const tip=passageCenter(course,x,lane)+side*gap;
         const sideways=type==='saw'&&sawIndex++%2===0;
         const travel=sideways?19+3*course.world+2*progress:0;
-        return {type,side,x,wall,tip,travel,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
+        const depth=(index+time/passageLength)/forks.length;
+        const extend=spring?.24-.13*depth-.02*(course.world-1):0;
+        return {type,side,x,wall,tip,travel,extend,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
       });
     }
     return lanes;
@@ -627,6 +633,14 @@ function routeSawX(p,o){
 function routeSawY(p,o){
   return o.tip+o.side*(o.w/2+4*Math.sin(routeSawPhase(p,o)));
 }
+function routeSpikeHeight(p,o){
+  const height=Math.abs(o.wall-o.tip);
+  if(!o.extend)return height;
+  // Fully extended just before the leading edge can touch the player.
+  const remaining=(o.x-p.x)/p.course.speed;
+  const amount=Math.min(1,Math.max(0,1+(.08-remaining)/o.extend));
+  return height*amount*amount*(3-2*amount);
+}
 function hitsPassageObstacle(p,o){
   const dx=Math.max(0,Math.abs(p.x-routeSawX(p,o))-15);
   if(dx>=o.w/2)return false;
@@ -635,7 +649,9 @@ function hitsPassageObstacle(p,o){
     const dy=Math.max(0,Math.abs(y-routeSawY(p,o))-19);
     return dx*dx+dy*dy<(o.w/2-2)**2;
   }
-  const edge=o.tip+(o.wall-o.tip)*dx*2/o.w;
+  const height=routeSpikeHeight(p,o);
+  if(!height)return false;
+  const edge=o.wall-o.side*height*(1-dx*2/o.w);
   return (y-edge)*o.side+18>0;
 }
 function rampMix(elapsed){
@@ -1218,7 +1234,7 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawX,routeSawY};
+if(typeof module!=='undefined')module.exports={sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
 
 // Wide, beveled pixel lettering. Each row is a bitmap, including the counters.
 const alphabet={
@@ -2026,7 +2042,16 @@ function drawPassages(c,p,left,right){
           hoverSaw(c,dx-o.w/2,o,routeSawY(p,o));
         }else{
           c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
-          spike(c,-o.w/2,0,o.w,Math.abs(o.wall-o.tip));
+          const height=routeSpikeHeight(p,o);
+          if(o.extend){
+            rect(c,-27,-3,54,8,'#240f36');
+            for(let i=-2;i<=2;i++)rect(c,i*10-3,-1,6,4,'#ffbd33');
+            if(!height){
+              c.beginPath();c.moveTo(-10,-8);c.lineTo(0,-18);c.lineTo(10,-8);
+              c.lineWidth=4;c.strokeStyle='#ffda48';c.stroke();
+            }
+          }
+          if(height)spike(c,-o.w/2,0,o.w,height);
           c.restore();
         }
       }

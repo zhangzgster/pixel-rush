@@ -1,4 +1,4 @@
-const {sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSawX,routeSawY}=require('../src/engine');
+const {sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
 const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
@@ -196,6 +196,20 @@ for(const course of courses.filter(c=>c.flight)){
         const previous=course.passages[index-1][lane];
         assert.ok(hazards.length>previous.length);
         assert.ok(hazards.find(o=>o.type==='saw').sawRate>previous.filter(o=>o.type==='saw').at(-1).sawRate);
+      }
+      const traps=hazards.filter(o=>o.extend);
+      assert.ok(hazards.some(o=>o.type==='spike'&&!o.extend));
+      assert.equal(new Set(traps.map(o=>o.side)).size,2);
+      if(index)assert.ok(traps[0].extend<course.passages[index-1][lane].filter(o=>o.extend).at(-1).extend);
+      for(const [i,o] of traps.entries()){
+        if(i)assert.ok(o.extend<traps[i-1].extend);
+        const p=freshRun(course),height=Math.abs(o.wall-o.tip);
+        p.x=o.x-course.speed*(.081+o.extend);
+        assert.equal(routeSpikeHeight(p,o),0);
+        p.x=o.x-course.speed*(.08+o.extend/2);
+        assert.ok(Math.abs(routeSpikeHeight(p,o)-height/2)<1e-6);
+        p.x=o.x-o.w/2-15;
+        assert.ok(Math.abs(routeSpikeHeight(p,o)-height)<1e-6);
       }
       const blades=hazards.filter(o=>o.type==='saw');
       assert.ok(blades.some(o=>o.travel)&&blades.some(o=>!o.travel));
