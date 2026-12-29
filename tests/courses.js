@@ -356,6 +356,11 @@ for(const c of courses.filter(c=>c.flight)){
   for(const [i,o] of moving.entries()){
     if(i)assert.ok(o.dropTime<moving[i-1].dropTime&&o.trigger<moving[i-1].trigger);
     const probe=freshRun(c);
+    assert.equal(o.hidden,c.world===2);
+    const normalTrigger=.44-.23*o.x/c.end;
+    probe.x=o.x-c.speed*(normalTrigger+.05);
+    assert.equal(ceilingSpikeHeight(probe,o)>0,c.world===2);
+    assert.ok(Math.abs(o.trigger-normalTrigger-(c.world===2 ? .1 : 0))<1e-8);
     probe.x=o.x-c.speed*(o.trigger+DT);
     assert.equal(ceilingSpikeHeight(probe,o),0);
     probe.x=o.x-c.speed*(o.trigger-o.dropTime/2);

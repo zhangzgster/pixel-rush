@@ -441,7 +441,8 @@ for(const course of courses.filter(c=>c.flight)){
       if(course.ceilingSpikes.length%2===1){
         const progress=x/course.end;
         tooth.dropTime=.24-.16*progress;
-        tooth.trigger=.44-.23*progress;
+        tooth.hidden=course.world===2;
+        tooth.trigger=.44-.23*progress+(tooth.hidden ? .1 : 0);
       }
       course.ceilingSpikes.push(tooth);
     }

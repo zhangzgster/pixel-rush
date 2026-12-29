@@ -408,7 +408,7 @@ function drawFlightCeiling(c,run,left,right){
     if(dx-o.w/2>right)break;
     if(dx+o.w/2<left)continue;
     const height=ceilingSpikeHeight(run,o);
-    if(o.dropTime){
+    if(o.dropTime&&!o.hidden){
       rect(c,dx-17,-3,34,6,'#250d31');
       for(let i=-1;i<=1;i++)rect(c,dx+i*10-3,-1,6,3,'#ffbd33');
       if(!height){
