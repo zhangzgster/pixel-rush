@@ -27,7 +27,7 @@ save.worldSlots=worlds.map((_,i)=>{
   return Number.isInteger(slot)&&slot>=0?Math.min(slot,openCount(i)-1):0;
 });
 function syncGuardian(){
-  const complete=save.best.every(p=>p===100)||(save.legacyGuardian&&save.best.slice(0,36).every(p=>p===100));
+  const complete=save.keptGuardian||save.best.every(p=>p===100)||(save.legacyGuardian&&save.best.slice(0,36).every(p=>p===100));
   const owned=save.owned.includes(guardianId);
   if(complete&&!owned)save.owned.push(guardianId);
   if(!complete&&owned){
@@ -285,7 +285,8 @@ function result(){
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
 }
 function dismiss(){
-  if(dialogMode==='pause')resume();
+  if(dialogMode==='reset'){settings();$('#resetProgress').focus()}
+  else if(dialogMode==='pause')resume();
   else if(dialogMode==='store'&&returnMode==='result'){modal.className='';result()}
   else if(dialogMode==='result')lobby();
   else{closeModal();returnFocus?.focus({preventScroll:true})}
@@ -294,10 +295,29 @@ modal.oncancel=e=>{e.preventDefault();dismiss()};
 modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss()}};
 function settings(){
   returnFocus=$('#settings');
-  show('settings',title('Settings')+audioControls()+'<label class="option">Instant retry<input type="checkbox" id="auto"></label><label class="option">Reduced effects<input type="checkbox" id="reduced"></label>'+btn('Done','done',true));
+  show('settings',title('Settings')+audioControls()+'<label class="option">Instant retry<input type="checkbox" id="auto"></label><label class="option">Reduced effects<input type="checkbox" id="reduced"></label>'+
+    btn('Reset level progress','resetProgress')+btn('Done','done',true));
   bindAudio();
   for(const k of ['auto','reduced']){const el=$('#'+k);el.checked=save[k];el.onchange=()=>{save[k]=el.checked;persist()}}
   $('#done').onclick=dismiss;
+  $('#resetProgress').onclick=confirmProgressReset;
+}
+function confirmProgressReset(){
+  show('reset',title('Reset levels')+
+    '<p>This clears best scores and attempts in all four worlds. Each world starts again at Level 1.</p>'+
+    '<p>You keep your coins, characters, trails and settings. This cannot be undone.</p>'+
+    btn('Cancel','cancelReset',true)+btn('Reset all levels','confirmReset'));
+  $('#cancelReset').onclick=dismiss;
+  $('#cancelReset').focus();
+  $('#confirmReset').onclick=()=>{
+    // Keep the completion rewards even when the next page load sees zero clears.
+    if(save.owned.includes(guardianId))save.keptGuardian=true;
+    save.best.fill(0);
+    save.attempts.fill(0);
+    save.worldSlots.fill(0);
+    lobby(0);
+    $('#play').focus();
+  };
 }
 let trailShop=false,swatches=[];
 function openShop(){

@@ -551,6 +551,29 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    await p.goto(testURL+'?progress=complete');
    assert.equal(await p.locator('#completeProgress').count(),0);
    assert.deepEqual(await getSave(),upgraded);
+   // Reset a test profile with the completion rewards equipped.
+   await p.evaluate(()=>{
+     const s=window.gameTest.save;
+     s.selected=12;s.trailId=11;
+     localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+   });
+   await p.reload();
+   const beforeReset=await getSave();
+   await p.setViewportSize({width:390,height:844});
+   await click('#settings');await snap('reset-settings');await click('#resetProgress');
+   await snap('reset-confirm');await click('#cancelReset');
+   assert.deepEqual(await getSave(),beforeReset);
+   await click('#resetProgress');await p.keyboard.press('Escape');
+   assert.deepEqual(await getSave(),beforeReset);
+   await click('#resetProgress');await click('#confirmReset');await p.reload();
+   assert.deepEqual(await getSave(),{...beforeReset,level:0,worldSlots:[0,0,0,0],
+     best:Array(49).fill(0),attempts:Array(49).fill(0),keptGuardian:true});
+   assert.equal(await p.textContent('#info strong'),'+602×');
+   for(let w=0;w<4;w++){
+     await click('#worlds');await p.locator('.worldCard').nth(w).click();
+     assert.equal((await getSave()).level,w*12);
+     assert.equal(await p.locator('#dots button:enabled').count(),1);
+   }
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
