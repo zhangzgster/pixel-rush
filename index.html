@@ -618,7 +618,8 @@ for(const course of courses.filter(c=>c.flight)){
         const travel=sideways?19+3*course.world+2*progress:0;
         const depth=(index+time/passageLength)/forks.length;
         const extend=spring?.24-.13*depth-.02*(course.world-1):0;
-        return {type,side,x,wall,tip,travel,extend,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
+        const hidden=spring&&course.world===2&&index===forks.length-1;
+        return {type,side,x,wall,tip,travel,extend,hidden,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
       });
     }
     return lanes;
@@ -636,9 +637,10 @@ function routeSawY(p,o){
 function routeSpikeHeight(p,o){
   const height=Math.abs(o.wall-o.tip);
   if(!o.extend)return height;
-  // Fully extended just before the leading edge can touch the player.
+  // Give unmarked traps an extra tenth of a second to react.
+  const lead=o.hidden ? .18 : .08;
   const remaining=(o.x-p.x)/p.course.speed;
-  const amount=Math.min(1,Math.max(0,1+(.08-remaining)/o.extend));
+  const amount=Math.min(1,Math.max(0,1+(lead-remaining)/o.extend));
   return height*amount*amount*(3-2*amount);
 }
 function hitsPassageObstacle(p,o){
@@ -2026,7 +2028,7 @@ function drawPassages(c,p,left,right){
       c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
       const hazards=course.passages[index][lane]||[];
       for(let dx=28;dx<width;dx+=86){
-        if(hazards.some(o=>Math.abs(o.x-start-dx)<38+o.travel))continue;
+        if(hazards.some(o=>!o.hidden&&Math.abs(o.x-start-dx)<38+o.travel))continue;
         const y=-routeCenter(course,index,lane,start+dx);
         const slope=routeCenter(course,index,lane,start+dx-5)-routeCenter(course,index,lane,start+dx+5);
         c.save();c.translate(dx,y);c.rotate(Math.atan2(slope,10));
@@ -2043,7 +2045,7 @@ function drawPassages(c,p,left,right){
         }else{
           c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
           const height=routeSpikeHeight(p,o);
-          if(o.extend){
+          if(o.extend&&!o.hidden){
             rect(c,-27,-3,54,8,'#240f36');
             for(let i=-2;i<=2;i++)rect(c,i*10-3,-1,6,4,'#ffbd33');
             if(!height){

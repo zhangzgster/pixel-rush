@@ -204,9 +204,13 @@ for(const course of courses.filter(c=>c.flight)){
       for(const [i,o] of traps.entries()){
         if(i)assert.ok(o.extend<traps[i-1].extend);
         const p=freshRun(course),height=Math.abs(o.wall-o.tip);
-        p.x=o.x-course.speed*(.081+o.extend);
+        const hidden=course.world===2&&index===forks.length-1;
+        assert.equal(o.hidden,hidden);
+        const lead=hidden ? .18 : .08;
+        p.x=o.x-course.speed*(lead+.001+o.extend);
         assert.equal(routeSpikeHeight(p,o),0);
-        p.x=o.x-course.speed*(.08+o.extend/2);
+        p.x=o.x-course.speed*(lead+o.extend/2);
+        if(hidden)assert.equal(routeSpikeHeight(p,{...o,hidden:false}),0);
         assert.ok(Math.abs(routeSpikeHeight(p,o)-height/2)<1e-6);
         p.x=o.x-o.w/2-15;
         assert.ok(Math.abs(routeSpikeHeight(p,o)-height)<1e-6);

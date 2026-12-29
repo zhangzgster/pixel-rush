@@ -251,7 +251,8 @@ for(const course of courses.filter(c=>c.flight)){
         const travel=sideways?19+3*course.world+2*progress:0;
         const depth=(index+time/passageLength)/forks.length;
         const extend=spring?.24-.13*depth-.02*(course.world-1):0;
-        return {type,side,x,wall,tip,travel,extend,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
+        const hidden=spring&&course.world===2&&index===forks.length-1;
+        return {type,side,x,wall,tip,travel,extend,hidden,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
       });
     }
     return lanes;
@@ -269,9 +270,10 @@ function routeSawY(p,o){
 function routeSpikeHeight(p,o){
   const height=Math.abs(o.wall-o.tip);
   if(!o.extend)return height;
-  // Fully extended just before the leading edge can touch the player.
+  // Give unmarked traps an extra tenth of a second to react.
+  const lead=o.hidden ? .18 : .08;
   const remaining=(o.x-p.x)/p.course.speed;
-  const amount=Math.min(1,Math.max(0,1+(.08-remaining)/o.extend));
+  const amount=Math.min(1,Math.max(0,1+(lead-remaining)/o.extend));
   return height*amount*amount*(3-2*amount);
 }
 function hitsPassageObstacle(p,o){

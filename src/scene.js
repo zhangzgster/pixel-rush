@@ -487,7 +487,7 @@ function drawPassages(c,p,left,right){
       c.lineWidth=3;c.strokeStyle=color;c.stroke(top);c.stroke(base);
       const hazards=course.passages[index][lane]||[];
       for(let dx=28;dx<width;dx+=86){
-        if(hazards.some(o=>Math.abs(o.x-start-dx)<38+o.travel))continue;
+        if(hazards.some(o=>!o.hidden&&Math.abs(o.x-start-dx)<38+o.travel))continue;
         const y=-routeCenter(course,index,lane,start+dx);
         const slope=routeCenter(course,index,lane,start+dx-5)-routeCenter(course,index,lane,start+dx+5);
         c.save();c.translate(dx,y);c.rotate(Math.atan2(slope,10));
@@ -504,7 +504,7 @@ function drawPassages(c,p,left,right){
         }else{
           c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
           const height=routeSpikeHeight(p,o);
-          if(o.extend){
+          if(o.extend&&!o.hidden){
             rect(c,-27,-3,54,8,'#240f36');
             for(let i=-2;i<=2;i++)rect(c,i*10-3,-1,6,4,'#ffbd33');
             if(!height){
