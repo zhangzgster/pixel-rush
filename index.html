@@ -2340,14 +2340,16 @@ function drawPower(c,point,shield){
 
 // World 4 is drawn in the same upward-positive course coordinates as the runner.
 function emberOrb(c,x,y){
-  glow(c,x,y,60,'#ff25efbb');
+  c.save();c.translate(x,y);c.scale(1.5,1.5);
+  glow(c,0,0,60,'#ff25efbb');
   for(const [r,col] of [[23,'#230c36'],[21,'#ff67f9'],[16,'#fff'],[12,'#ff16c7']]){
-    c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=col;c.fill();
+    c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=col;c.fill();
   }
   for(let i=0;i<6;i++){
     const angle=i*Math.PI/3+(save.reduced?0:t*3);
-    rect(c,x+29*Math.cos(angle)-2,y+29*Math.sin(angle)-2,4,4,'#ffbaff');
+    rect(c,29*Math.cos(angle)-2,29*Math.sin(angle)-2,4,4,'#ffbaff');
   }
+  c.restore();
 }
 function emberPortal(c,x,y,s){
   const [label,col]=emberModes[s.mode];
