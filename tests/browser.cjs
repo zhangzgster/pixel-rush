@@ -41,6 +41,11 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        }
        let j=0;
        for(let i=0;i<30000&&!modal.open;i++){
+         if(run.inTwin){
+           if(run.sectionTick%120===0)render();
+           if(window.gameTest.control(run)==='tap')for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'Space'}));
+           update();continue;
+         }
          if(run.course.flight&&i%120===0)render();
          const o=run.course.obstacles[j];
          if(run.course.flight?i%15===0:o&&run.x>o.x+o.w*.5-run.course.speed*(o.type==='block'?.51:.36)){

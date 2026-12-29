@@ -620,7 +620,7 @@ function routeFlight(p,rate){
 function press(p){
   if(p.room||p.readyTicks)return;
   if(atVault(p)){enterVault(p);return}
-  if(p.course.sections)return emberPress(p);
+  if(p.course.sections||p.inTwin)return emberPress(p);
   if(p.course.flight){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
@@ -689,7 +689,7 @@ function useSecondLife(p){
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
-  if(p.course.sections){
+  if(p.course.sections||p.inTwin){
     stepEmber(p,held);
     if(p.status==='dead'&&p.shield){
       p.lifeUsed=true;p.shield=false;p.status='running';p.readyTicks=120;
@@ -697,6 +697,9 @@ function step(p,held){
     }
   }else if(p.course.flight){rememberPosition(p);fly(p)}
   else{rememberPosition(p);runGround(p,held)}
+  if(p.status==='won'&&p.course.twin&&!p.inTwin){
+    p.inTwin=true;p.status='running';enterSection(p,0);return;
+  }
   if(p.status==='dead'&&p.shield)return useSecondLife(p);
   if(p.status!=='running'||p.room)return;
   const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
@@ -800,14 +803,22 @@ function emberBand(section,x){
 function emberRunner(mode){return mode==='R'||mode==='G'||mode==='D'}
 // Both runners use one altitude measured away from their respective rail.
 // Offset paired blades within the same jump arc, never across a landing.
-function buildTwin(section,slot){
+function buildTwin(section,slot,world){
   const {speed,start}=section;
-  const difficulty=slot/12;
+  const difficulty=world===3?slot/12:(world-1+slot/12)*.4;
+  const count=world===3?9+Math.floor(slot/2):5+world+Math.floor(slot/4);
+  section.height=world===3?530:emberHeight;
   let time=1.4;
-  for(let i=0;i<9+Math.floor(slot/2);i++){
+  for(let i=0;i<count;i++){
     const x=start+time*speed;
-    const inverted=(i+slot)%2===1;
-    const pattern=(i+slot)%7;
+    const inverted=(i+slot+3-world)%2===1;
+    const pattern=(i+slot+3-world)%7;
+    if(world===3&&i%4===2){
+      // A single orb on either rail boosts the shared jump arc.
+      section.hazards.push({type:'orb',x,wall:x+.32*speed,inverted:(slot+Math.floor(i/4))%2===1});
+      time+=1.64-.1*difficulty;
+      continue;
+    }
     const width=(.32+.1*difficulty)*speed;
     if(i<2){
       section.hazards.push({type:i?'saw':'spikes',x,width,inverted});
@@ -848,7 +859,7 @@ function buildEmber([name,order,reward],slot){
       half:95-27*difficulty+(mode==='U'?25:mode==='W'?10:0),hazards:[]};
     const ground=mode==='R'||mode==='G';
     let time=index===0?1.65:1.13;
-    if(mode==='D')time=buildTwin(section,slot);
+    if(mode==='D')time=buildTwin(section,slot,course.world);
     const count=mode==='D'?0:(ground?6:9)+((slot+index)%3)+Math.floor(slot/5);
     for(let k=0;k<count;k++){
       const pattern=(k*5+slot*3+index*7)%11;
@@ -903,7 +914,7 @@ function buildEmber([name,order,reward],slot){
   placeSecret(course);
   courses.push(course);
 }
-function emberSection(p){return p.course.sections[p.section]}
+function emberSection(p){return p.inTwin?p.course.twin:p.course.sections[p.section]}
 function enterSection(p,index){
   p.section=index;p.sectionTick=0;
   const s=emberSection(p);
@@ -939,7 +950,7 @@ function stepEmber(p,held){
   p.sectionTick++;p.x=s.start+s.speed*p.sectionTick*DT;
   p.boost=Math.max(0,p.boost-DT);p.orbFlash=Math.max(0,(p.orbFlash||0)-DT);
   if(p.sectionTick>=s.ticks){
-    if(p.section+1===p.course.sections.length){p.status='won';p.x=p.course.end}
+    if(p.inTwin||p.section+1===p.course.sections.length){p.status='won';p.x=s.end}
     else enterSection(p,p.section+1);
     return;
   }
@@ -995,5 +1006,16 @@ function stepEmber(p,held){
 }
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
+// Keep the original end coordinate for flight timing and obstacle motion.
+for(const course of courses){
+  const {world,slot,speed}=course;
+  if(world!==1&&world!==2)continue;
+  const s={index:0,mode:'D',start:course.end,speed,tempo:1,
+    sawRate:1.1+world*.4+.03*slot,sawRamp:.2,hazards:[]};
+  s.ticks=Math.round((buildTwin(s,slot,world)+.25)*120);
+  s.duration=s.ticks*DT;
+  s.end=s.start+speed*s.duration;
+  course.twin=s;
+}
 
 if(typeof module!=='undefined')module.exports={hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};

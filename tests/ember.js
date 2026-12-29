@@ -40,6 +40,7 @@ function check(){
     const twin=c.sections.filter(s=>s.mode==='D');
     assert.equal(twin.length,1);
     const split=twin[0];
+    assert.equal(new Set(split.hazards.filter(o=>o.type==='orb').map(o=>o.inverted)).size,2);
     assert.notEqual(split.hazards[0].inverted,split.hazards[1].inverted);
     assert.notEqual(split.hazards[0].type,split.hazards[1].type);
     // Miss the first floor and ceiling obstacles separately, then test a shared shield.

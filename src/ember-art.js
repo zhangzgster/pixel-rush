@@ -30,7 +30,7 @@ function emberPortal(c,x,y,s){
 }
 function emberRail(c,s,from,to,side,edge,col){
   const wall=x=>{
-    if(emberRunner(s.mode))return side>0?-emberHeight:0;
+    if(emberRunner(s.mode))return side>0?-(s.height||emberHeight):0;
     const {center,half}=emberBand(s,x);
     return -Math.max(0,Math.min(emberHeight,center+side*half));
   };
@@ -63,7 +63,7 @@ function emberObstacle(c,s,o,x){
       for(let i=-1;i<=1;i++)spike(c,i*24-12,0,24,27);
     }
   }else{
-    c.translate(sawX(s,o,x),o.inverted?-emberHeight:0);if(o.inverted)c.scale(1,-1);
+    c.translate(sawX(s,o,x),o.inverted?-(s.height||emberHeight):0);if(o.inverted)c.scale(1,-1);
     if(o.type==='orb'){
       if(o.chained){
         for(let i=1;i<12;i++){
@@ -94,7 +94,7 @@ function emberObstacle(c,s,o,x){
       glow(c,x,-100,w*.75,'#ff003632');
     }else if(o.type==='low'||o.type==='saw'){
       const high=o.type==='low',height=emberSawHeight(s,o,x);
-      if(high)for(let y=s.mode==='D'?-emberHeight/2:-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
+      if(high)for(let y=s.mode==='D'?-s.height/2:-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
       hoverSaw(c,-31,{w:62,passUnder:high},height);
     }else{
       const n=Math.round(o.width/39);
@@ -103,29 +103,32 @@ function emberObstacle(c,s,o,x){
   }
   c.restore();
 }
-function drawEmber(c,p,left,right,depth){
+function drawEmber(c,p,left,right,depth,zoom){
   const {course,x}=p;
+  const sections=p.inTwin?[course.twin]:course.sections;
+  const finish=course.twin?.end??course.end;
+  const height=emberSection(p).height||emberHeight;
   const col=vistas[course.id-12].colors[3];
-  rect(c,left,-emberHeight,right-left,emberHeight,'#10051b66');
+  rect(c,left,-height,right-left,height,'#10051b66');
   if(!save.reduced){
     for(let i=0;i<36;i++){
-      const a=left+((i*1391+x*.19)%(right-left)),b=(i*73+t*32)%emberHeight;
+      const a=left+((i*1391+x*.19)%(right-left)),b=(i*73+t*32)%height;
       rect(c,a,-b,3,3,i%2?col+'ac':'#ffcca666');
     }
   }
   c.save();c.translate(-x,0);
   const lo=left+x,hi=right+x;
-  for(const s of course.sections){
+  for(const s of sections){
     if(s.end<lo-220||s.start>hi+120)continue;
     const from=Math.max(lo,s.index?s.start:lo),to=Math.min(hi,s.end);
     if(from<to){
       const twin=s.mode==='D';
       for(const side of [-1,1]){
         const ink=twin?(side>0?'#ff80c8':'#73fff6'):col;
-        emberRail(c,s,from,to,side,side>0?-H/scale:depth,ink);
+        emberRail(c,s,from,to,side,side>0?-H/zoom:depth,ink);
       }
       if(twin){
-        const mid=-emberHeight/2;
+        const mid=-s.height/2;
         rect(c,from,mid-2,to-from,4,'#0b092988');
         for(let a=s.start+Math.ceil((from-s.start)/52)*52;a<to;a+=52){
           rect(c,a,mid-1,17,2,'#d1d7ff99');
@@ -141,14 +144,14 @@ function drawEmber(c,p,left,right,depth){
     }
     for(const o of s.hazards)if(o.x>lo-450&&o.x<hi+230)emberObstacle(c,s,o,x);
   }
-  for(const s of course.sections){
+  for(const s of sections){
     if(!s.index||s.start<lo-90||s.start>hi+90)continue;
     emberPortal(c,s.start,-emberHeight/2,s);
   }
   if(!p.visited)secretRing(c,p,course.ringX,-course.ringY);
-  if(hi>course.end-80){
-    glow(c,course.end,-180,240,'#ffbe50aa');
-    for(let i=0;i<14;i++)for(let j=0;j<3;j++)rect(c,course.end+j*28,-28*(i+1),28,28,(i+j)%2?'#ffc74f':'#160b25');
+  if(hi>finish-80){
+    glow(c,finish,-180,240,'#ffbe50aa');
+    for(let i=0;i<14;i++)for(let j=0;j<3;j++)rect(c,finish+j*28,-28*(i+1),28,28,(i+j)%2?'#ffc74f':'#160b25');
   }
   c.restore();
 }

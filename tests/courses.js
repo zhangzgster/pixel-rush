@@ -8,10 +8,17 @@ for(const a of [.19999,.2])for(const b of [.19999,.2]){
   assert.deepEqual([r.spawnDouble,r.spawnShield],[a<.2,b<.2]);
   assert.equal(rolls.length,0);
 }
+const {control}=require('./ember');
+function playTwin(p){
+  if(control(p)==='tap')press(p);
+  step(p,false);
+}
+for(const c of courses)assert.equal(!!c.twin,c.world>0);
 function play(course,offset,skip=false) {
   const p=freshRun(course);
   let index=0;
   while(p.status==='running'){
+    if(p.inTwin){playTwin(p);continue}
     const obstacle=course.obstacles[index];
     const delta=typeof offset==='function'?offset(index):offset;
     if(!skip && obstacle && p.x>=obstacle.x+obstacle.w/2-course.speed*((obstacle.type==='block'?.505:.36)+delta)){
@@ -297,6 +304,7 @@ for(const course of courses.filter(c=>c.flight)){
         if(p.lane===2)assert.equal(passageCenter(course,p.x,2),(42+flightCeiling(course,p.x))/2);
       }
     }
+    while(p.inTwin&&p.status==='running')playTwin(p);
     assert.equal(p.status,'won',course.name+' '+choices);
     assert.equal(seen,3);
     assert.deepEqual(p.routes,choices);
@@ -403,6 +411,7 @@ for(const c of courses.filter(c=>c.flight)){
     credit+=forkAhead(paced)?8:tapRate(paced);
     step(paced,false);
   }
+  while(paced.inTwin&&paced.status==='running')playTwin(paced);
   assert.equal(paced.status,'won');
   for(const interval of [9,15,20]){
     const p=freshRun(c);
@@ -410,6 +419,7 @@ for(const c of courses.filter(c=>c.flight)){
       if(tick%interval===0)press(p);
       step(p,false);
     }
+    while(p.inTwin&&p.status==='running')playTwin(p);
     assert.equal(p.status,interval===15?'won':'dead');
     if(interval===9)assert.ok(p.hitRoof);
   }
@@ -448,6 +458,7 @@ for(const course of courses){
   const p=newRun(course,()=>0);
   let index=0;
   for(let tick=0;tick<30000&&p.status==='running';tick++){
+    if(p.inTwin){playTwin(p);continue}
     if(p.room){
       const snapshot=()=>[p.x,p.y,p.vy,p.angle,p.flightTicks];
       const entry=snapshot();
@@ -531,6 +542,7 @@ for(const course of courses){
   const p=newRun(course,()=>0);
   let index=0,previous=0;
   for(let tick=0;tick<32000&&p.status==='running';tick++){
+    if(p.inTwin){playTwin(p);continue}
     if(!p.readyTicks&&!p.shield){
       if(course.flight){
         if(p.flightTicks%15===0)press(p);

@@ -20,6 +20,8 @@ Open **Worlds** next to Shop to start any of the four worlds. Each starts with l
 
 The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto white launch pads to clear extra-wide spike rows. Void Core pads launch about 32% higher than Prism Drift pads. Stay low beneath hanging spikes.
 
+Every level in Worlds 2 and 3 ends with a Twin portal, including the flight levels. Tap once to jump both runners together. Watch both rails for hazards.
+
 ## World 4 · Ember Circuit
 
 Ember Circuit has 12 courses and a 13th finale, **Core Break**. The finale has 28 sections and pays 5,000 base coins. Players who earned the Void Guardian in the previous 36-level edition keep it and the Void Flame. New players earn both after completing all 49 levels.
@@ -32,7 +34,7 @@ Each level starts slow and speeds up at every portal until the last section runs
 | Invert | Run on the ceiling. Jump down and use the same pink orbs. |
 | Jet | Hold to thrust upward, release to fall. Allow for momentum. |
 | Wave | Hold to climb diagonally, release to dive. |
-| Twin | One tap jumps both runners away from their rails. Watch the floor and ceiling together. Stay on both rails under a hanging saw. A hit on either side affects both runners. |
+| Twin | One tap jumps both runners away from their rails. Watch the floor and ceiling together. Stay on both rails under a hanging saw. Tap again at a pink orb on either path to boost both runners. A hit on either side affects both runners. |
 | Pulse | Tap in midair to bounce. |
 
 ## Analytics

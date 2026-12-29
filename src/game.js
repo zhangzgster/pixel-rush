@@ -193,7 +193,7 @@ function start(id=level){
   if(change)resize();else render();
 }
 function progress(){
-  const pct=Math.min(100,Math.floor(run.x/run.course.end*100));
+  const pct=Math.min(100,Math.floor(run.x/(run.course.twin?.end??run.course.end)*100));
   if(run.room){
     if($('#vault').hidden){
       release();trail=[];particles=[];
@@ -212,13 +212,17 @@ function progress(){
     return pct;
   }
   $('#fill').style.width=pct+'%';$('#pct').textContent=pct+'%';
-  if(run.course.sections){
+  if(run.inTwin){
+    $('#flight').hidden=true;
+    $('#hint').hidden=false;
+    $('#hint').textContent='Twin · Tap to jump both together';
+  }else if(run.course.sections){
     const s=emberSection(run),[name,color,how]=emberModes[s.mode];
     const ring=!run.visited&&run.x<run.course.ringX+s.speed*.12&&run.course.ringX-run.x<s.speed*run.course.revealTime;
     const next=run.course.sections[s.index+1];
     const approaching=next&&s.end-run.x<s.speed*.72;
     const hint=ring?'Tap at the gold ring to enter':approaching?
-      'Next · '+emberModes[next.mode][0]+' · '+next.tempo.toFixed(2)+'×':name+' · '+how;
+      'Next · '+emberModes[next.mode][0]+' · '+next.tempo.toFixed(2)+'×':s.mode==='D'?'Twin · Tap pink to boost both':name+' · '+how;
     if($('#hint').textContent!==hint){
       $('#hint').textContent=hint;
       $('#hint').style.color=ring?'#ffdf65':approaching?emberModes[next.mode][1]:color;
@@ -273,7 +277,7 @@ function result(){
   const action=!won?'Retry':advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
     run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
-  const report=run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
+  const report=run.inTwin&&!won?'<p>Twin · Watch both rails and jump together.</p>':run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?(run.course.finale?'Victory':'Complete'):'Crashed')+
     (won?'<div class="earned">'+rewardLabel(run.course,run.payout)+'</div><p>'+run.course.name+' · Balance '+save.coins+' coins</p>':
     '<p>'+run.course.name+' · '+progress()+'% &nbsp; / &nbsp; Best '+save.best[level]+'%</p>')+
@@ -419,13 +423,19 @@ function bankVault(){
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
-    const oldSection=run.section,oldOrb=run.orb;
+    const oldSection=run.section,oldOrb=run.orb,wasTwin=run.inTwin;
     const hadDouble=run.double,hadShield=run.shield;
     step(run,held);
     if(run.orb&&run.orb!==oldOrb){
       effect('tap');burst(run.x,run.y+22,20,['#ff7dff','white'],.4);
+      const s=emberSection(run);
+      if(s.mode==='D')burst(run.x,s.height-run.y-22,20,['#ff7dff','white'],.4);
     }
-    if(run.section!==oldSection){
+    if(run.section!==oldSection||run.inTwin!==wasTwin){
+      if(run.inTwin){
+        release();
+        world.setAttribute('aria-label','Twin mode. Tap to jump both runners together.');
+      }
       trail=[];effect('tap');
       burst(run.x,run.y+22,24,[emberModes[emberSection(run).mode][1],'white'],.75);
     }
@@ -558,15 +568,17 @@ function drawRunner(c){
     const r=trail[i];c.save();c.globalAlpha=.21*i/trail.length;
     c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
   }
-  if(run.course.flight)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
-  if(run.course.sections)emberSprite(c,run);
+  if(run.course.flight&&!run.inTwin)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
+  if(run.course.sections||run.inTwin)emberSprite(c,run);
   else sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
   if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
 }
 function track(c){
-  c.save();c.translate(px,ground);c.scale(scale,scale);
-  const left=-px/scale-2,right=(W-px)/scale+2,depth=(H-ground)/scale+1;
-  if(run.course.sections)drawEmber(c,run,left,right,depth);
+  const twin=run.inTwin||(run.course.sections&&emberSection(run).mode==='D');
+  const zoom=twin?Math.min(H/(run.inTwin?770:940),W/770):scale;
+  c.save();c.translate(px,ground);c.scale(zoom,zoom);
+  const left=-px/zoom-2,right=(W-px)/zoom+2,depth=(H-ground)/zoom+1;
+  if(run.course.sections||run.inTwin)drawEmber(c,run,left,right,depth,zoom);
   else drawCourse(c,left,right,depth);
   for(const coin of run.course.levelCoins){
     const x=coin.x-run.x;
@@ -577,9 +589,9 @@ function track(c){
   if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
     drawRunner(c);
-    if(run.course.sections&&emberSection(run).mode==='D'){
+    if(twin){
       // Mirror the whole player, including the equipped trail and shared shield.
-      c.save();c.translate(0,-emberHeight);c.scale(1,-1);
+      c.save();c.translate(0,-emberSection(run).height);c.scale(1,-1);
       drawRunner(c);
       c.restore();
     }
@@ -625,7 +637,8 @@ function drawCourse(c,left,right,depth){
     spike(c,x-s.w/2,0,s.w,s.h);
   }
   const finish=run.course.end-run.x;
-  if(finish<right){
+  if(run.course.twin&&finish<right+90)emberPortal(c,finish,-emberHeight/2,run.course.twin);
+  else if(finish<right){
     glow(c,finish,-80,160,'#45ffd690');
     rect(c,finish-4,-208,8,208,'#60ffdb');
     for(let i=0;i<6;i++)for(let j=0;j<4;j++)rect(c,finish+i*13,-208+j*13,13,13,(i+j)%2?'#1a1647':'white');
@@ -677,7 +690,7 @@ function jump(){
     effect('tap');burst(run.x,run.y+22,10,['#ff7dff','white'],.4);
   }
   if(run.room){release();return}
-  if(run.course.flight){
+  if(run.course.flight&&!run.inTwin){
     effect('tap');
     burst(run.x-16,run.y+8,5,['#ffbd36','#ff6730','#ffface'],.4);
   }else held=true;
@@ -711,7 +724,7 @@ world.addEventListener('pointerdown',e=>{
   if(e.button!==0||mode!=='play')return;
   e.preventDefault();
   if(run.room){pointer=e.pointerId;world.setPointerCapture(pointer);aimRoom(e);return}
-  if(run.course.flight){jump();return}
+  if(run.course.flight&&!run.inTwin){jump();return}
   if(pointer!==null)return;
   pointer=e.pointerId;world.setPointerCapture(pointer);jump();
 });
