@@ -104,7 +104,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    const fixture=require('node:fs').readFileSync('index.html','utf8')
      .replace('freshRun(course,random=Math.random)','freshRun(course,random=()=>window.skipPowers?1:0)')
      .replace('})();\n</script>',`
-     window.gameTest={control: ${control.toString()},update,render,modal,save,sounds,enterVault,progress,
+     window.gameTest={control: ${control.toString()},update,render,modal,save,sounds,enterVault,progress,start,
        sweepVault(){
          progress();
          for(const radius of [.49,1])for(let i=0;i<=32;i++){
@@ -588,6 +588,39 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      assert.equal((await getSave()).level,w*12);
      assert.equal(await p.locator('#dots button:enabled').count(),1);
    }
+   // Save twice, crash after a coin, then cross it again on both retry paths.
+   const checkpoints=await p.evaluate(()=>{
+     const g=window.gameTest;
+     const key=code=>{
+       for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code}));
+     };
+     const tick=n=>{for(let i=0;i<n;i++)g.update()};
+     const marker=document.querySelector('#checkpoint');
+     window.skipPowers=true;g.save.auto=false;g.start(0);
+     const coins=g.save.coins;
+     tick(30);key('Digit1');
+     const first=marker.style.left;
+     tick(185);key('Space');tick(35);key('Numpad1');
+     const replaced=!marker.hidden&&marker.style.left!==first;
+     const pos=()=>[g.run.x,g.run.y,g.run.vy,g.run.head].join(',');
+     const saved=pos();
+     const resumed=[];
+     for(const auto of [false,true]){
+       g.save.auto=auto;
+       for(let i=0;i<1500&&g.mode==='play';i++){
+         const r=g.run,o=r.course.obstacles[1];
+         if(r.grounded&&r.x<o.x&&r.x>=o.x+o.w/2-r.course.speed*.36)key('Space');
+         g.update();
+       }
+       for(let i=0;i<60&&g.mode==='dead'&&!g.modal.open;i++)g.update();
+       if(!auto)document.querySelector('#retry').click();
+       resumed.push([pos()===saved,g.run.readyTicks,g.save.coins-coins,g.run.levelPickups.size]);
+       tick(120);
+     }
+     key('KeyR');
+     return [replaced,resumed,marker.hidden,g.run.x];
+   });
+   assert.deepEqual(checkpoints,[true,[[true,120,2,1],[true,120,2,1]],true,0]);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

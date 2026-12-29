@@ -50,7 +50,8 @@ header,#hud{--h:clamp(42px,6.2vh,62px);display:flex;align-items:center;gap:clamp
 #pause{pointer-events:auto}
 #runInfo{line-height:1.2;min-width:7em}
 #runInfo small{display:block;color:#a49be0;font-size:.68em;letter-spacing:.06em;margin-top:.2em}
-.progress{flex:1;margin-left:auto;background:#0c092a;height:1em;box-shadow:0 2px #070524;border:2px solid #918bd5;border-radius:20px;overflow:hidden}
+.progress{position:relative;flex:1;margin-left:auto;background:#0c092a;height:1em;box-shadow:0 2px #070524;border:2px solid #918bd5;border-radius:20px;overflow:hidden}
+#checkpoint{position:absolute;top:0;bottom:0;width:4px;transform:translateX(-50%);background:#ffdf55;box-shadow:0 0 0 2px #401e56,0 0 8px #ffce36}
 #fill{height:100%;background:linear-gradient(#a1ffef,#29eeb7);border-radius:20px}
 #pct{min-width:3em;text-align:center;font-family:monospace}
 #hint{position:fixed;bottom:13%;left:50%;transform:translateX(-50%);font-size:clamp(12px,min(4.15vw,2.6vh),27px);border:0;background:none;box-shadow:none;color:#efeaff}

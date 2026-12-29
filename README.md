@@ -71,8 +71,11 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 | Repeat jumps in levels 1–11 | Hold the jump control |
 | Fly in level 12 of Worlds 1–3 | Tap, click, or press Space repeatedly. Holding gives just one boost. |
 | Pause or resume | P, Escape, or the on-screen controls |
-| Restart a run | R |
+| Set or replace a checkpoint | 1 or Numpad 1 during play, outside vaults |
+| Restart from the beginning and clear the checkpoint | R |
 | Mute or unmute | M or the sound controls in Settings and Pause |
+
+A gold mark shows your latest checkpoint. Retry or Instant retry returns you there after a crash with one second to get ready. Leaving the level, restarting, finishing, or reloading clears it. Banked coins stay collected.
 
 Your browser stores coins, characters, best scores, and settings locally. The hosted and downloaded games have separate saves.
 

@@ -126,6 +126,7 @@ function openWorlds(){
 function lobby(id=level){
   if(!available(id))return;
   if(id!==level)effect('tap');
+  clearCheckpoint();
   closeModal();mode='lobby';level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;persist();selectMusic();
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#hud').hidden=true;$('#lobby').hidden=false;world.classList.remove('active');
   const course=courses[level];
@@ -156,13 +157,42 @@ function lobby(id=level){
   });
   resize();
 }
-function start(id=level){
+let checkpoint=null;
+function clearCheckpoint(){
+  checkpoint=null;
+  $('#checkpoint').hidden=true;
+}
+function checkpointMessage(text){
+  $('#vaultResult').textContent=text;
+  $('#vaultResult').hidden=false;
+  run.feedbackTicks=121;
+}
+function markCheckpoint(){
+  if(run.room||run.readyTicks)return;
+  // Keep course object identities for orbs and coins, but isolate mutable motion history.
+  checkpoint={...run,routes:run.routes.slice(),checkpoints:run.checkpoints.slice()};
+  const percent=100*run.x/(run.course.twin?.end??run.course.end);
+  $('#checkpoint').style.left=percent+'%';
+  $('#checkpoint').hidden=false;
+  checkpointMessage('Checkpoint saved · '+Math.floor(percent)+'%');
+  effect('tap');
+}
+function restoreCheckpoint(){
+  // Rewards already banked and a spent shield must survive every rewind.
+  const {levelPickups,levelBonus,visited,collected,bonus,lifeUsed}=run;
+  return {...checkpoint,routes:checkpoint.routes.slice(),checkpoints:checkpoint.checkpoints.slice(),
+    levelPickups,levelBonus,visited,collected,bonus,lifeUsed,shield:checkpoint.shield&&!lifeUsed,
+    jumped:false,landed:false,readyTicks:120};
+}
+function start(id=level,retry=false){
   if(!available(id))return;
   if(mode!=='dead'||!save.auto)effect('tap');
   release();closeModal();document.activeElement?.blur();
   const change=id!==level;
+  const rewind=retry&&mode==='dead'&&checkpoint?.course===courses[id];
+  if(!rewind)clearCheckpoint();
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
-  mode='play';selectMusic();run=freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
+  mode='play';selectMusic();run=rewind?restoreCheckpoint():freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#doubleCoins').hidden=true;$('#shieldState').hidden=true;
@@ -190,6 +220,14 @@ function start(id=level){
     world.setAttribute('aria-label',world.getAttribute('aria-label')+'. At forks, tap to rise or ease off to descend. Fly into a passage.');
   }
   $('#hint').style.color='';$('#hint').hidden=false;
+  if(rewind){
+    checkpointMessage('Checkpoint · Get ready!');
+    $('#doubleCoins').hidden=!run.double;
+    $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
+    $('#shieldState').hidden=!run.shield&&!run.lifeUsed;
+    $('#shieldState').textContent=run.shield?'2 lives':'1 life left';
+    if(run.inTwin)world.setAttribute('aria-label','Twin mode. Tap to jump both runners together. Tap again at a pink orb to boost both.');
+  }
   progress();
   if(change)resize();else render();
 }
@@ -279,7 +317,7 @@ function result(){
   const won=mode==='won',index=run.course.world;
   const advance=won&&run.course.flight;
   const target=!won||run.course.finale?level:advance?(index+1)*worldSize:level+1;
-  const action=!won?'Retry':advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
+  const action=!won?(checkpoint?'Retry checkpoint':'Retry'):advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
   const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
     run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
   const report=run.inTwin&&!won?'<p>Twin · Watch both rails and jump together.</p>':run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
@@ -291,7 +329,7 @@ function result(){
     (won&&run.course.finale?'<p>Ember Circuit conquered'+(save.best.every(v=>v===100)?' · All 49 levels cleared!':'!')+'</p>':'')+
     report+message+btn(action,'retry',true)+
     '<div class="row">'+btn('Levels','levels')+btn('Shop','openStore')+'</div>');
-  $('#retry').onclick=()=>start(target);
+  $('#retry').onclick=()=>start(target,!won);
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
 }
 function dismiss(){
@@ -493,6 +531,7 @@ function update(){
       const firstClear=save.best[level]!==100;
       save.best[level]=Math.max(save.best[level],percent);
       if(mode==='won'){
+        clearCheckpoint();
         // Stack the pickup with an already-owned Guardian before checking unlocks.
         run.payout=levelReward(run.course)*(run.double?2:1);
         run.guardianEarned=firstClear&&syncGuardian();
@@ -505,7 +544,7 @@ function update(){
   }else if((mode==='dead'||mode==='won')&&!modal.open){
     retryTime-=DT;
     if(retryTime<=0){
-      if(mode==='dead'&&save.auto)start();else result();
+      if(mode==='dead'&&save.auto)start(level,true);else result();
     }
   }
   if(mode==='pause')return;
@@ -766,6 +805,9 @@ window.addEventListener('keydown',e=>{
   }else if(mode==='play'){
     if(jumpKeys.includes(e.code)){e.preventDefault();jump()}
     else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
+    else if((e.code==='Digit1'||e.code==='Numpad1'||e.key==='1')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      e.preventDefault();markCheckpoint();
+    }
     else if(e.code==='KeyR')start();
   }
 });
