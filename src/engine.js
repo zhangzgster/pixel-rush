@@ -448,17 +448,50 @@ for(const course of courses.filter(c=>c.flight)){
     }
   }
 }
-function ceilingSpikeHeight(p,o){
+// Fit saws into clear stretches between spikes, away from the fork ramps.
+for(const course of courses.filter(c=>c.flight)){
+  course.ceilingSaws=[];
+  for(let x=course.speed*1.2;x<course.end-160;x+=12){
+    if([x-130,x,x+130].some(pos=>passageOpen(course,pos)))continue;
+    if(course.ceilingSpikes.some(o=>Math.abs(o.x-x)<60))continue;
+    if(course.drops.some(o=>Math.abs(o.x+o.w/2-x)<76))continue;
+    const progress=x/course.end,roof=flightCeiling(course,x);
+    const blade={x,roof,w:48,h:Math.min(32,(roof-150)/2),passUnder:true};
+    if(course.ceilingSaws.length%2===1){
+      blade.hidden=course.world===2;
+      blade.dropTime=.23-.14*progress;
+      blade.trigger=.48-.22*progress+(blade.hidden ? .1 : 0);
+    }
+    course.ceilingSaws.push(blade);
+    x+=course.speed*(1.06-.16*course.world);
+  }
+}
+function ceilingDepth(p,o){
   if(!o.dropTime)return o.h;
   const remaining=(o.x-p.x)/p.course.speed;
   const t=Math.max(0,Math.min(1,(o.trigger-remaining)/o.dropTime));
   return o.h*t*t*(3-2*t);
 }
+function ceilingSawY(p,o){
+  const depth=ceilingDepth(p,o);
+  return depth>0?o.roof+o.w/2-depth:null;
+}
+function hitsCeilingSaw(p){
+  for(const o of p.course.ceilingSaws){
+    const dx=Math.max(0,Math.abs(p.x-o.x)-16);
+    if(dx>=o.w/2)continue;
+    const y=ceilingSawY(p,o);
+    if(y===null)continue;
+    const dy=Math.max(0,Math.abs(p.y+SIZE/2-y)-19);
+    if(Math.hypot(dx,dy)<o.w/2-3)return true;
+  }
+  return false;
+}
 function hitsCeilingSpike(p){
   for(const o of p.course.ceilingSpikes){
     const dx=Math.max(0,Math.abs(p.x-o.x)-14);
     if(dx>=o.w/2)continue;
-    const height=ceilingSpikeHeight(p,o);
+    const height=ceilingDepth(p,o);
     if(height>0&&p.y+SIZE-3>o.roof-height*(1-2*dx/o.w))return true;
   }
   return false;
@@ -621,6 +654,7 @@ function fly(p){
   p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
   p.freeY=p.y;
   routeFlight(p,rate);
+  if(hitsCeilingSaw(p)){p.hitRoof=true;p.hitHazard='saw';p.status='dead';return}
   if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsCeilingSpike(p)||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
@@ -917,4 +951,4 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={ceilingSpikeHeight,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
+if(typeof module!=='undefined')module.exports={hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};

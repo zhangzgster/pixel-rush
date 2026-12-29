@@ -1,4 +1,4 @@
-const {ceilingSpikeHeight,hitsCeilingSpike,sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
+const {hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
 const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
@@ -351,6 +351,24 @@ for(let world=1;world<=2;world++){
 }
 // Follow the charge rate between forks and steer high at each entrance.
 for(const c of courses.filter(c=>c.flight)){
+  const traps=c.ceilingSaws.filter(o=>o.dropTime);
+  assert.ok(traps.length>=2&&traps.length<c.ceilingSaws.length);
+  for(const o of c.ceilingSaws){
+    const p=freshRun(c);
+    assert.ok(forks.every(f=>o.x/c.speed<f-1.28||o.x/c.speed>f+passageLength+.58));
+    if(o.dropTime){
+      assert.equal(o.hidden,c.world===2);
+      p.x=o.x-c.speed*(o.trigger+DT);
+      assert.equal(ceilingSawY(p,o),null);
+      p.x=o.x-c.speed*(o.trigger-o.dropTime/2);
+      assert.ok(Math.abs(ceilingSawY(p,o)-(o.roof+o.w/2-o.h/2))<1e-6);
+    }
+    p.x=o.x;
+    p.y=o.roof-o.h-44-2;
+    assert.ok(!hitsCeilingSaw(p));
+    p.y+=12;
+    assert.ok(hitsCeilingSaw(p));
+  }
   const moving=c.ceilingSpikes.filter(o=>o.dropTime);
   assert.ok(moving.length>1&&moving.length<c.ceilingSpikes.length);
   for(const [i,o] of moving.entries()){
@@ -359,14 +377,14 @@ for(const c of courses.filter(c=>c.flight)){
     assert.equal(o.hidden,c.world===2);
     const normalTrigger=.44-.23*o.x/c.end;
     probe.x=o.x-c.speed*(normalTrigger+.05);
-    assert.equal(ceilingSpikeHeight(probe,o)>0,c.world===2);
+    assert.equal(ceilingDepth(probe,o)>0,c.world===2);
     assert.ok(Math.abs(o.trigger-normalTrigger-(c.world===2 ? .1 : 0))<1e-8);
     probe.x=o.x-c.speed*(o.trigger+DT);
-    assert.equal(ceilingSpikeHeight(probe,o),0);
+    assert.equal(ceilingDepth(probe,o),0);
     probe.x=o.x-c.speed*(o.trigger-o.dropTime/2);
-    assert.ok(Math.abs(ceilingSpikeHeight(probe,o)-o.h/2)<1e-6);
+    assert.ok(Math.abs(ceilingDepth(probe,o)-o.h/2)<1e-6);
     probe.x=o.x-o.w/2-14;
-    assert.equal(ceilingSpikeHeight(probe,o),o.h);
+    assert.equal(ceilingDepth(probe,o),o.h);
   }
   for(const o of c.ceilingSpikes){
     const p=freshRun(c);

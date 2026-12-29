@@ -402,12 +402,29 @@ function drawFlightCeiling(c,run,left,right){
     c.beginPath();c.moveTo(a+61,-24);c.lineTo(a+70,-16);c.lineTo(a+79,-24);
     c.strokeStyle='#fff3cf';c.lineWidth=4;c.stroke();
   }
+  c.save();
+  c.beginPath();c.rect(left,0,right-left,100);c.clip();
+  for(const o of course.ceilingSaws){
+    const dx=o.x-x;
+    if(dx+o.w<left||dx-o.w>right)continue;
+    const axle=ceilingSawY(run,o);
+    if(axle!==null)hoverSaw(c,dx-o.w/2,o,axle-o.roof);
+    else if(!o.hidden){
+      rect(c,dx-25,0,50,5,'#30132f');
+      for(let j=-1;j<=1;j++){
+        const a=dx+j*14;
+        c.beginPath();c.moveTo(a-5,4);c.lineTo(a,10);c.lineTo(a+5,4);
+        c.lineWidth=3;c.strokeStyle='#ffbe37';c.stroke();
+      }
+    }
+  }
+  c.restore();
   c.scale(1,-1);
   for(const o of course.ceilingSpikes){
     const dx=o.x-x;
     if(dx-o.w/2>right)break;
     if(dx+o.w/2<left)continue;
-    const height=ceilingSpikeHeight(run,o);
+    const height=ceilingDepth(run,o);
     if(o.dropTime&&!o.hidden){
       rect(c,dx-17,-3,34,6,'#250d31');
       for(let i=-1;i<=1;i++)rect(c,dx+i*10-3,-1,6,3,'#ffbd33');
