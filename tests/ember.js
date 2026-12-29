@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {sawX,emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
-function control(p){
+function control(p,lead=0){
   const s=emberSection(p),x=p.x,center=t=>emberBand(s,x+t*s.speed).center;
   if(s.mode==='W')return center(.05)>p.y+22?'hold':'release';
   if(s.mode==='F')return center(.20)>p.y+22+p.vy*.19?'hold':'release';
@@ -9,7 +9,7 @@ function control(p){
     if(o.type==='low')continue;
     const until=(o.x-x)/s.speed;
     if(p.grounded&&until>0&&until<=.36)return 'tap';
-    if(o.type==='orb'&&o!==p.orb&&until<0&&until>-.02)return 'tap';
+    if(o.type==='orb'&&o!==p.orb&&until<lead&&until>lead-.02)return 'tap';
   }
   return 'release';
 }
@@ -21,6 +21,21 @@ function check(){
     for(const [i,s] of c.sections.entries()){
       if(i)assert.ok(s.speed>c.sections[i-1].speed,c.name);
       assert.equal(s.tempo,s.speed/c.speed);
+    }
+    // A short early or late press must work through full inverted and triple chains.
+    for(const lead of [.15,-.11]){
+      const test=freshRun(c,()=>1);
+      let held=false,activations=0;
+      while(test.status==='running'){
+        const action=test.sectionTick%6&&['W','F','U'].includes(emberSection(test).mode)?(held?'hold':'release'):control(test,lead);
+        if(action==='tap'||action==='hold'&&!held)press(test);
+        held=action==='hold';
+        const before=test.orb;
+        step(test,held);
+        if(test.orb&&test.orb!==before)activations++;
+      }
+      assert.equal(test.status,'won',c.name+' orb lead '+lead+' section '+test.section);
+      assert.equal(activations,c.sections.flatMap(s=>s.hazards).filter(o=>o.type==='orb').length);
     }
     const twin=c.sections.filter(s=>s.mode==='D');
     assert.equal(twin.length,1);

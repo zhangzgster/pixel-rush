@@ -1,6 +1,6 @@
 // World 4 is drawn in the same upward-positive course coordinates as the runner.
 function emberOrb(c,x,y){
-  c.save();c.translate(x,y);c.scale(1.5,1.5);
+  c.save();c.translate(x,y);c.scale(1.2,1.2);
   glow(c,0,0,60,'#ff25efbb');
   for(const [r,col] of [[23,'#230c36'],[21,'#ff67f9'],[16,'#fff'],[12,'#ff16c7']]){
     c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=col;c.fill();

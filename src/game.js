@@ -419,9 +419,12 @@ function bankVault(){
 function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
-    const oldSection=run.section;
+    const oldSection=run.section,oldOrb=run.orb;
     const hadDouble=run.double,hadShield=run.shield;
     step(run,held);
+    if(run.orb&&run.orb!==oldOrb){
+      effect('tap');burst(run.x,run.y+22,20,['#ff7dff','white'],.4);
+    }
     if(run.section!==oldSection){
       trail=[];effect('tap');
       burst(run.x,run.y+22,24,[emberModes[emberSection(run).mode][1],'white'],.75);
@@ -669,9 +672,8 @@ function frame(now){
 function jump(){
   if(mode!=='play')return;
   if(run.room||run.readyTicks)return;
-  const orb=run.orb;
   press(run);
-  if(run.orb!==orb||run.course.sections&&emberSection(run).mode==='U'){
+  if(run.course.sections&&emberSection(run).mode==='U'){
     effect('tap');burst(run.x,run.y+22,10,['#ff7dff','white'],.4);
   }
   if(run.room){release();return}

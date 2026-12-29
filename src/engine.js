@@ -907,7 +907,7 @@ function emberSection(p){return p.course.sections[p.section]}
 function enterSection(p,index){
   p.section=index;p.sectionTick=0;
   const s=emberSection(p);
-  p.x=s.start;p.angle=p.vy=p.buffer=0;p.orb=null;
+  p.x=s.start;p.angle=p.vy=p.buffer=0;p.orb=p.queuedOrb=null;p.orbFlash=p.orbBlendTicks=0;
   p.grounded=emberRunner(s.mode);
   p.y=s.mode==='G'?emberHeight-SIZE:p.grounded?0:emberHeight/2-SIZE/2;
   p.boost=0;
@@ -916,10 +916,10 @@ function emberPress(p){
   const s=emberSection(p);
   if(s.mode==='U'){p.vy=310;p.boost=.13;return}
   if(!p.grounded){
-    const orb=s.hazards.find(o=>o.type==='orb'&&p.orb!==o&&Math.abs(p.x-o.x)<s.speed*(.088-.003*p.course.slot));
-    if(orb&&Math.abs(p.y+SIZE/2-(orb.inverted?emberHeight-138:138))<40){
-      p.vy=orb.inverted?-570:570;p.orb=orb;p.orbFlash=.16;return;
-    }
+    // Buffer one press for one orb, even if the button is released early.
+    const orb=s.hazards.find(o=>o.type==='orb'&&o!==p.orb&&
+      o.x-p.x<=s.speed*.16&&p.x-o.x<=s.speed*.12);
+    if(orb){p.queuedOrb=orb;return}
   }
   if(emberRunner(s.mode))p.buffer=.085;
 }
@@ -948,7 +948,21 @@ function stepEmber(p,held){
     if(p.grounded&&(p.buffer>0||held)){
       p.vy=sign*668;p.jumped=true;p.grounded=false;p.buffer=0;
     }
+    const orb=p.queuedOrb;
+    if(orb&&p.x>=orb.x){
+      p.queuedOrb=null;
+      const altitude=sign===1?p.y:emberHeight-SIZE-p.y;
+      if(!p.grounded&&Math.abs(altitude-116)<90){
+        // Blend a late press back onto the same arc before the next wall.
+        const lag=Math.max(0,(p.x-orb.x)/s.speed-DT);
+        p.orbBlendTicks=9;
+        p.orbCatchup=(116+570*lag-920*lag*lag-altitude)/p.orbBlendTicks;
+        p.vy=sign*(570-1840*lag);
+        p.orb=orb;p.orbFlash=.16;p.buffer=0;
+      }
+    }
     p.buffer-=DT;p.vy-=sign*1840*DT;p.y+=p.vy*DT;
+    if(p.orbBlendTicks>0){p.y+=sign*p.orbCatchup;p.orbBlendTicks--}
     let altitude=sign===1?p.y:emberHeight-SIZE-p.y;
     if(altitude<=0){
       p.landed=!p.grounded;p.grounded=true;p.vy=p.angle=0;
