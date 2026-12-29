@@ -426,6 +426,28 @@ for(const course of courses){
   });
 }
 
+// Leave the forks, merges and moving ceiling traps clear of fixed teeth.
+for(const course of courses.filter(c=>c.flight)){
+  course.ceilingSpikes=[];
+  const w=36,count=3+course.world;
+  for(let start=384;start<course.end-200;start+=480-96*course.world){
+    for(let i=0;i<count;i++){
+      const x=start+(i+.5)*w;
+      if([x-60,x,x+60].some(pos=>passageOpen(course,pos)))continue;
+      if(course.drops.some(o=>Math.abs(o.x+o.w/2-x)<66))continue;
+      const roof=flightCeiling(course,x);
+      const h=Math.min(i%2?30:25,(roof-150)/2);
+      course.ceilingSpikes.push({x,w,h,roof});
+    }
+  }
+}
+function hitsCeilingSpike(p){
+  for(const o of p.course.ceilingSpikes){
+    const dx=Math.max(0,Math.abs(p.x-o.x)-14);
+    if(dx<o.w/2&&p.y+SIZE-3>o.roof-o.h*(1-2*dx/o.w))return true;
+  }
+  return false;
+}
 function hitsDrop(p){
   const drops=p.course.drops;
   while(drops[p.dropHead]&&drops[p.dropHead].x+64<p.x-16)p.dropHead++;
@@ -584,7 +606,7 @@ function fly(p){
   p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
   p.freeY=p.y;
   routeFlight(p,rate);
-  if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
+  if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsCeilingSpike(p)||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
   const saws=p.course.obstacles;
   while(saws[p.head]&&saws[p.head].x+saws[p.head].w<p.x-16)p.head++;
@@ -880,4 +902,4 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
+if(typeof module!=='undefined')module.exports={hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};

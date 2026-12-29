@@ -172,8 +172,8 @@ function start(id=level){
   if(run.course.world===1)$('#hint').textContent=run.course.flight?'Tap in waves · Watch the rate':'Run onto gold pads to launch';
   if(run.course.world===2)$('#hint').textContent=run.course.flight?'Fast bursts · Watch the rate':'Stay low under hanging spikes';
   if(run.course.flight&&!run.course.world){
-    $('#hint').textContent='Match the tap rate · Stay below the ceiling';
-    world.setAttribute('aria-label','Match the tap rate to fly between the saws and the lowering ceiling');
+    $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
+    world.setAttribute('aria-label','Match the tap rate to fly between the saws and ceiling spikes');
   }else if(run.course.flight){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');

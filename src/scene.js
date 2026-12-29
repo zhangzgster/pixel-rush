@@ -402,6 +402,12 @@ function drawFlightCeiling(c,run,left,right){
     c.beginPath();c.moveTo(a+61,-24);c.lineTo(a+70,-16);c.lineTo(a+79,-24);
     c.strokeStyle='#fff3cf';c.lineWidth=4;c.stroke();
   }
+  c.scale(1,-1);
+  for(const o of course.ceilingSpikes){
+    const dx=o.x-x;
+    if(dx-o.w/2>right)break;
+    if(dx+o.w/2>=left)spike(c,dx-o.w/2,0,o.w,o.h);
+  }
   c.restore();
 }
 

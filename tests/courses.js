@@ -1,4 +1,4 @@
-const {sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
+const {hitsCeilingSpike,sawX,enterVault,vaultPoint,leaveVault,courses:allCourses,DT,step,freshRun:newRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,openingAt,forkAhead,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY}=require('../src/engine');
 const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
@@ -351,6 +351,17 @@ for(let world=1;world<=2;world++){
 }
 // Follow the charge rate between forks and steer high at each entrance.
 for(const c of courses.filter(c=>c.flight)){
+  assert.ok(c.ceilingSpikes.length>0);
+  for(const o of c.ceilingSpikes){
+    const p=freshRun(c);
+    p.x=o.x;
+    assert.equal(o.roof,flightCeiling(c,p.x));
+    assert.ok(forks.every(f=>p.x/c.speed<f-1.28||p.x/c.speed>f+passageLength+.58));
+    p.y=o.roof-o.h-44-2;
+    assert.ok(!hitsCeilingSpike(p));
+    p.y+=9;
+    assert.ok(hitsCeilingSpike(p));
+  }
   const paced=freshRun(c);
   let credit=120;
   for(let tick=0;tick<flightSeconds/DT&&paced.status==='running';tick++){
