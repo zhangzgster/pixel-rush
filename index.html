@@ -3291,8 +3291,6 @@ function available(id){
   const course=courses[id];
   return !!course&&course.slot<openCount(course.world);
 }
-// Preserve rewards earned before the expansion.
-if(save.best.length===36&&save.best.every(v=>v===100))save.legacyGuardian=true;
 // Keep existing six-level profiles and initialize only the missing entries.
 for(const field of ['best','attempts']){
   save[field]=courses.map((_,i)=>Number.isFinite(save[field]?.[i])?save[field][i]:0);
@@ -3301,8 +3299,16 @@ save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
   return Number.isInteger(slot)&&slot>=0?Math.min(slot,openCount(i)-1):0;
 });
+const guardianWorlds=3;
+function clearedLevels(index){
+  const first=index*worldSize;
+  return save.best.slice(first,first+worldCount(index)).filter(p=>p===100).length;
+}
+function completedWorlds(){
+  return worlds.filter((_,i)=>clearedLevels(i)===worldCount(i)).length;
+}
 function syncGuardian(){
-  const complete=save.keptGuardian||save.best.every(p=>p===100)||(save.legacyGuardian&&save.best.slice(0,36).every(p=>p===100));
+  const complete=save.keptGuardian||completedWorlds()>=guardianWorlds;
   const owned=save.owned.includes(guardianId);
   if(complete&&!owned)save.owned.push(guardianId);
   if(!complete&&owned){
@@ -3379,7 +3385,7 @@ function openWorlds(){
   $('#close').onclick=dismiss;
   worlds.forEach(({name,factor,color},index)=>{
     const first=index*worldSize;
-    const cleared=save.best.slice(first,first+worldCount(index)).filter(p=>p===100).length;
+    const cleared=clearedLevels(index);
     const card=document.createElement('button');
     card.className='worldCard';
     card.style.setProperty('--tint',color);
@@ -3664,7 +3670,7 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear all 49 levels to unlock Void Guardian and Void Flame.'):'';
+  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear any 3 worlds to unlock Void Guardian and Void Flame.'):'';
   $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
@@ -3673,14 +3679,14 @@ function populate(){
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
     if(!trailShop&&i===guardianId){
-      const cleared=save.best.filter(p=>p===100).length;
-      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+courses.length;
+      const cleared=completedWorlds();
+      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+guardianWorlds;
       b.classList.add('guardian');
       b.disabled=!owned;
       b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
-        (owned?'2× coins active':'Clear all 49 for 2× coins')+'</small></strong><span>'+
+        (owned?'2× coins active':'Clear 3 worlds for 2× coins')+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
-      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of 49 levels cleared'));
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+guardianWorlds+' worlds cleared'));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
     }else if(!trailShop&&i===voidKingId){
       b.classList.add('voidKing');

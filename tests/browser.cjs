@@ -370,7 +370,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        if(w===2&&i===11){
          await click('#openStore');
          assert.ok(await p.locator('.guardian').isDisabled());
-         assert.equal(await p.textContent('.guardian span'),'35 / 49');
+         assert.equal(await p.textContent('.guardian span'),'2 / 3');
          await click('#trails');
          assert.ok(await p.locator('.voidTrail').isDisabled());
          assert.ok(!(await getSave()).ownedTrails.includes(11));
@@ -378,16 +378,21 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        }
        await click('#retry');await finish(12*w+i);
      }
+     if(w===2){
+       assert.match(await p.textContent('.guardianPrize'),/2× coins/);
+       const profile=await getSave();
+       assert.ok(profile.owned.includes(12)&&profile.ownedTrails.includes(11));
+       assert.equal(profile.coins,21584);
+     }
      if(w===3){
        assert.equal(await p.textContent('#retry'),'Play finale');
        await click('#levels');await click('#dots button:last-child');await waitTrack(48);
        await click('#play');await finish(48);
        assert.equal(await p.textContent('#retry'),'Play again');
-       assert.ok(await p.locator('.guardianPrize').isVisible());
+       assert.equal(await p.locator('.guardianPrize').count(),0);
        const coins=(await getSave()).coins;
-       assert.equal(coins,58082);
-       assert.equal(await p.textContent('.earned'),'+100002×');
-       assert.match(await p.textContent('.guardianPrize'),/2× coins/);
+       assert.equal(coins,94580);
+       assert.equal(await p.textContent('.earned'),'+200004×');
        await click('#openStore');await click('.guardian');
        await click('#trails');await click('.voidTrail');
        assert.equal((await getSave()).trailId,11);
@@ -552,6 +557,28 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    assert.deepEqual(flightBonus,['won',12,24]);
    assert.equal((await getSave()).coins,30+24+1000+12);
+   // Any three complete worlds qualify on load. A missing finale leaves only two.
+   for(const omitted of [0,1,2,3]){
+     await p.evaluate(omitted=>{
+       const s=window.gameTest.save;
+       s.best.fill(100);s.best[omitted*12]=99;
+       s.owned=s.owned.filter(id=>id!==12);
+       s.ownedTrails=s.ownedTrails.filter(id=>id!==11);
+       localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+     },omitted);
+     await p.reload();
+     const profile=await getSave();
+     assert.ok(profile.owned.includes(12)&&profile.ownedTrails.includes(11));
+     if(omitted===0){
+       await p.evaluate(()=>{
+         const s=window.gameTest.save;
+         s.best[48]=99;
+         localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
+       });
+       await p.reload();
+       assert.ok(!(await getSave()).owned.includes(12));
+     }
+   }
    // Existing Guardian owners keep the reward on a 36-level save upgrade.
    await p.evaluate(()=>{
      const s=window.gameTest.save;
