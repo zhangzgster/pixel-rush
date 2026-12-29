@@ -22,7 +22,7 @@ The multipliers compare corresponding courses with the original world. New cours
 
 Ember Circuit has 12 courses and a 13th finale, **Core Break**. The finale has 27 sections and pays 5,000 base coins. Players who earned the Void Guardian in the previous 36-level edition keep it and the Void Flame. New players earn both after completing all 49 levels.
 
-Portals show the next movement mode and the speed relative to the level's starting speed. The HUD announces the next portal. Gold rings still open optional vaults. A shield rewinds to the current portal after a crash.
+Each level starts slow and speeds up at every portal until the last section runs at twice the starting speed. Portals show the next movement mode and the speed relative to the level's starting speed. The HUD announces the next portal. Gold rings still open optional vaults. A shield rewinds to the current portal after a crash.
 
 | Mode | Controls |
 | --- | --- |

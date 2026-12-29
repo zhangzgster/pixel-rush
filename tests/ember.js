@@ -16,6 +16,12 @@ function control(p){
 function check(){
   assert.equal(courses.length,49);
   for(const c of courses.slice(36)){
+    assert.equal(c.sections[0].speed,c.speed);
+    assert.equal(c.sections.at(-1).speed,2*c.speed);
+    for(const [i,s] of c.sections.entries()){
+      if(i)assert.ok(s.speed>c.sections[i-1].speed,c.name);
+      assert.equal(s.tempo,s.speed/c.speed);
+    }
     const blades=c.sections.flatMap(s=>s.hazards.filter(o=>['low','saw'].includes(o.type)).map(o=>({s,o})));
     assert.ok(blades.some(({o})=>o.moving)&&blades.some(({o})=>!o.moving),c.name);
     assert.ok(blades.some(({o})=>o.travel));

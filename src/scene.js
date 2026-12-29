@@ -560,7 +560,8 @@ function drawPassages(c,p,left,right){
 }
 
 function secretRing(c,p,x,y){
-  const {ringX,speed,revealTime,ringRadius}=p.course;
+  const {ringX,revealTime,ringRadius}=p.course;
+  const speed=p.course.sections?emberSection(p).speed:p.course.speed;
   const remaining=(ringX-p.x)/speed;
   if(remaining>revealTime||remaining<-.12)return;
   c.save();c.translate(x,y);c.scale(ringRadius/32,ringRadius/32);

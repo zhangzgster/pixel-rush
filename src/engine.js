@@ -803,18 +803,19 @@ function emberBand(section,x){
 function buildEmber([name,order,reward],slot){
   const id=courses.length,finale=slot===12;
   const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
-    speed:665+slot*11,sections:[],obstacles:[],drops:[],sawSpikes:[]};
+    speed:440+slot*10,sections:[],obstacles:[],drops:[],sawSpikes:[]};
   const targets=[];
   let start=0,sawIndex=0;
   for(const [index,mode] of [...order].entries()){
     const difficulty=(slot+.9*index/order.length)/13;
-    const tempo=[1,1.22,.92,1.32,1.03,1.28,.95][index%7];
-    const speed=Math.round(course.speed*tempo);
+    // Each portal increases speed, reaching twice the opening pace at the last one.
+    const speed=Math.round(course.speed*(1+index/(order.length-1)));
+    const tempo=speed/course.speed;
     const section={index,mode,start,speed,tempo,
       sawRate:2.38+.05*slot+.6*index/order.length,sawRamp:.3/order.length,
       sign:(index+slot)%2?-1:1,
       rate:(mode==='W'?5.2:3.4)+difficulty*1.35+.15*(index%3),
-      half:95-27*difficulty+(mode==='U'?15:mode==='W'?10:0),hazards:[]};
+      half:95-27*difficulty+(mode==='U'?25:mode==='W'?10:0),hazards:[]};
     const ground=mode==='R'||mode==='G';
     let time=index===0?1.65:1.13;
     const count=(ground?6:9)+((slot+index)%3)+Math.floor(slot/5);
