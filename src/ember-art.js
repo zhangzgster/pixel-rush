@@ -68,7 +68,7 @@ function emberObstacle(c,s,o,x){
       if(o.chained){
         for(let i=1;i<12;i++){
           const t=.05*i;
-          rect(c,(t-.61)*s.speed,-138-570*t+920*t*t,5,5,'#ffaff8');
+          rect(c,(t-orbInterval)*s.speed,-138-570*t+920*t*t,5,5,'#ffaff8');
         }
       }else{
         // Mark the takeoff point and arc for jumps that need an extra tap.

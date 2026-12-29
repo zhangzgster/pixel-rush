@@ -737,6 +737,7 @@ for(const course of courses){
 
 // Insert extra jumps between beats without moving a pad away from its spikes
 // or putting a wall in the landing area around a vault.
+const orbInterval=.61;
 function placeRunOrbs(course){
   const {speed,obstacles,world,slot}=course;
   const count=world===1?2+Math.floor(slot/4):4+Math.floor(slot/3);
@@ -747,8 +748,13 @@ function placeRunOrbs(course){
     if(obstacles[index-1].x<course.ringX&&obstacles[index].x>course.ringX)index++;
     const prev=obstacles[index-1],next=obstacles[index];
     const x=prev.x+prev.w/2+1.14*speed;
-    const shift=Math.max(0,x+1.55*speed-(next.x+next.w/2));
-    course.orbs.push({type:'orb',x,wall:x+.32*speed,wallWidth:.19*speed*3/4});
+    // Introduce pairs after a single jump, then add more in later World 3 runs.
+    const pair=world===2&&i%2===0&&i/2<=1+Math.floor(slot/4);
+    const lastX=pair?x+orbInterval*speed:x;
+    const shift=Math.max(0,lastX+1.55*speed-(next.x+next.w/2));
+    const wallWidth=.19*speed*3/4;
+    course.orbs.push({type:'orb',x,wall:x+.32*speed,wallWidth});
+    if(pair)course.orbs.push({type:'orb',x:lastX,wall:lastX+.32*speed,wallWidth,chained:true});
     if(next.x<course.ringX)course.ringX+=shift;
     for(const o of obstacles.slice(index)){
       o.x+=shift;
@@ -1303,7 +1309,7 @@ function buildEmber([name,order,reward],slot){
         if(type==='orb'&&k===2){
           const links=finale?2:slot>=3||index%2?1:0;
           for(let link=0;link<links;link++){
-            time+=.61;
+            time+=orbInterval;
             const next=start+time*speed;
             section.hazards.push({type,x:next,wall:next+.32*speed,inverted,chained:true});
           }
@@ -2508,7 +2514,7 @@ function emberObstacle(c,s,o,x){
       if(o.chained){
         for(let i=1;i<12;i++){
           const t=.05*i;
-          rect(c,(t-.61)*s.speed,-138-570*t+920*t*t,5,5,'#ffaff8');
+          rect(c,(t-orbInterval)*s.speed,-138-570*t+920*t*t,5,5,'#ffaff8');
         }
       }else{
         // Mark the takeoff point and arc for jumps that need an extra tap.
@@ -3440,7 +3446,7 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
-  if(run.course.orbs)world.setAttribute('aria-label',world.getAttribute('aria-label')+'. Jump at pink arrows and tap again at the orb.');
+  if(run.course.orbs)world.setAttribute('aria-label',world.getAttribute('aria-label')+'. Jump at pink arrows and tap once at each orb.');
   if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode. In Twin, one tap jumps both runners.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
@@ -3504,7 +3510,8 @@ function progress(){
     $('#hint').textContent='Tap at the gold ring to enter';
   }else if(run.course.orbs?.some(o=>o.x-run.x<run.course.speed*1.1&&run.x-o.x<run.course.speed*.12)){
     $('#hint').hidden=false;
-    $('#hint').textContent='Jump at the arrows · Tap again at pink';
+    const pair=run.course.orbs.some(o=>o.chained&&o.x-run.x<run.course.speed*(1.1+orbInterval)&&run.x-o.x<run.course.speed*.12);
+    $('#hint').textContent=pair?'Jump · Tap each pink orb':'Jump at the arrows · Tap again at pink';
   }else if(run.visited||run.x>run.course.ringX||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
@@ -3903,7 +3910,7 @@ function drawCourse(c,left,right,depth){
   if(run.course.orbs){
     c.save();c.translate(-run.x,0);
     for(const orb of run.course.orbs){
-      if(orb.wall-run.x>left-100&&orb.x-run.x<right+run.course.speed*.36+40)
+      if(orb.wall-run.x>left-100&&orb.x-run.x<right+run.course.speed*(orb.chained?orbInterval:.36)+40)
         emberObstacle(c,run.course,orb,run.x);
     }
     c.restore();

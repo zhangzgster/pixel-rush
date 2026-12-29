@@ -183,7 +183,7 @@ function start(id=level){
     $('#hint').textContent='Match the tap rate · Dodge ceiling spikes';
     world.setAttribute('aria-label','Match the tap rate to fly between saws and spikes dropping from the lowering ceiling');
   }
-  if(run.course.orbs)world.setAttribute('aria-label',world.getAttribute('aria-label')+'. Jump at pink arrows and tap again at the orb.');
+  if(run.course.orbs)world.setAttribute('aria-label',world.getAttribute('aria-label')+'. Jump at pink arrows and tap once at each orb.');
   if(run.course.sections)world.setAttribute('aria-label','Hold to rise in wave and jet modes. Tap to jump, activate pink orbs, or bounce in pulse mode. In Twin, one tap jumps both runners.');
   if(run.course.flight){
     run.flightHint=$('#hint').textContent;
@@ -247,7 +247,8 @@ function progress(){
     $('#hint').textContent='Tap at the gold ring to enter';
   }else if(run.course.orbs?.some(o=>o.x-run.x<run.course.speed*1.1&&run.x-o.x<run.course.speed*.12)){
     $('#hint').hidden=false;
-    $('#hint').textContent='Jump at the arrows · Tap again at pink';
+    const pair=run.course.orbs.some(o=>o.chained&&o.x-run.x<run.course.speed*(1.1+orbInterval)&&run.x-o.x<run.course.speed*.12);
+    $('#hint').textContent=pair?'Jump · Tap each pink orb':'Jump at the arrows · Tap again at pink';
   }else if(run.visited||run.x>run.course.ringX||run.x/run.course.speed>3.3)$('#hint').hidden=true;
   return pct;
 }
@@ -646,7 +647,7 @@ function drawCourse(c,left,right,depth){
   if(run.course.orbs){
     c.save();c.translate(-run.x,0);
     for(const orb of run.course.orbs){
-      if(orb.wall-run.x>left-100&&orb.x-run.x<right+run.course.speed*.36+40)
+      if(orb.wall-run.x>left-100&&orb.x-run.x<right+run.course.speed*(orb.chained?orbInterval:.36)+40)
         emberObstacle(c,run.course,orb,run.x);
     }
     c.restore();

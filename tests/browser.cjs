@@ -49,7 +49,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
          if(run.course.flight&&i%120===0)render();
          for(const orb of run.course.orbs||[]){
            const until=(orb.x-run.x)/run.course.speed;
-           if(until<=.36&&until>.36-1/120||until<=0&&until>-1/120){
+           if(!orb.chained&&until<=.36&&until>.36-1/120||until<=0&&until>-1/120){
              render();
              for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'Space'}));
            }

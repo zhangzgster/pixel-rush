@@ -365,6 +365,7 @@ for(const course of courses){
 
 // Insert extra jumps between beats without moving a pad away from its spikes
 // or putting a wall in the landing area around a vault.
+const orbInterval=.61;
 function placeRunOrbs(course){
   const {speed,obstacles,world,slot}=course;
   const count=world===1?2+Math.floor(slot/4):4+Math.floor(slot/3);
@@ -375,8 +376,13 @@ function placeRunOrbs(course){
     if(obstacles[index-1].x<course.ringX&&obstacles[index].x>course.ringX)index++;
     const prev=obstacles[index-1],next=obstacles[index];
     const x=prev.x+prev.w/2+1.14*speed;
-    const shift=Math.max(0,x+1.55*speed-(next.x+next.w/2));
-    course.orbs.push({type:'orb',x,wall:x+.32*speed,wallWidth:.19*speed*3/4});
+    // Introduce pairs after a single jump, then add more in later World 3 runs.
+    const pair=world===2&&i%2===0&&i/2<=1+Math.floor(slot/4);
+    const lastX=pair?x+orbInterval*speed:x;
+    const shift=Math.max(0,lastX+1.55*speed-(next.x+next.w/2));
+    const wallWidth=.19*speed*3/4;
+    course.orbs.push({type:'orb',x,wall:x+.32*speed,wallWidth});
+    if(pair)course.orbs.push({type:'orb',x:lastX,wall:lastX+.32*speed,wallWidth,chained:true});
     if(next.x<course.ringX)course.ringX+=shift;
     for(const o of obstacles.slice(index)){
       o.x+=shift;
@@ -931,7 +937,7 @@ function buildEmber([name,order,reward],slot){
         if(type==='orb'&&k===2){
           const links=finale?2:slot>=3||index%2?1:0;
           for(let link=0;link<links;link++){
-            time+=.61;
+            time+=orbInterval;
             const next=start+time*speed;
             section.hazards.push({type,x:next,wall:next+.32*speed,inverted,chained:true});
           }

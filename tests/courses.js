@@ -61,6 +61,25 @@ for(const course of courses.filter(c=>!c.flight)) {
 
   if(course.world){
     assert.ok(course.orbs.length>=2);
+    const pairs=course.orbs.filter(o=>o.chained);
+    assert.equal(pairs.length,course.world===2?1+Math.floor(course.slot/4):0);
+    for(const second of pairs){
+      const first=course.orbs[course.orbs.indexOf(second)-1];
+      assert.ok(!first.chained);
+      for(const missed of [first,second,null]){
+        const p=freshRun(course);
+        p.x=first.x-.36*course.speed;
+        press(p);
+        for(const orb of [first,second]){
+          while(p.status==='running'&&p.x<orb.x)step(p,false);
+          if(p.status==='running'&&orb!==missed)press(p);
+        }
+        while(p.status==='running'&&p.x<second.wall+.2*course.speed)step(p,false);
+        assert.equal(p.status,missed?'dead':'running',course.name);
+        if(missed)assert.ok(Math.abs(p.x-missed.wall)<missed.wallWidth/2+13);
+        else assert.equal(p.orb,second);
+      }
+    }
     for(const lead of [.15,-.11])assert.equal(play(course,0,false,lead).status,'won',course.name+' orb lead '+lead);
   }
   const traps=course.obstacles.filter(o=>o.type==='popSpike');
