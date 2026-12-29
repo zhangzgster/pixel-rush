@@ -386,7 +386,7 @@ function drawFlightCeiling(c,run,left,right){
   c.clip();
   // Shear the underside to match the collision height ahead of the player.
   c.transform(1,slope,0,1,0,y);
-  const neon=course.world===1?'#ffbb37':'#ff4698';
+  const neon=['#54fff0','#ffbb37','#ff4698'][course.world];
   rect(c,left,-38,right-left,38,'#130e31');
   rect(c,left,-37,right-left,3,'#725399');
   rect(c,left,-4,right-left,4,neon);

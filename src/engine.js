@@ -33,7 +33,7 @@ const forks=[6,16,26],flightSeconds=36;
 const flightRates=[4,5,6,7,8],flightSpeed=520;
 const flightPatterns=[flightRates,[5,7,6,8,7,8],[6,8,7,8,6,7,8,7,8,8]];
 courses.push({name:'Tap Frenzy',difficulty:'Spam Click',reward:250,speed:flightSpeed,
-  id:11,flight:true,obstacles:[],end:flightSpeed*flightSeconds});
+  id:11,flight:true,thrust:16,obstacles:[],end:flightSpeed*flightSeconds});
 
 const worldSize=12;
 const worlds=[
@@ -55,6 +55,7 @@ for(let world=1;world<worlds.length;world++){
       difficulty:base.flight?base.difficulty:['Hard','Expert','Extreme','Insane','Savage','Brutal','Nightmare'][Math.floor(slot/3)+3*(world-1)],
       obstacles:[]};
     if(base.flight){
+      course.thrust=12;
       course.boostSize=10*factor;
       course.end=speed*flightSeconds;
     }else{
@@ -98,9 +99,6 @@ for(let world=1;world<worlds.length;world++){
 // Keep the original beat and landing space when swapping spikes for saws.
 function saw(center,h,r,passUnder=false){
   return {type:'saw',x:center-r,w:2*r,h,passUnder};
-}
-function passageRoof(course,x){
-  return course.world?flightCeiling(course,x):300;
 }
 const secretLane=3;
 const vaultWidth=640,vaultHeight=460;
@@ -168,7 +166,7 @@ function leaveVault(p){
     // Reopen the steering window so the player can still choose a normal route.
     p.flightTicks=Math.round((forks[p.fork]-approachTime)/DT);
     p.x=p.course.speed*p.flightTicks*DT;
-    p.y=p.course.world?(flightCeiling(p.course,p.x)-SIZE+98)/2:207;
+    p.y=(flightCeiling(p.course,p.x)-SIZE+98)/2;
     p.vy=p.lift=0;p.charge=100;
   }
 }
@@ -204,10 +202,10 @@ function passageCenter(course,x,lane){
   if(lane===secretLane)return course.world===2?32:112;
   if(lane===1)return course.world?310:282;
   if(lane===-1)return course.world?-76:-57;
-  return (42+passageRoof(course,x))/2;
+  return (42+flightCeiling(course,x))/2;
 }
 function passageHalf(course,x){
-  return course.world===2?61+(passageRoof(course,x)-190)/28:course.world?68:46;
+  return course.world===2?61+(flightCeiling(course,x)-190)/28:course.world?68:46;
 }
 function routeCenter(course,index,lane,x){
   const u=Math.max(0,Math.min(1,(x/course.speed-forks[index])/passageLength));
@@ -367,7 +365,7 @@ for(const course of courses){
     // Stay in free flight, outside the fork approach and vault rewind.
     const flightPoint=seconds=>{
       const x=seconds*course.speed;
-      return {x,y:course.world?(flightCeiling(course,x)+98)/2:216};
+      return {x,y:(flightCeiling(course,x)+98)/2};
     };
     course.levelCoins=forks.map(fork=>flightPoint(fork-3));
     course.powers={double:flightPoint(1.6),shield:flightPoint(4.1)};
@@ -487,8 +485,8 @@ function tapRate(p){
   return rates[Math.min(stage,rates.length-1)];
 }
 function flightCeiling(course,x){
-  if(!course.flight||!course.world)return Infinity;
-  const finish=course.world===1?201:186;
+  if(!course.flight)return Infinity;
+  const finish=[232,201,186][course.world];
   return 305-(305-finish)*Math.max(0,Math.min(x/course.end,1));
 }
 function forkAhead(p){
@@ -516,7 +514,7 @@ function steerFlight(p){
     // Keep the chosen exit visible until it scrolls off screen after merging.
     p.routes[p.fork]=p.lane;
     p.routeY=p.y;p.routeV=0;
-    p.freeY=course.world?(flightCeiling(course,x)-SIZE+98)/2:207;
+    p.freeY=(flightCeiling(course,x)-SIZE+98)/2;
     p.lift=p.vy=0;
     p.charge=100;
   }
@@ -554,7 +552,7 @@ function press(p){
     p.charge=Math.min(100,p.charge+p.course.boostSize);
     p.taps++;
     if(forkAhead(p))p.vy+=650;
-    else if(p.course.world)p.lift+=12;
+    else p.lift+=p.course.thrust;
     const elapsed=p.flightTicks*DT-forks[p.fork];
     if(p.lane&&elapsed>=0&&elapsed<passageLength){
       // Reduce thrust near the top of the flight band at high tap rates.
@@ -579,13 +577,11 @@ function fly(p){
   if(steering){steerFlight(p);p.angle=.14-p.boost*2;return}
   const roof=flightCeiling(p.course,p.x);
   if(p.lane)p.y=p.freeY;
-  if(Number.isFinite(roof)){
-    // Matching the displayed rate centers the jetpack. Extra taps build lift,
-    // independent of the much larger battery refills in the third world.
-    p.lift-=(12*rate+1.65*p.lift)*DT;
-    const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
-    p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
-  }else p.y=Math.min(p.y+480*DT,42+p.charge*1.65);
+  // Matching the displayed rate centers the jetpack. Extra taps build lift,
+  // independent of the much larger battery refills in the third world.
+  p.lift-=(p.course.thrust*rate+1.65*p.lift)*DT;
+  const target=(roof-SIZE+98)/2+p.lift-2*Math.max(0,40-p.charge);
+  p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
   p.freeY=p.y;
   routeFlight(p,rate);
   if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}

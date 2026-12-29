@@ -306,6 +306,8 @@ for(const course of courses.filter(c=>c.flight)){
 }
 const finale=courses[11];
 assert.ok(finale.flight);
+assert.ok(flightCeiling(finale,0)>flightCeiling(finale,finale.end));
+assert.ok(flightCeiling(finale,finale.end)>flightCeiling(courses[23],courses[23].end));
 function flight(interval){
   const run=freshRun(finale);
   let steps=0;
@@ -345,24 +347,26 @@ for(let world=1;world<=2;world++){
     }
     assert.ok(missed.missedGate);
     assert.equal(missed.lane,0);
-    // Follow the charge rate between forks and steer high at each entrance.
-    const paced=freshRun(c);
-    let credit=120;
-    for(let tick=0;tick<flightSeconds/DT&&paced.status==='running';tick++){
-      if(credit>=120){press(paced);credit-=120}
-      credit+=forkAhead(paced)?8:tapRate(paced);
-      step(paced,false);
+  }
+}
+// Follow the charge rate between forks and steer high at each entrance.
+for(const c of courses.filter(c=>c.flight)){
+  const paced=freshRun(c);
+  let credit=120;
+  for(let tick=0;tick<flightSeconds/DT&&paced.status==='running';tick++){
+    if(credit>=120){press(paced);credit-=120}
+    credit+=forkAhead(paced)?8:tapRate(paced);
+    step(paced,false);
+  }
+  assert.equal(paced.status,'won');
+  for(const interval of [9,15,20]){
+    const p=freshRun(c);
+    for(let tick=0;tick<flightSeconds/DT&&p.status==='running';tick++){
+      if(tick%interval===0)press(p);
+      step(p,false);
     }
-    assert.equal(paced.status,'won');
-    for(const interval of [9,15,20]){
-      const p=freshRun(c);
-      for(let tick=0;tick<flightSeconds/DT&&p.status==='running';tick++){
-        if(tick%interval===0)press(p);
-        step(p,false);
-      }
-      assert.equal(p.status,interval===15?'won':'dead');
-      if(interval===9)assert.ok(p.hitRoof);
-    }
+    assert.equal(p.status,interval===15?'won':'dead');
+    if(interval===9)assert.ok(p.hitRoof);
   }
 }
 
