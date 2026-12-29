@@ -606,7 +606,11 @@ for(const course of courses.filter(c=>c.flight)){
         // Two spring traps followed by a fixed spike. The underground route
         // also gets a ceiling trap in each pair.
         const spring=type==='spike'&&spikeIndex++%3!==2;
-        const side=spring&&lane===-1&&spikeIndex%2===0?1:anchor;
+        const finalFork=course.world===2&&index===forks.length-1;
+        const ambush=finalFork&&type==='saw'&&(sawIndex===1||sawIndex===4);
+        let side=spring&&lane===-1&&spikeIndex%2===0?1:anchor;
+        // The upper route normally has only ceiling saws.
+        if(ambush&&lane===1&&sawIndex===1)side=-1;
         // Shorten the intervals toward the exit without crowding the ramps.
         const u=i/(count-1),progress=(index+u)/forks.length;
         const time=margin+(passageLength-2*margin)*(u+.15*u*(1-u));
@@ -618,7 +622,7 @@ for(const course of courses.filter(c=>c.flight)){
         const travel=sideways?19+3*course.world+2*progress:0;
         const depth=(index+time/passageLength)/forks.length;
         const extend=spring?.24-.13*depth-.02*(course.world-1):0;
-        const hidden=spring&&course.world===2&&index===forks.length-1;
+        const hidden=ambush||(spring&&finalFork);
         return {type,side,x,wall,tip,travel,extend,hidden,sawRate:9+course.world+3.5*index+3*u,w:type==='saw'?40:50,passUnder:side===1};
       });
     }
@@ -632,7 +636,16 @@ function routeSawX(p,o){
   return o.travel?o.x+o.travel*Math.cos(routeSawPhase(p,o)):o.x;
 }
 function routeSawY(p,o){
-  return o.tip+o.side*(o.w/2+4*Math.sin(routeSawPhase(p,o)));
+  const target=o.tip+o.side*(o.w/2+4*Math.sin(routeSawPhase(p,o)));
+  if(!o.hidden)return target;
+  // Emerge from beyond the rail and finish at the same lead as hidden spikes.
+  const remaining=(o.x-p.x)/p.course.speed;
+  const duration=2.4/o.sawRate;
+  if(remaining>=.18+duration)return null;
+  if(remaining<=.18)return target;
+  const t=1-(remaining-.18)/duration;
+  const start=o.wall+o.side*o.w/2;
+  return start+(target-start)*t*t*(3-2*t);
 }
 function routeSpikeHeight(p,o){
   const height=Math.abs(o.wall-o.tip);
@@ -648,7 +661,9 @@ function hitsPassageObstacle(p,o){
   if(dx>=o.w/2)return false;
   const y=p.routeY+SIZE/2;
   if(o.type==='saw'){
-    const dy=Math.max(0,Math.abs(y-routeSawY(p,o))-19);
+    const axle=routeSawY(p,o);
+    if(axle===null)return false;
+    const dy=Math.max(0,Math.abs(y-axle)-19);
     return dx*dx+dy*dy<(o.w/2-2)**2;
   }
   const height=routeSpikeHeight(p,o);
@@ -2041,7 +2056,11 @@ function drawPassages(c,p,left,right){
       for(const o of hazards){
         const dx=routeSawX(p,o)-start;
         if(o.type==='saw'){
-          hoverSaw(c,dx-o.w/2,o,routeSawY(p,o));
+          const axle=routeSawY(p,o);
+          if(axle===null)continue;
+          if(o.hidden){c.save();c.clip(tube)}
+          hoverSaw(c,dx-o.w/2,o,axle);
+          if(o.hidden)c.restore();
         }else{
           c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
           const height=routeSpikeHeight(p,o);

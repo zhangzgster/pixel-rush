@@ -216,6 +216,22 @@ for(const course of courses.filter(c=>c.flight)){
         assert.ok(Math.abs(routeSpikeHeight(p,o)-height)<1e-6);
       }
       const blades=hazards.filter(o=>o.type==='saw');
+      const concealed=blades.filter(o=>o.hidden);
+      if(course.world===2&&index===forks.length-1){
+        assert.deepEqual(concealed.map(o=>o.side).sort(),[-1,1]);
+        for(const blade of concealed){
+          const p=freshRun(course);
+          p.x=blade.x-course.speed*.33;
+          assert.equal(routeSawY(p,blade),null);
+          assert.ok(!hitsPassageObstacle(p,blade));
+          p.x=blade.x-course.speed*.24;
+          const mid=routeSawY(p,blade);
+          assert.notEqual(mid,null);
+          assert.ok((mid-routeSawY(p,{...blade,hidden:false}))*blade.side>0);
+          p.x=blade.x-course.speed*.17;
+          assert.equal(routeSawY(p,blade),routeSawY(p,{...blade,hidden:false}));
+        }
+      }else assert.equal(concealed.length,0);
       assert.ok(blades.some(o=>o.travel)&&blades.some(o=>!o.travel));
       assert.ok(blades.every((o,i)=>!i||o.sawRate>blades[i-1].sawRate));
       for(const blade of blades.filter(o=>o.travel)){

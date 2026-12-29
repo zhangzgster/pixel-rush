@@ -500,7 +500,11 @@ function drawPassages(c,p,left,right){
       for(const o of hazards){
         const dx=routeSawX(p,o)-start;
         if(o.type==='saw'){
-          hoverSaw(c,dx-o.w/2,o,routeSawY(p,o));
+          const axle=routeSawY(p,o);
+          if(axle===null)continue;
+          if(o.hidden){c.save();c.clip(tube)}
+          hoverSaw(c,dx-o.w/2,o,axle);
+          if(o.hidden)c.restore();
         }else{
           c.save();c.translate(dx,-o.wall);c.scale(1,-o.side);
           const height=routeSpikeHeight(p,o);
