@@ -406,7 +406,17 @@ function drawFlightCeiling(c,run,left,right){
   for(const o of course.ceilingSpikes){
     const dx=o.x-x;
     if(dx-o.w/2>right)break;
-    if(dx+o.w/2>=left)spike(c,dx-o.w/2,0,o.w,o.h);
+    if(dx+o.w/2<left)continue;
+    const height=ceilingSpikeHeight(run,o);
+    if(o.dropTime){
+      rect(c,dx-17,-3,34,6,'#250d31');
+      for(let i=-1;i<=1;i++)rect(c,dx+i*10-3,-1,6,3,'#ffbd33');
+      if(!height){
+        c.beginPath();c.moveTo(dx-8,-7);c.lineTo(dx,-15);c.lineTo(dx+8,-7);
+        c.lineWidth=4;c.strokeStyle='#ffda48';c.stroke();
+      }
+    }
+    if(height)spike(c,dx-o.w/2,0,o.w,height);
   }
   c.restore();
 }

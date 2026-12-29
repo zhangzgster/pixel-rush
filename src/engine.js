@@ -426,7 +426,7 @@ for(const course of courses){
   });
 }
 
-// Leave the forks, merges and moving ceiling traps clear of fixed teeth.
+// Keep the ceiling rows clear of forks, merges and existing drop traps.
 for(const course of courses.filter(c=>c.flight)){
   course.ceilingSpikes=[];
   const w=36,count=3+course.world;
@@ -437,14 +437,28 @@ for(const course of courses.filter(c=>c.flight)){
       if(course.drops.some(o=>Math.abs(o.x+o.w/2-x)<66))continue;
       const roof=flightCeiling(course,x);
       const h=Math.min(i%2?30:25,(roof-150)/2);
-      course.ceilingSpikes.push({x,w,h,roof});
+      const tooth={x,w,h,roof};
+      if(course.ceilingSpikes.length%2===1){
+        const progress=x/course.end;
+        tooth.dropTime=.24-.16*progress;
+        tooth.trigger=.44-.23*progress;
+      }
+      course.ceilingSpikes.push(tooth);
     }
   }
+}
+function ceilingSpikeHeight(p,o){
+  if(!o.dropTime)return o.h;
+  const remaining=(o.x-p.x)/p.course.speed;
+  const t=Math.max(0,Math.min(1,(o.trigger-remaining)/o.dropTime));
+  return o.h*t*t*(3-2*t);
 }
 function hitsCeilingSpike(p){
   for(const o of p.course.ceilingSpikes){
     const dx=Math.max(0,Math.abs(p.x-o.x)-14);
-    if(dx<o.w/2&&p.y+SIZE-3>o.roof-o.h*(1-2*dx/o.w))return true;
+    if(dx>=o.w/2)continue;
+    const height=ceilingSpikeHeight(p,o);
+    if(height>0&&p.y+SIZE-3>o.roof-height*(1-2*dx/o.w))return true;
   }
   return false;
 }
@@ -902,4 +916,4 @@ function stepEmber(p,held){
 worlds.push({name:'Ember Circuit',factor:8,color:'#ff8b54'});
 emberRoutes.forEach(buildEmber);
 
-if(typeof module!=='undefined')module.exports={hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
+if(typeof module!=='undefined')module.exports={ceilingSpikeHeight,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,secretLane,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
