@@ -74,11 +74,6 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal(await p.locator('#dots button').count(),12);
    assert.equal(await p.evaluate(()=>window.t),123);
    await snap('home');
-   await click('#resetShortcut');
-   assert.ok(await p.locator('#cancelReset').evaluate(b=>document.activeElement===b));
-   await p.keyboard.press('Escape');
-   assert.ok(await p.locator('#modal').isHidden());
-   assert.ok(await p.locator('#resetShortcut').evaluate(b=>document.activeElement===b));
    await click('#worlds');
    assert.equal(await p.locator('.worldCard:enabled').count(),4);
    await snap('worlds-open');
@@ -570,11 +565,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.deepEqual(await getSave(),beforeReset);
    await click('#resetProgress');await p.keyboard.press('Escape');
    assert.deepEqual(await getSave(),beforeReset);
-   await click('#done');await snap('reset-mobile');
-   await click('#resetShortcut');await click('#cancelReset');
-   assert.ok(await p.locator('#modal').isHidden());
-   assert.deepEqual(await getSave(),beforeReset);
-   await click('#resetShortcut');await click('#confirmReset');await p.reload();
+   await click('#resetProgress');await click('#confirmReset');await p.reload();
    assert.deepEqual(await getSave(),{...beforeReset,level:0,worldSlots:[0,0,0,0],
      best:Array(49).fill(0),attempts:Array(49).fill(0),keptGuardian:true});
    assert.equal(await p.textContent('#info strong'),'+602×');

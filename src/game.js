@@ -74,12 +74,6 @@ icons.planet='<circle cx="8" cy="8" r="6" fill="#59eafa"/><path d="M4 12L13 6v5l
 $('#worlds').innerHTML=icon('planet')+letters('Worlds');
 $('#worlds').onclick=openWorlds;
 $('#shop').innerHTML=icon('shop')+letters('Shop');
-icons.reset='<path fill="none" stroke="currentColor" stroke-width="2.3" d="M3 6a5.6 5.6 0 1 1 0 5"/><path d="M1 1v7h7Z"/>';
-$('#resetShortcut').innerHTML=icon('reset');
-$('#resetShortcut').onclick=()=>{
-  returnFocus=$('#resetShortcut');
-  confirmProgressReset();
-};
 $('#settings').innerHTML=icon('gear');
 $('#pause').innerHTML=icon('pause');
 function wallet(){document.querySelectorAll('.wallet').forEach(w=>w.innerHTML=icon('coin')+save.coins)}
@@ -291,7 +285,7 @@ function result(){
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
 }
 function dismiss(){
-  if(dialogMode==='reset'&&returnFocus===$('#settings')){settings();$('#resetProgress').focus()}
+  if(dialogMode==='reset'){settings();$('#resetProgress').focus()}
   else if(dialogMode==='pause')resume();
   else if(dialogMode==='store'&&returnMode==='result'){modal.className='';result()}
   else if(dialogMode==='result')lobby();

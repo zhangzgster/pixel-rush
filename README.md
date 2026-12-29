@@ -10,7 +10,7 @@ Jump over spikes, clear gaps, and land on platforms across 49 levels in four wor
 
 Open **Worlds** next to Shop to start any of the four worlds. Each starts with level 1 available. Complete each level to unlock the next one in that world. You can replay earlier levels at any time. Clearing all 12 in Ember Circuit unlocks its 13th level, Core Break. Each world remembers your last level and best results. Your coins and purchases travel with you.
 
-The pink circular arrow beside Settings opens the same confirmation as **Settings → Reset level progress**. Confirming clears best percentages and attempts for all worlds. Each world returns to Level 1. Coins, purchases, equipped items, settings and any earned Void Guardian rewards stay on this device.
+**Settings → Reset level progress** clears best percentages and attempts for all worlds after confirmation. Each world returns to Level 1. Coins, purchases, equipped items, settings and any earned Void Guardian rewards stay on this device.
 
 | World | Levels | Obstacles and rewards | Full charge at 8 taps/sec |
 | --- | --- | --- | --- |

@@ -28,8 +28,6 @@ header,#hud{--h:clamp(42px,6.2vh,62px);display:flex;align-items:center;gap:clamp
 .navBtn .word{height:46%}
 .navBtn .shop{width:1.45em;height:1.45em}
 .square{width:var(--h);padding:0}
-#resetShortcut{color:#ffb7c4;border-color:#c87ca7;background:linear-gradient(#542d58,#351d45)}
-header .square{flex-shrink:0}
 #heading{position:absolute;top:17.8%;width:100%;display:flex;align-items:center;flex-direction:column;pointer-events:none}
 .eyebrow{display:flex;align-items:center;justify-content:center;gap:1em;color:#84fff9;text-shadow:0 3px #22134f;font-size:clamp(15px,2.45vh,32px);line-height:1.15;letter-spacing:.19em;font-weight:900}
 .eyebrow b{width:clamp(40px,5vw,95px);height:3px;background:linear-gradient(90deg,transparent,#61eceb);position:relative}
@@ -222,11 +220,11 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 .worldCard[aria-pressed=true] i{display:grid;place-items:center;position:absolute;right:3%;top:12%;background:var(--tint);color:#100d33;width:26px;height:26px;border-radius:50%;font-size:12px}
 @media(max-aspect-ratio: 6/5){
  header{--side:3vw;gap:1.5vw}
- header .brand{height:3.7vw}
+ header .brand{height:4.3vw}
  header .wallet{font-size:3.2vw;padding:0 .38em;gap:3px;min-width:0}
  header #shop{width:var(--h);padding:0}
  header #shop .word,#worlds .icon{display:none}
- header #worlds{width:18.5vw;padding:0}
+ header #worlds{width:21vw;padding:0}
  #worlds .word{width:86%;height:auto}
  .eyebrow{letter-spacing:.12em;gap:.55em}
  .eyebrow b{width:8vw}
@@ -333,7 +331,6 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
     <div class="wallet" aria-label="Coins"></div>
     <button class="navBtn" id="worlds" aria-label="Worlds">Worlds</button>
     <button class="navBtn" id="shop" aria-label="Shop">Shop</button>
-    <button class="navBtn square" id="resetShortcut" aria-label="Reset level progress" title="Reset level progress" aria-haspopup="dialog"></button>
     <button class="navBtn square" id="settings" aria-label="Settings"></button>
   </header>
   <div id="heading" aria-live="polite">
@@ -3179,12 +3176,6 @@ icons.planet='<circle cx="8" cy="8" r="6" fill="#59eafa"/><path d="M4 12L13 6v5l
 $('#worlds').innerHTML=icon('planet')+letters('Worlds');
 $('#worlds').onclick=openWorlds;
 $('#shop').innerHTML=icon('shop')+letters('Shop');
-icons.reset='<path fill="none" stroke="currentColor" stroke-width="2.3" d="M3 6a5.6 5.6 0 1 1 0 5"/><path d="M1 1v7h7Z"/>';
-$('#resetShortcut').innerHTML=icon('reset');
-$('#resetShortcut').onclick=()=>{
-  returnFocus=$('#resetShortcut');
-  confirmProgressReset();
-};
 $('#settings').innerHTML=icon('gear');
 $('#pause').innerHTML=icon('pause');
 function wallet(){document.querySelectorAll('.wallet').forEach(w=>w.innerHTML=icon('coin')+save.coins)}
@@ -3396,7 +3387,7 @@ function result(){
   $('#levels').onclick=()=>lobby();$('#openStore').onclick=openShop;
 }
 function dismiss(){
-  if(dialogMode==='reset'&&returnFocus===$('#settings')){settings();$('#resetProgress').focus()}
+  if(dialogMode==='reset'){settings();$('#resetProgress').focus()}
   else if(dialogMode==='pause')resume();
   else if(dialogMode==='store'&&returnMode==='result'){modal.className='';result()}
   else if(dialogMode==='result')lobby();
