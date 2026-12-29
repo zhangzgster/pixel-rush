@@ -13,7 +13,25 @@ function playTwin(p){
   if(control(p)==='tap')press(p);
   step(p,false);
 }
-for(const c of courses)assert.equal(!!c.twin,c.world>0);
+for(const c of courses){
+  assert.equal(!!c.twin,c.world>0);
+  if(!c.twin)continue;
+  const orbs=c.twin.hazards.filter(o=>o.type==='orb');
+  assert.equal(new Set(orbs.map(o=>o.inverted)).size,2,c.name);
+  for(const lead of [.15,-.11]){
+    const p=freshRun(c);
+    Object.assign(p,{inTwin:true,section:0,sectionTick:0,x:c.twin.start,y:0,grounded:true});
+    const activated=new Set();
+    while(p.status==='running'){
+      if(control(p,lead)==='tap')press(p);
+      step(p,false);
+      if(p.orb)activated.add(p.orb);
+      assert.ok(2*(p.y+44)<c.twin.height,c.name);
+    }
+    assert.equal(p.status,'won',c.name);
+    assert.equal(activated.size,orbs.length,c.name);
+  }
+}
 function play(course,offset,skip=false) {
   const p=freshRun(course);
   let index=0;

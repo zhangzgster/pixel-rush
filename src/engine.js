@@ -806,15 +806,17 @@ function buildTwin(section,slot,world){
   const {speed,start}=section;
   const difficulty=world===3?slot/12:(world-1+slot/12)*.4;
   const count=world===3?9+Math.floor(slot/2):5+world+Math.floor(slot/4);
-  section.height=world===3?530:emberHeight;
+  section.height=530;
+  // Short Twin finales still get one boost on each rail.
+  const orbSpacing=count<7?3:4;
   let time=1.4;
   for(let i=0;i<count;i++){
     const x=start+time*speed;
     const inverted=(i+slot+3-world)%2===1;
     const pattern=(i+slot+3-world)%7;
-    if(world===3&&i%4===2){
+    if(i%orbSpacing===2){
       // A single orb on either rail boosts the shared jump arc.
-      section.hazards.push({type:'orb',x,wall:x+.32*speed,inverted:(slot+Math.floor(i/4))%2===1});
+      section.hazards.push({type:'orb',x,wall:x+.32*speed,inverted:(slot+Math.floor(i/orbSpacing))%2===1});
       time+=1.64-.1*difficulty;
       continue;
     }

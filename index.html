@@ -1178,15 +1178,17 @@ function buildTwin(section,slot,world){
   const {speed,start}=section;
   const difficulty=world===3?slot/12:(world-1+slot/12)*.4;
   const count=world===3?9+Math.floor(slot/2):5+world+Math.floor(slot/4);
-  section.height=world===3?530:emberHeight;
+  section.height=530;
+  // Short Twin finales still get one boost on each rail.
+  const orbSpacing=count<7?3:4;
   let time=1.4;
   for(let i=0;i<count;i++){
     const x=start+time*speed;
     const inverted=(i+slot+3-world)%2===1;
     const pattern=(i+slot+3-world)%7;
-    if(world===3&&i%4===2){
+    if(i%orbSpacing===2){
       // A single orb on either rail boosts the shared jump arc.
-      section.hazards.push({type:'orb',x,wall:x+.32*speed,inverted:(slot+Math.floor(i/4))%2===1});
+      section.hazards.push({type:'orb',x,wall:x+.32*speed,inverted:(slot+Math.floor(i/orbSpacing))%2===1});
       time+=1.64-.1*difficulty;
       continue;
     }
@@ -3438,7 +3440,7 @@ function progress(){
   if(run.inTwin){
     $('#flight').hidden=true;
     $('#hint').hidden=false;
-    $('#hint').textContent='Twin · Tap to jump both together';
+    $('#hint').textContent='Twin · Tap pink to boost both';
   }else if(run.course.sections){
     const s=emberSection(run),[name,color,how]=emberModes[s.mode];
     const ring=!run.visited&&run.x<run.course.ringX+s.speed*.12&&run.course.ringX-run.x<s.speed*run.course.revealTime;
@@ -3657,7 +3659,7 @@ function update(){
     if(run.section!==oldSection||run.inTwin!==wasTwin){
       if(run.inTwin){
         release();
-        world.setAttribute('aria-label','Twin mode. Tap to jump both runners together.');
+        world.setAttribute('aria-label','Twin mode. Tap to jump both runners together. Tap again at a pink orb to boost both.');
       }
       trail=[];effect('tap');
       burst(run.x,run.y+22,24,[emberModes[emberSection(run).mode][1],'white'],.75);
@@ -3798,7 +3800,7 @@ function drawRunner(c){
 }
 function track(c){
   const twin=run.inTwin||(run.course.sections&&emberSection(run).mode==='D');
-  const zoom=twin?Math.min(H/(run.inTwin?770:940),W/770):scale;
+  const zoom=twin?Math.min((ground-H*.18)/emberSection(run).height,W/770):scale;
   c.save();c.translate(px,ground);c.scale(zoom,zoom);
   const left=-px/zoom-2,right=(W-px)/zoom+2,depth=(H-ground)/zoom+1;
   if(run.course.sections||run.inTwin)drawEmber(c,run,left,right,depth,zoom);

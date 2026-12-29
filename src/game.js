@@ -215,7 +215,7 @@ function progress(){
   if(run.inTwin){
     $('#flight').hidden=true;
     $('#hint').hidden=false;
-    $('#hint').textContent='Twin · Tap to jump both together';
+    $('#hint').textContent='Twin · Tap pink to boost both';
   }else if(run.course.sections){
     const s=emberSection(run),[name,color,how]=emberModes[s.mode];
     const ring=!run.visited&&run.x<run.course.ringX+s.speed*.12&&run.course.ringX-run.x<s.speed*run.course.revealTime;
@@ -434,7 +434,7 @@ function update(){
     if(run.section!==oldSection||run.inTwin!==wasTwin){
       if(run.inTwin){
         release();
-        world.setAttribute('aria-label','Twin mode. Tap to jump both runners together.');
+        world.setAttribute('aria-label','Twin mode. Tap to jump both runners together. Tap again at a pink orb to boost both.');
       }
       trail=[];effect('tap');
       burst(run.x,run.y+22,24,[emberModes[emberSection(run).mode][1],'white'],.75);
@@ -575,7 +575,7 @@ function drawRunner(c){
 }
 function track(c){
   const twin=run.inTwin||(run.course.sections&&emberSection(run).mode==='D');
-  const zoom=twin?Math.min(H/(run.inTwin?770:940),W/770):scale;
+  const zoom=twin?Math.min((ground-H*.18)/emberSection(run).height,W/770):scale;
   c.save();c.translate(px,ground);c.scale(zoom,zoom);
   const left=-px/zoom-2,right=(W-px)/zoom+2,depth=(H-ground)/zoom+1;
   if(run.course.sections||run.inTwin)drawEmber(c,run,left,right,depth,zoom);
