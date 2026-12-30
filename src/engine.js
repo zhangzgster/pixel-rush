@@ -690,14 +690,14 @@ function fly(p){
 }
 
 const DT=1/120, SIZE=44;
-function freshRun(course,random=Math.random){
+function freshRun(course,random=Math.random,godLife=false){
   const spawnDouble=random()<.2,spawnShield=random()<.2;
-  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,godLife,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 // Save only movement state. A second life must not reset collected loot or vault visits.
 function rememberPosition(p){
-  if(!p.spawnShield||p.lifeUsed)return;
+  if(!p.godLife&&(!p.spawnShield||p.lifeUsed))return;
   if(p.course.flight){
     if(p.lane||forkAhead(p)||p.flightTicks%30!==0)return;
   }else if(p.x&&!p.landed)return;
@@ -706,30 +706,31 @@ function rememberPosition(p){
   history.push({x,y,angle,head,spikeHead,dropHead,flightTicks,fork});
   while(history.length>1&&history[1].x<x-p.course.speed*1.25)history.shift();
 }
-function useSecondLife(p){
+function revive(p){
+  // Spend the bubble first. Its pickup stays independent of GOD's extra life.
+  if(p.shield){p.shield=false;p.lifeUsed=true}
+  else p.godLife=false;
+  p.status='running';p.readyTicks=Math.round(1/DT);
+  if(p.course.sections||p.inTwin)return enterSection(p,p.section);
   const checkpoint=p.checkpoints[0];
-  Object.assign(p,checkpoint,{shield:false,lifeUsed:true,status:'running',readyTicks:Math.round(1/DT),
+  Object.assign(p,checkpoint,{
     vy:0,grounded:!p.course.flight,grace:0,buffer:0,spinning:false,jumped:false,landed:false,
     lane:0,charge:100,boost:0,lift:0,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
   p.orb=p.queuedOrb=null;p.orbFlash=p.orbBlendTicks=0;
   p.routes.length=p.fork;
-  p.checkpoints.length=0;
+  // Another crash can happen before the next safe landing.
+  p.checkpoints.splice(1);
 }
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
-  if(p.course.sections||p.inTwin){
-    stepEmber(p,held);
-    if(p.status==='dead'&&p.shield){
-      p.lifeUsed=true;p.shield=false;p.status='running';p.readyTicks=120;
-      enterSection(p,p.section);return;
-    }
-  }else if(p.course.flight){rememberPosition(p);fly(p)}
+  if(p.course.sections||p.inTwin)stepEmber(p,held);
+  else if(p.course.flight){rememberPosition(p);fly(p)}
   else{rememberPosition(p);runGround(p,held)}
   if(p.status==='won'&&p.course.twin&&!p.inTwin){
     p.inTwin=true;p.status='running';enterSection(p,0);return;
   }
-  if(p.status==='dead'&&p.shield)return useSecondLife(p);
+  if(p.status==='dead'&&(p.shield||p.godLife))return revive(p);
   if(p.status!=='running'||p.room)return;
   const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
   const {powers,levelCoins}=p.course;

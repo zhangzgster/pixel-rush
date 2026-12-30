@@ -102,7 +102,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    }
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8')
-     .replace('freshRun(course,random=Math.random)','freshRun(course,random=()=>window.skipPowers?1:0)')
+     .replace('random=Math.random,godLife=false','random=()=>window.skipPowers?1:0,godLife=false')
      .replace('})();\n</script>',`
      window.gameTest={control: ${control.toString()},update,render,modal,save,sounds,enterVault,progress,start,
        sweepVault(){
@@ -636,6 +636,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      const tick=n=>{for(let i=0;i<n;i++)g.update()};
      const marker=document.querySelector('#checkpoint');
      window.skipPowers=true;g.save.auto=false;g.start(0);
+     const lives=()=>document.querySelector('#shieldState').textContent;
+     const startingLives=lives();
      const coins=g.save.coins;
      tick(30);key('Digit1');
      const first=marker.style.left;
@@ -653,13 +655,13 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        }
        for(let i=0;i<60&&g.mode==='dead'&&!g.modal.open;i++)g.update();
        if(!auto)document.querySelector('#retry').click();
-       resumed.push([pos()===saved,g.run.readyTicks,g.save.coins-coins,g.run.levelPickups.size]);
+       resumed.push([pos()===saved,g.run.readyTicks,g.save.coins-coins,g.run.levelPickups.size,lives()]);
        tick(120);
      }
      key('KeyR');
-     return [replaced,resumed,marker.hidden,g.run.x];
+     return [replaced,resumed,marker.hidden,g.run.x,startingLives,lives()];
    });
-   assert.deepEqual(checkpoints,[true,[[true,120,2,1],[true,120,2,1]],true,0]);
+   assert.deepEqual(checkpoints,[true,[[true,120,2,1,'1 life left'],[true,120,2,1,'1 life left']],true,0,'2 lives','2 lives']);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

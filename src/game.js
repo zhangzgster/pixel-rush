@@ -190,11 +190,17 @@ function markCheckpoint(){
   effect('tap');
 }
 function restoreCheckpoint(){
-  // Rewards already banked and a spent shield must survive every rewind.
-  const {levelPickups,levelBonus,visited,collected,bonus,lifeUsed}=run;
+  // Rewards already banked and spent lives must survive every rewind.
+  const {levelPickups,levelBonus,visited,collected,bonus,godLife,lifeUsed}=run;
   return {...checkpoint,routes:checkpoint.routes.slice(),checkpoints:checkpoint.checkpoints.slice(),
-    levelPickups,levelBonus,visited,collected,bonus,lifeUsed,shield:checkpoint.shield&&!lifeUsed,
+    levelPickups,levelBonus,visited,collected,bonus,godLife,lifeUsed,shield:checkpoint.shield&&!lifeUsed,
     jumped:false,landed:false,readyTicks:120};
+}
+function showLives(){
+  const lives=1+Number(run.shield)+Number(run.godLife);
+  const label=$('#shieldState');
+  label.hidden=!run.shield&&!run.lifeUsed&&!save.owned.includes(godId);
+  label.textContent=lives===1?'1 life left':lives+' lives';
 }
 function start(id=level,retry=false){
   if(!available(id))return;
@@ -204,10 +210,10 @@ function start(id=level,retry=false){
   const rewind=retry&&mode==='dead'&&checkpoint?.course===courses[id];
   if(!rewind)clearCheckpoint();
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
-  mode='play';selectMusic();run=rewind?restoreCheckpoint():freshRun(courses[level]);trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
+  mode='play';selectMusic();run=rewind?restoreCheckpoint():freshRun(courses[level],undefined,save.owned.includes(godId));trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
-  $('#doubleCoins').hidden=true;$('#shieldState').hidden=true;
+  $('#doubleCoins').hidden=true;showLives();
   $('#runInfo').innerHTML=run.course.name+'<small>ATTEMPT '+save.attempts[level]+'</small>';
   const touch=matchMedia('(pointer:coarse)').matches;
   $('#flight').hidden=!run.course.flight;
@@ -236,8 +242,6 @@ function start(id=level,retry=false){
     checkpointMessage('Checkpoint · Get ready!');
     $('#doubleCoins').hidden=!run.double;
     $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
-    $('#shieldState').hidden=!run.shield&&!run.lifeUsed;
-    $('#shieldState').textContent=run.shield?'2 lives':'1 life left';
     if(run.inTwin)world.setAttribute('aria-label','Twin mode. Tap to jump both runners together. Tap again at a pink orb to boost both.');
   }
   progress();
@@ -330,7 +334,7 @@ function result(){
   const advance=won&&run.course.flight;
   const target=!won||run.course.finale?level:advance?(index+1)*worldSize:level+1;
   const action=!won?(checkpoint?'Retry checkpoint':'Retry'):advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
-  const message=run.godEarned?'<div class="godPrize">GOD unlocked! Equip in the shop.</div>':
+  const message=run.godEarned?'<div class="godPrize">GOD unlocked!<br>+1 life with any character from your next run.</div>':
     run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
     run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
   const report=run.inTwin&&!won?'<p>Twin · Watch both rails and jump together.</p>':run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
@@ -414,7 +418,7 @@ function populate(){
       const god=i===godId,required=god?worlds.length:guardianWorlds;
       const cleared=completedWorlds();
       const status=owned?(active?'Equipped':'Equip'):cleared+' / '+required;
-      const detail=god?(owned?'All worlds cleared':'Clear all 4 worlds'):(owned?'2× coins active':'Clear 3 worlds for 2× coins');
+      const detail=god?(owned?'+1 life active':'Clear all 4 worlds'):(owned?'2× coins active':'Clear 3 worlds for 2× coins');
       b.classList.add(god?'god':'guardian');
       b.disabled=!owned;
       b.innerHTML='<canvas width="180" height="180"></canvas><strong>'+name+'<small>'+detail+'</small></strong><span>'+
@@ -481,7 +485,7 @@ function update(){
   if(mode==='play'){
     const before=run.collected.size,inVault=!!run.room,levelBefore=run.levelPickups.size;
     const oldSection=run.section,oldOrb=run.orb,wasTwin=run.inTwin;
-    const hadDouble=run.double,hadShield=run.shield;
+    const hadDouble=run.double,hadShield=run.shield,hadGodLife=run.godLife;
     step(run,held);
     if(run.orb&&run.orb!==oldOrb){
       effect('tap');burst(run.x,run.y+22,20,['#ff7dff','white'],.4);
@@ -501,16 +505,16 @@ function update(){
       $('#doubleCoins').textContent=pickupValue(2)+'× level coins';
       effect('tap');burst(run.x,run.y+22,20,['#ffce32','#fff9c4'],.65);
     }
-    if(hadShield!==run.shield){
-      $('#shieldState').hidden=false;
-      $('#shieldState').textContent=run.shield?'2 lives':'1 life left';
+    const godRevive=hadGodLife&&!run.godLife;
+    if(hadShield!==run.shield||godRevive){
+      showLives();
       if(!run.shield){
         release();trail=[];particles=[];
-        $('#vaultResult').textContent='Second life · Get ready!';
+        $('#vaultResult').textContent=godRevive?'GOD revive · Get ready!':'Shield saved you · Get ready!';
         $('#vaultResult').hidden=false;
         run.feedbackTicks=run.readyTicks+1;
       }
-      effect('tap');burst(run.x,run.y+22,22,['#69ffff','#258aff','white'],.7);
+      effect('tap');burst(run.x,run.y+22,22,godRevive?['#ffcf38','#fff6bc','white']:['#69ffff','#258aff','white'],.7);
     }
     if(run.levelPickups.size>levelBefore){
       const value=pickupValue(run.levelPickups.size-levelBefore)*(run.double?2:1);

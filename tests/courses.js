@@ -624,4 +624,22 @@ for(const course of courses){
   assert.equal(p.levelPickups.size,3,course.name);
 }
 
+// With no jump input, each independent extra life must save exactly one crash.
+for(const c of allCourses){
+  for(const bubble of [false,true]){
+    const p=newRun(c,()=>1,true);
+    p.shield=bubble;
+    for(let remaining=bubble?2:1;remaining>=0;remaining--){
+      for(let t=0;t<3000&&p.status==='running'&&!p.readyTicks;t++)step(p,false);
+      assert.equal(p.status,remaining?'running':'dead',c.name);
+      assert.equal(p.godLife,remaining===2,c.name);
+      assert.equal(p.shield,false);
+      assert.equal(p.lifeUsed,bubble);
+      if(remaining){
+        assert.equal(p.readyTicks,120,c.name);
+        for(let t=0;t<120;t++)step(p,false);
+      }
+    }
+  }
+}
 require('./ember').check();
