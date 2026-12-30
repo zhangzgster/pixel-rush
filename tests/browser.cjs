@@ -102,7 +102,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    }
    // Expose simulation internals only in the in-memory browser test fixture.
    const fixture=require('node:fs').readFileSync('index.html','utf8')
-     .replace('random=Math.random,godLife=false','random=()=>window.skipPowers?1:0,godLife=false')
+     .replace('random=Math.random,godLife=false','random=()=>window.buffRoll??(window.skipPowers?1:0),godLife=false')
      .replace('})();\n</script>',`
      window.gameTest={control: ${control.toString()},update,render,modal,save,sounds,enterVault,progress,start,
        sweepVault(){
@@ -636,6 +636,20 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      assert.equal((await getSave()).level,w*12);
      assert.equal(await p.locator('#dots button:enabled').count(),1);
    }
+   // A roll of 0.20 succeeds only with Divine Flame equipped, even for GOD owners.
+   await p.evaluate(()=>window.buffRoll=.2);
+   for(const divine of [false,true,false]){
+     await click('#shop');await click('#trails');
+     await click(divine?'.divineTrail':'.voidTrail');
+     if(divine)assert.match(await p.textContent('#storeNote'),/30%/);
+     await click('#close');await click('#play');
+     assert.deepEqual(await p.evaluate(()=>{
+       const {spawnDouble,spawnShield}=window.gameTest.run;
+       return [spawnDouble,spawnShield];
+     }),[divine,divine]);
+     await click('#pause');await click('#levels');
+   }
+   await p.evaluate(()=>delete window.buffRoll);
    // Save twice, crash after a coin, then cross it again on both retry paths.
    const checkpoints=await p.evaluate(()=>{
      const g=window.gameTest;

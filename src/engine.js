@@ -690,8 +690,9 @@ function fly(p){
 }
 
 const DT=1/120, SIZE=44;
-function freshRun(course,random=Math.random,godLife=false){
-  const spawnDouble=random()<.2,spawnShield=random()<.2;
+function freshRun(course,random=Math.random,godLife=false,divineFlame=false){
+  const buffChance=divineFlame?.30:.10;
+  const spawnDouble=random()<buffChance,spawnShield=random()<buffChance;
   return {course,section:0,sectionTick:0,spawnDouble,spawnShield,godLife,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }

@@ -215,7 +215,9 @@ function start(id=level,retry=false){
   const rewind=retry&&mode==='dead'&&checkpoint?.course===courses[id];
   if(!rewind)clearCheckpoint();
   level=save.level=id;save.worldSlots[courses[id].world]=courses[id].slot;save.attempts[level]++;persist();
-  mode='play';selectMusic();run=rewind?restoreCheckpoint():freshRun(courses[level],undefined,save.owned.includes(godId));trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
+  mode='play';selectMusic();
+  run=rewind?restoreCheckpoint():freshRun(courses[level],undefined,save.owned.includes(godId),save.trailId===divineTrailId);
+  trail=[];particles=[];accum=0;last=performance.now();lastSky=-1;
   recordEvent('level_start',{level_name:run.course.name,level_number:run.course.slot+1,world_number:run.course.world+1});
   $('#vaultResult').hidden=true;$('#vault').hidden=true;$('#lobby').hidden=true;$('#hud').hidden=false;world.classList.add('active');
   $('#doubleCoins').hidden=true;showLives();
@@ -411,7 +413,7 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?(save.owned.includes(godId)?'Equip either flame with any character.':save.owned.includes(guardianId)?'Clear all 4 worlds for GOD and Divine Flame.':'Clear 36 levels for Void Flame. Unlock GOD for Divine Flame.'):'';
+  $('#storeNote').textContent=trailShop?(save.owned.includes(godId)?'Divine Flame raises each buff’s chance from 10% to 30%.':save.owned.includes(guardianId)?'Clear all 4 worlds for GOD and Divine Flame.':'Clear 36 levels for Void Flame. Unlock GOD for Divine Flame.'):'';
   $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
@@ -459,7 +461,9 @@ function populate(){
       }
       effect(owned?'tap':'reward');
       save[slot]=i;persist();populate();if(mode==='lobby')render();$('.grid').children[i].focus({preventScroll:true});
-      $('#storeNote').textContent=name+(owned?' equipped!':' unlocked and equipped!');
+      $('#storeNote').textContent=trailShop&&i===divineTrailId
+        ?'Divine Flame equipped! 30% chance for each buff.'
+        :name+(owned?' equipped!':' unlocked and equipped!');
     };
     $('.grid').append(b);
   });

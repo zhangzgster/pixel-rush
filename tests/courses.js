@@ -3,10 +3,13 @@ const courses=allCourses.slice(0,36);
 const assert=require('node:assert/strict');
 // Baseline obstacle tests use no powers. Check both independent rolls at the cutoff.
 const freshRun=course=>newRun(course,()=>1);
-for(const a of [.19999,.2])for(const b of [.19999,.2]){
-  const rolls=[a,b],r=newRun(courses[0],()=>rolls.shift());
-  assert.deepEqual([r.spawnDouble,r.spawnShield],[a<.2,b<.2]);
-  assert.equal(rolls.length,0);
+for(const course of allCourses)for(const divine of [false,true]){
+  const chance=divine?.3:.1;
+  for(const a of [chance-.00001,chance])for(const b of [chance-.00001,chance]){
+    const rolls=[a,b],r=newRun(course,()=>rolls.shift(),true,divine);
+    assert.deepEqual([r.spawnDouble,r.spawnShield],[a<chance,b<chance],course.name);
+    assert.equal(rolls.length,0);
+  }
 }
 const {control}=require('./ember');
 function playTwin(p){

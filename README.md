@@ -85,7 +85,7 @@ Each level has three gold coins along the route. Jump or fly through them to ban
 
 ## Power-ups
 
-Each power-up has its own 20% chance to appear on each attempt. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins and the finish reward for this attempt. With Void Guardian, both pay 4× their base value. The pickup leaves vault rewards unchanged.
+Each power-up has an independent 10% chance to appear on a fresh attempt. Equipping **Divine Flame** raises each chance to 30% with any character. Retrying from a checkpoint preserves the original rolls. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins and the finish reward for this attempt. With Void Guardian, both pay 4× their base value. The pickup leaves vault rewards unchanged.
 
 Unlocking **GOD** gives you one automatic extra life on every fresh attempt in all 49 levels, even with another character equipped. The cyan **shield bubble** adds one more, for up to three lives. A crash spends the bubble first. A checkpoint retry keeps spent lives spent. After a crash, you rewind to a recent landing or an open stretch of flight with a second to get ready. Once both bonuses are gone, the next crash ends the attempt. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
 
