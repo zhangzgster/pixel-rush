@@ -543,7 +543,7 @@ for(const course of courses){
   assert.ok(p.visited&&!p.room,course.name);
   assert.equal(course.levelCoins.length,3);
   assert.equal(p.levelPickups.size,3,course.name);
-  assert.ok(p.double&&p.shield&&!p.lifeUsed,course.name);
+  assert.ok(p.double&&p.shield&&!p.shieldSpent,course.name);
   assert.equal(freshRun(course).levelPickups.size,0);
   assert.equal(p.status,'won',course.name);
   assert.equal(p.collected.size,course.flight?12+8*course.world:15+10*course.world,course.name);
@@ -590,7 +590,7 @@ for(const course of courses){
   press(above);assert.equal(above.room,null);
 }
 
-// Stop jumping after getting the bubble. Recover, then finish on the second life.
+// Stop jumping after collecting the bubble. The impact must not stop the clock.
 for(const course of courses){
   const p=newRun(course,()=>0);
   let index=0,previous=0;
@@ -610,35 +610,44 @@ for(const course of courses){
     }
     const shield=p.shield,banked=p.levelPickups.size;
     step(p,false);
-    if(shield&&p.lifeUsed){
-      assert.ok(p.x<previous);
-      assert.equal(p.readyTicks,120);
+    if(shield&&p.shieldSpent){
+      assert.ok(p.x>previous);
+      assert.equal(p.readyTicks,0);
       assert.equal(p.levelPickups.size,banked);
       const missAgain={...p,levelPickups:new Set(p.levelPickups)};
       for(let i=0;i<2000&&missAgain.status==='running';i++)step(missAgain,false);
       assert.equal(missAgain.status,'dead',course.name);
-      index=course.obstacles.findIndex(o=>o.x+o.w/2>p.x);
+      index=course.obstacles.findIndex(o=>o.x+o.w/2>p.x+course.speed*.36);
       if(index<0)index=course.obstacles.length;
     }
     previous=p.x;
   }
-  assert.ok(p.lifeUsed&&!p.shield&&p.double,course.name);
+  assert.ok(p.shieldSpent&&!p.shield&&p.double,course.name);
   assert.equal(p.status,'won',course.name);
-  assert.equal(p.levelPickups.size,3,course.name);
+  // Skipping a jump can miss the airborne coin above that obstacle.
+  assert.ok(p.levelPickups.size>=2,course.name);
 }
 
-// With no jump input, each independent extra life must save exactly one crash.
+// A bubble lets the player pass the first obstacle, leaving GOD's revive intact.
 for(const c of allCourses){
   for(const bubble of [false,true]){
     const p=newRun(c,()=>1,true);
     p.shield=bubble;
     for(let remaining=bubble?2:1;remaining>=0;remaining--){
-      for(let t=0;t<3000&&p.status==='running'&&!p.readyTicks;t++)step(p,false);
+      for(let t=0;t<3000&&p.status==='running'&&!p.readyTicks;t++){
+        const x=p.x,shield=p.shield;
+        step(p,false);
+        if(shield&&!p.shield){
+          assert.ok(p.x>x&&p.shieldTicks>0,c.name);
+          break;
+        }
+      }
       assert.equal(p.status,remaining?'running':'dead',c.name);
       assert.equal(p.godLife,remaining===2,c.name);
       assert.equal(p.shield,false);
-      assert.equal(p.lifeUsed,bubble);
-      if(remaining){
+      assert.equal(p.shieldSpent,bubble);
+      if(remaining===2)assert.equal(p.readyTicks,0,c.name);
+      if(remaining===1){
         assert.equal(p.readyTicks,120,c.name);
         for(let t=0;t<120;t++)step(p,false);
       }

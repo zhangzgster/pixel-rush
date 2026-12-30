@@ -196,16 +196,17 @@ function markCheckpoint(){
 }
 function restoreCheckpoint(){
   // Rewards already banked and spent lives must survive every rewind.
-  const {levelPickups,levelBonus,visited,collected,bonus,godLife,lifeUsed}=run;
+  const {levelPickups,levelBonus,visited,collected,bonus,godLife,shieldSpent}=run;
   return {...checkpoint,routes:checkpoint.routes.slice(),checkpoints:checkpoint.checkpoints.slice(),
-    levelPickups,levelBonus,visited,collected,bonus,godLife,lifeUsed,shield:checkpoint.shield&&!lifeUsed,
-    jumped:false,landed:false,readyTicks:120};
+    levelPickups,levelBonus,visited,collected,bonus,godLife,shieldSpent,shield:checkpoint.shield&&!shieldSpent,
+    jumped:false,landed:false,shieldTicks:0,popTicks:0,readyTicks:120};
 }
 function showLives(){
-  const lives=1+Number(run.shield)+Number(run.godLife);
+  const lives=1+Number(run.godLife);
   const label=$('#shieldState');
-  label.hidden=!run.shield&&!run.lifeUsed&&!save.owned.includes(godId);
-  label.textContent=lives===1?'1 life left':lives+' lives';
+  const count=save.owned.includes(godId)?(lives===1?'1 life left':'2 lives'):'';
+  label.hidden=!run.shield&&!count;
+  label.textContent=[count,run.shield?'Shield':''].filter(Boolean).join(' · ');
 }
 function start(id=level,retry=false){
   if(!available(id))return;
@@ -518,9 +519,9 @@ function update(){
     const godRevive=hadGodLife&&!run.godLife;
     if(hadShield!==run.shield||godRevive){
       showLives();
-      if(!run.shield){
+      if(godRevive){
         release();trail=[];particles=[];
-        $('#vaultResult').textContent=godRevive?'GOD revive · Get ready!':'Shield saved you · Get ready!';
+        $('#vaultResult').textContent='GOD revive · Get ready!';
         $('#vaultResult').hidden=false;
         run.feedbackTicks=run.readyTicks+1;
       }
@@ -648,6 +649,16 @@ function drawRunner(c){
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
   }
   if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
+  else if(run.popTicks&&!save.reduced){
+    const fade=run.popTicks*DT/.25;
+    c.save();c.globalAlpha=fade;
+    c.strokeStyle='#97fbff';c.lineWidth=3*fade;
+    for(let i=0;i<10;i++){
+      const angle=i*Math.PI/5+(1-fade)*.4;
+      c.beginPath();c.arc(0,-run.y-SIZE/2,36+(1-fade)*(i%2?42:28),angle,angle+.46*fade);c.stroke();
+    }
+    c.restore();
+  }
 }
 function track(c){
   const twin=run.inTwin||(run.course.sections&&emberSection(run).mode==='D');
@@ -662,7 +673,7 @@ function track(c){
   }
   const {double,shield}=run.course.powers;
   if(run.spawnDouble&&!run.double&&double.x-run.x<right+45&&double.x-run.x>left-45)drawPower(c,double,false);
-  if(run.spawnShield&&!run.shield&&!run.lifeUsed&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
+  if(run.spawnShield&&!run.shield&&!run.shieldSpent&&shield.x-run.x<right+45&&shield.x-run.x>left-45)drawPower(c,shield,true);
   if(mode!=='dead'){
     drawRunner(c);
     if(twin){

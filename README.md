@@ -28,7 +28,7 @@ Every level in Worlds 2 and 3 ends with a Twin portal, including the flight leve
 
 Ember Circuit has 12 courses and a 13th finale, **Core Break**. The finale has 28 sections and pays 5,000 base coins. Players who earned the Void Guardian in the previous 36-level edition keep it and the Void Flame. Every level here counts toward the 36 clears needed for Void Guardian.
 
-Each level starts slow and speeds up at every portal until the last section runs at twice the starting speed. Portals show the next movement mode and the speed relative to the level's starting speed. The HUD announces the next portal. Gold rings still open optional vaults. A shield rewinds to the current portal after a crash.
+Each level starts slow and speeds up at every portal until the last section runs at twice the starting speed. Portals show the next movement mode and the speed relative to the level's starting speed. The HUD announces the next portal. Gold rings still open optional vaults. GOD’s extra life returns you to the current portal after a crash.
 
 | Mode | Controls |
 | --- | --- |
@@ -87,7 +87,7 @@ Each level has three gold coins along the route. Jump or fly through them to ban
 
 Each power-up has an independent 10% chance to appear on a fresh attempt. Equipping **Divine Flame** raises each chance to 30% with any character. Retrying from a checkpoint preserves the original rolls. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins and the finish reward for this attempt. With Void Guardian, both pay 4× their base value. The pickup leaves vault rewards unchanged.
 
-Unlocking **GOD** gives you one automatic extra life on every fresh attempt in all 49 levels, even with another character equipped. The cyan **shield bubble** adds one more, for up to three lives. A crash spends the bubble first. A checkpoint retry keeps spent lives spent. After a crash, you rewind to a recent landing or an open stretch of flight with a second to get ready. Once both bonuses are gone, the next crash ends the attempt. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
+Unlocking **GOD** gives you one automatic extra life on every fresh attempt in all 49 levels, even with another character equipped. The cyan **shield bubble** pops on impact and lets you keep moving through the obstacle. You keep control and get a short period of protection. If you crash later, GOD’s extra life can still revive you. Retrying from a checkpoint does not restore a spent shield or life. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
 
 ## Secret vaults
 

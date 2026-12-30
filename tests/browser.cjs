@@ -650,6 +650,31 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      await click('#pause');await click('#levels');
    }
    await p.evaluate(()=>delete window.buffRoll);
+   // A real shield pickup must pop in place, keeping GOD's revive for later.
+   const bubble=await p.evaluate(()=>{
+     const g=window.gameTest;
+     g.start(0);
+     const r=g.run,label=document.querySelector('#shieldState');
+     let i=0,active;
+     for(let t=0;t<2500&&g.mode==='play';t++){
+       const o=r.course.obstacles[i];
+       if(!r.shield&&o&&r.x>=o.x+o.w/2-r.course.speed*.36){
+         if(!o.passUnder)for(const type of ['keydown','keyup'])window.dispatchEvent(new KeyboardEvent(type,{code:'Space'}));
+         i++;
+       }
+       if(r.shield)active=label.textContent;
+       const x=r.x;
+       g.update();
+       if(r.shieldSpent){
+         g.render();
+         const uninterrupted=r.x>x&&r.readyTicks===0&&r.godLife&&r.popTicks>0;
+         const after=label.textContent;
+         for(let n=0;n<1500&&!r.readyTicks&&g.mode==='play';n++)g.update();
+         return [active,uninterrupted,after,r.readyTicks,r.godLife];
+       }
+     }
+   });
+   assert.deepEqual(bubble,['2 lives · Shield',true,'2 lives',120,false]);
    // Save twice, crash after a coin, then cross it again on both retry paths.
    const checkpoints=await p.evaluate(()=>{
      const g=window.gameTest;

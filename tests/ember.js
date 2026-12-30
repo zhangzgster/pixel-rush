@@ -51,9 +51,9 @@ function check(){
         miss.sectionTick=Math.floor(((target.x-split.start)/split.speed-.3)*120);
         miss.x=split.start+miss.sectionTick*split.speed/120;
         miss.shield=shield;
-        for(let tick=0;tick<40&&miss.status==='running'&&!miss.lifeUsed;tick++)step(miss,false);
+        for(let tick=0;tick<40&&miss.status==='running'&&!miss.shieldSpent;tick++)step(miss,false);
         assert.equal(miss.status,shield?'running':'dead');
-        if(shield)assert.ok(miss.lifeUsed&&!miss.shield&&miss.x===split.start&&miss.grounded);
+        if(shield)assert.ok(miss.shieldSpent&&!miss.shield&&miss.x>split.start&&!miss.readyTicks&&miss.grounded);
       }
     }
     const vaultRun=c.sections.find(s=>s.start<=c.ringX&&s.end>c.ringX);
@@ -90,20 +90,20 @@ function check(){
       step(p,held);
     }
     assert.equal(p.status,'won',c.name+' '+p.section+' '+emberSection(p).mode+' '+p.sectionTick);
-    assert.ok(p.visited&&p.shield&&p.double&&!p.lifeUsed,c.name);
+    assert.ok(p.visited&&p.shield&&p.double&&!p.shieldSpent,c.name);
     assert.equal(p.levelPickups.size,3);
     assert.equal(new Set(c.sections.map(s=>s.mode)).size,6);
     const idle=freshRun(c,()=>1);
     for(let i=0;i<400&&idle.status==='running';i++)step(idle,false);
     assert.equal(idle.status,'dead');
     const retry=freshRun(c,()=>0);
-    for(let i=0;i<30000&&!retry.lifeUsed&&retry.status==='running';i++){
+    for(let i=0;i<30000&&!retry.shieldSpent&&retry.status==='running';i++){
       const action=retry.shield?'release':control(retry);
       if(action==='tap')press(retry);
       step(retry,action==='hold');
     }
-    assert.ok(retry.lifeUsed&&!retry.shield&&retry.status==='running',c.name+' shield');
-    assert.equal(retry.x,emberSection(retry).start);
+    assert.ok(retry.shieldSpent&&!retry.shield&&retry.status==='running',c.name+' shield');
+    assert.ok(retry.x>emberSection(retry).start&&!retry.readyTicks&&retry.shieldTicks>0);
 
     console.log(c.name,Math.round(c.sections.reduce((sum,s)=>sum+s.duration,0))+'s',c.sections.length,'sections');
   }

@@ -610,7 +610,14 @@ function steerFlight(p){
   if(p.flightTicks*DT===forks[p.fork]){
     const opening=openingAt(p);
     p.lane=opening;
-    if(!p.lane){p.missedGate=true;p.status='dead';return}
+    if(!p.lane){
+      if(!absorbHit(p)){p.missedGate=true;p.status='dead';return}
+      // A shielded divider hit slides into the opening closest to the player's height.
+      const lanes=course.world===2?[1,2,-1]:[1,-1];
+      const distance=lane=>Math.abs(p.y+SIZE/2-passageCenter(course,x,lane));
+      p.lane=lanes.reduce((a,b)=>distance(a)<distance(b)?a:b);
+      p.y=passageCenter(course,x,p.lane)-SIZE/2;
+    }
     // Keep the chosen exit visible until it scrolls off screen after merging.
     p.routes[p.fork]=p.lane;
     p.routeY=p.y;p.routeV=0;
@@ -640,7 +647,10 @@ function routeFlight(p,rate){
     if(hit){
       p.hitHazard=hit.type;p.status='dead';
     }else if(Math.abs(offset)>passageHalf(p.course,p.x)-SIZE/2+2){
-      p.hitRail=true;p.status='dead';
+      if(absorbHit(p)){
+        p.routeY=center-SIZE/2+Math.sign(offset)*(passageHalf(p.course,p.x)-SIZE/2-6);
+        p.routeV=0;
+      }else{p.hitRail=true;p.status='dead'}
     }
   }
   p.y+=(p.routeY-p.y)*rampMix(elapsed);
@@ -680,6 +690,9 @@ function fly(p){
   p.y+=Math.max(-480*DT,Math.min(480*DT,target-p.y));
   p.freeY=p.y;
   routeFlight(p,rate);
+  if(p.y+SIZE>=roof&&!passageOpen(p.course,p.x)&&absorbHit(p)){
+    p.y=p.freeY=roof-SIZE-3;p.lift=0;
+  }
   if(hitsCeilingSaw(p)){p.hitRoof=true;p.hitHazard='saw';p.status='dead';return}
   if((p.y+SIZE>=roof&&!passageOpen(p.course,p.x))||hitsCeilingSpike(p)||hitsDrop(p)){p.hitRoof=true;p.status='dead';return}
   p.angle=.14-p.boost*2;
@@ -693,12 +706,12 @@ const DT=1/120, SIZE=44;
 function freshRun(course,random=Math.random,godLife=false,divineFlame=false){
   const buffChance=divineFlame?.30:.10;
   const spawnDouble=random()<buffChance,spawnShield=random()<buffChance;
-  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,godLife,double:false,shield:false,lifeUsed:false,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,godLife,double:false,shield:false,shieldSpent:false,shieldTicks:0,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 // Save only movement state. A second life must not reset collected loot or vault visits.
 function rememberPosition(p){
-  if(!p.godLife&&(!p.spawnShield||p.lifeUsed))return;
+  if(!p.godLife)return;
   if(p.course.flight){
     if(p.lane||forkAhead(p)||p.flightTicks%30!==0)return;
   }else if(p.x&&!p.landed)return;
@@ -707,10 +720,17 @@ function rememberPosition(p){
   history.push({x,y,angle,head,spikeHead,dropHead,flightTicks,fork});
   while(history.length>1&&history[1].x<x-p.course.speed*1.25)history.shift();
 }
+// Absorb contact in place. Keep steering and horizontal motion live throughout.
+function absorbHit(p){
+  if(p.shieldTicks)return true;
+  if(!p.shield)return false;
+  p.shield=false;p.shieldSpent=true;
+  p.shieldTicks=Math.ceil(.45/DT);
+  p.popTicks=Math.round(.25/DT);
+  return true;
+}
 function revive(p){
-  // Spend the bubble first. Its pickup stays independent of GOD's extra life.
-  if(p.shield){p.shield=false;p.lifeUsed=true}
-  else p.godLife=false;
+  p.godLife=false;
   p.status='running';p.readyTicks=Math.round(1/DT);
   if(p.course.sections||p.inTwin)return enterSection(p,p.section);
   const checkpoint=p.checkpoints[0];
@@ -719,24 +739,30 @@ function revive(p){
     lane:0,charge:100,boost:0,lift:0,hitRoof:false,hitRail:false,missedGate:false,hitHazard:null});
   p.orb=p.queuedOrb=null;p.orbFlash=p.orbBlendTicks=0;
   p.routes.length=p.fork;
-  // Another crash can happen before the next safe landing.
-  p.checkpoints.splice(1);
+  p.checkpoints.length=0;
 }
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
+  if(p.shieldTicks)p.shieldTicks--;
+  if(p.popTicks)p.popTicks--;
   if(p.course.sections||p.inTwin)stepEmber(p,held);
   else if(p.course.flight){rememberPosition(p);fly(p)}
   else{rememberPosition(p);runGround(p,held)}
   if(p.status==='won'&&p.course.twin&&!p.inTwin){
     p.inTwin=true;p.status='running';enterSection(p,0);return;
   }
-  if(p.status==='dead'&&(p.shield||p.godLife))return revive(p);
+  if(p.status==='dead'&&absorbHit(p)){
+    p.status='running';
+    p.hitRoof=p.hitRail=p.missedGate=false;p.hitHazard=null;
+    if(p.course.flight&&!p.inTwin&&p.charge<=0)p.charge=50;
+  }
+  if(p.status==='dead'&&p.godLife)return revive(p);
   if(p.status!=='running'||p.room)return;
   const touches=o=>Math.abs(o.x-p.x)<34&&Math.hypot(o.x-p.x,o.y-p.y-SIZE/2)<34;
   const {powers,levelCoins}=p.course;
   if(p.spawnDouble&&!p.double&&touches(powers.double))p.double=true;
-  if(p.spawnShield&&!p.shield&&!p.lifeUsed&&touches(powers.shield))p.shield=true;
+  if(p.spawnShield&&!p.shield&&!p.shieldSpent&&touches(powers.shield))p.shield=true;
   for(const coin of levelCoins)if(touches(coin))p.levelPickups.add(coin);
 }
 function queueOrb(p,hazards,speed){
@@ -781,7 +807,8 @@ function runGround(p,held){
   advanceJump(p,speed,1);
   if(p.course.orbs?.some(o=>Math.abs(p.x-o.wall)<o.wallWidth/2+13&&p.y<152))p.status='dead';
   const floor=checkGround(p,prev);
-  if(p.y< -110 || (prev< -2 && floor===0))p.status='dead';
+  if(p.status==='dead'&&absorbHit(p))p.status='running';
+  if((p.y< -110 || (prev< -2 && floor===0))&&!p.shieldTicks)p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;
@@ -807,15 +834,24 @@ function checkGround(p,prev){
     }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
-      if(left>=o.x&&right<=o.x+o.w) floor=-Infinity;
+      if(left>=o.x&&right<=o.x+o.w){
+        if(p.y<=0&&absorbHit(p)){
+          p.shieldTicks=Math.max(p.shieldTicks,Math.ceil((o.x+o.w-left)/p.course.speed/DT));
+        }else floor=-Infinity;
+      }
     }else if(o.type==='block'){
-      if(prev<o.h-.01) p.status='dead';
+      if(prev<o.h-.01&&!absorbHit(p)) p.status='dead';
       else floor=o.h;
     }else{
       for(let k=0;k<o.n;k++){
         const tip=o.x+19+38*k;
         const d=Math.max(0,Math.abs(p.x-tip)-13);
-        if(p.y+5<35-d*2.16) p.status='dead';
+        if(p.y+5<35-d*2.16){
+          if(!absorbHit(p))p.status='dead';
+          // A wide row counts as one obstacle even if it outlasts the pop effect.
+          else p.shieldTicks=Math.max(p.shieldTicks,Math.ceil((o.x+o.w+16-p.x)/p.course.speed/DT));
+          break;
+        }
       }
     }
   }
@@ -1036,7 +1072,12 @@ function stepEmber(p,held){
     if(mode==='U')p.vy-=1780*DT;
     p.y+=p.vy*DT;p.angle=-Math.atan2(p.vy,s.speed);
     const {center,half}=emberBand(s,p.x),y=p.y+SIZE/2;
-    if(Math.abs(y-center)>half-17||y<17||y>emberHeight-17)p.status='dead';
+    if(Math.abs(y-center)>half-17||y<17||y>emberHeight-17){
+      if(absorbHit(p)){
+        const lo=Math.max(0,center-half),hi=Math.min(emberHeight,center+half)-SIZE;
+        p.y=Math.max(lo,Math.min(hi,p.y));p.vy=0;
+      }else p.status='dead';
+    }
     for(const o of s.hazards){
       if(Math.abs(o.x-p.x)>50)continue;
       if(o.type==='blade'){
