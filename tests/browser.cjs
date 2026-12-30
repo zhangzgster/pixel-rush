@@ -316,7 +316,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      localStorage.setItem(key,JSON.stringify(profile));
    });
    await p.reload();await click('#shop');
-   assert.deepEqual(await p.locator('.item:not(.guardian) span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000','50000']);
+   assert.deepEqual(await p.locator('.item:not(.guardian,.god) span').allTextContents(),['Equip','Equipped','70','80','100','110','120','140','170','500','1000','10000','50000']);
    assert.ok(await p.locator('.guardian').isDisabled());
    for(const [id,balance] of [[9,11000],[10,10000],[11,0]]){
      await click('.item:nth-child('+(id+1)+')');
@@ -383,17 +383,26 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        const profile=await getSave();
        assert.ok(profile.owned.includes(12)&&profile.ownedTrails.includes(11));
        assert.equal(profile.coins,21584);
+       assert.ok(!profile.owned.includes(14));
      }
      if(w===3){
        assert.equal(await p.textContent('#retry'),'Play finale');
+       await click('#openStore');
+       assert.ok(await p.locator('.god').isDisabled());
+       assert.equal(await p.textContent('.god span'),'3 / 4');
+       await click('#close');
        await click('#levels');await click('#dots button:last-child');await waitTrack(48);
        await click('#play');await finish(48);
        assert.equal(await p.textContent('#retry'),'Play again');
        assert.equal(await p.locator('.guardianPrize').count(),0);
+       assert.match(await p.textContent('.godPrize'),/GOD unlocked/);
        const coins=(await getSave()).coins;
        assert.equal(coins,94580);
        assert.equal(await p.textContent('.earned'),'+200004×');
-       await click('#openStore');await click('.guardian');
+       await click('#openStore');await click('.god');
+       assert.equal((await getSave()).selected,14);
+       assert.equal((await getSave()).coins,coins);
+       await snap('godshop');await click('.guardian');
        await click('#trails');await click('.voidTrail');
        assert.equal((await getSave()).trailId,11);
        assert.equal((await getSave()).coins,coins);
@@ -427,11 +436,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).trailId,1);
    await p.evaluate(()=>{
      const s=window.gameTest.save;
-     s.selected=0;s.owned=s.owned.filter(id=>id!==12);
+     s.selected=0;s.owned=s.owned.filter(id=>id!==12&&id!==14);
      localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
    });
    await p.reload();await click('#shop');
    assert.ok(await p.locator('.guardian').isEnabled());
+   assert.ok(await p.locator('.god').isEnabled());
    await click('#close');
    assert.equal((await getSave()).selected,0);
    await click('#dots button:first-child');
@@ -562,13 +572,14 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      await p.evaluate(omitted=>{
        const s=window.gameTest.save;
        s.best.fill(100);s.best[omitted*12]=99;
-       s.owned=s.owned.filter(id=>id!==12);
+       s.owned=s.owned.filter(id=>id!==12&&id!==14);
        s.ownedTrails=s.ownedTrails.filter(id=>id!==11);
        localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
      },omitted);
      await p.reload();
      const profile=await getSave();
      assert.ok(profile.owned.includes(12)&&profile.ownedTrails.includes(11));
+     assert.ok(!profile.owned.includes(14));
      if(omitted===0){
        await p.evaluate(()=>{
          const s=window.gameTest.save;
@@ -595,11 +606,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    // Reset a test profile with the completion rewards equipped.
    await p.evaluate(()=>{
      const s=window.gameTest.save;
-     s.selected=12;s.trailId=11;
+     s.best.fill(100);s.selected=12;s.trailId=11;
      localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
    });
    await p.reload();
    const beforeReset=await getSave();
+   assert.ok(beforeReset.owned.includes(14));
    await p.setViewportSize({width:390,height:844});
    await click('#settings');await snap('reset-settings');await click('#resetProgress');
    await snap('reset-confirm');await click('#cancelReset');

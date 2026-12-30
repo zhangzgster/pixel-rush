@@ -48,7 +48,13 @@ function syncGuardian(){
   }
   return complete&&!owned;
 }
+function unlockGod(){
+  if(save.owned.includes(godId)||completedWorlds()!==worlds.length)return false;
+  save.owned.push(godId);
+  return true;
+}
 syncGuardian();
+unlockGod();
 function levelReward(course){
   return course.reward*(save.owned.includes(guardianId)?2:1);
 }
@@ -324,7 +330,8 @@ function result(){
   const advance=won&&run.course.flight;
   const target=!won||run.course.finale?level:advance?(index+1)*worldSize:level+1;
   const action=!won?(checkpoint?'Retry checkpoint':'Retry'):advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
-  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
+  const message=run.godEarned?'<div class="godPrize">GOD unlocked! Equip in the shop.</div>':
+    run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
     run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
   const report=run.inTwin&&!won?'<p>Twin · Watch both rails and jump together.</p>':run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?(run.course.finale?'Victory':'Complete'):'Crashed')+
@@ -403,16 +410,17 @@ function populate(){
     b.className='item'+(owned?' owned':'')+(active?' selected':'');
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
-    if(!trailShop&&i===guardianId){
+    if(!trailShop&&(i===guardianId||i===godId)){
+      const god=i===godId,required=god?worlds.length:guardianWorlds;
       const cleared=completedWorlds();
-      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+guardianWorlds;
-      b.classList.add('guardian');
+      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+required;
+      const detail=god?(owned?'All worlds cleared':'Clear all 4 worlds'):(owned?'2× coins active':'Clear 3 worlds for 2× coins');
+      b.classList.add(god?'god':'guardian');
       b.disabled=!owned;
-      b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
-        (owned?'2× coins active':'Clear 3 worlds for 2× coins')+'</small></strong><span>'+
+      b.innerHTML='<canvas width="180" height="180"></canvas><strong>'+name+'<small>'+detail+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
-      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+guardianWorlds+' worlds cleared'));
-      sprite(b.firstChild.getContext('2d'),i,90,100,112);
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+required+' worlds cleared'));
+      sprite(b.firstChild.getContext('2d'),i,90,100,god?104:112);
     }else if(!trailShop&&i===voidKingId){
       b.classList.add('voidKing');
       b.firstChild.width=b.firstChild.height=180;
@@ -541,6 +549,7 @@ function update(){
         // Stack the pickup with an already-owned Guardian before checking unlocks.
         run.payout=levelReward(run.course)*(run.double?2:1);
         run.guardianEarned=firstClear&&syncGuardian();
+        run.godEarned=firstClear&&unlockGod();
         run.unlockedNext=firstClear&&run.course.slot+1<worldCount(run.course.world);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.payout,level_name:run.course.name});
         save.coins+=run.payout;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);

@@ -235,42 +235,56 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #storeNote:empty{display:none}
 .guardianPrize{color:#91fff8;font-size:19px;text-shadow:0 0 12px #bd58ff}
 .doubleCoins{background:#641bad;color:#fff;border:1px solid #ca90ff;border-radius:.45em;font-size:.73em;padding:.15em .3em;line-height:1;text-shadow:0 1px #260740}
-.grid.characters :is(.guardian,.voidKing){
- grid-column:span 2;flex-direction:row;gap:.65em;font-size:min(1.95vh,1.9vw,17px);justify-content:center;
+.grid.characters{grid-template-columns:repeat(12,minmax(0,1fr))}
+.characters .item{grid-column:span 3}
+.grid.characters :is(.guardian,.voidKing,.god){
+ grid-column:span 4;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px;align-items:center;
+ font-size:min(1.95vh,1.8vw,17px);
  background:radial-gradient(ellipse at 30% 120%,#7036ba,transparent 61%),linear-gradient(115deg,#141137,#32105d,#151038);
- border-color:#bb80ff;color:white;padding:0 3%;min-height:44px
+ border-color:#bb80ff;color:white;padding:4px 3%;min-height:44px
 }
-.guardian strong{text-align:left;letter-spacing:.035em;text-shadow:0 0 9px #ab62ff}
-.guardian small{display:block;color:#dbcbff;font-size:.75em;margin-top:.15em;letter-spacing:0}
+.grid.characters :is(.guardian,.voidKing,.god) canvas{grid-row:span 2;width:min(9vh,7vw)}
+.grid.characters :is(.guardian,.voidKing,.god) span{justify-self:center;padding:.25em .5em}
+.grid.characters .god{
+ background:radial-gradient(ellipse at 22% 60%,#90582e,transparent 62%),linear-gradient(115deg,#332044,#171439);
+ border-color:#ffe584;color:#fff9df
+}
+.godPrize,.god strong{color:#fff6c8;text-shadow:0 0 10px #ffac27}
+.grid.characters .god small,.god:disabled span{color:#ffe68e}
+.god canvas{filter:drop-shadow(0 0 5px #ffce44)}
+.guardian strong{text-align:center;letter-spacing:.035em;text-shadow:0 0 9px #ab62ff}
+:is(.guardian,.god) small{display:block;color:#dbcbff;font-size:.75em;margin-top:.15em;letter-spacing:0}
 .guardian canvas{filter:drop-shadow(0 0 6px #ae46ff);width:min(8vh,14vw)}
-.guardian:disabled{cursor:default;translate:none;filter:none;opacity:1}
+:is(.guardian,.god):disabled{cursor:default;translate:none;filter:none;opacity:1}
 .guardian:disabled span{color:#dbbdff}
 .grid.characters .voidKing{
  background:radial-gradient(ellipse at 25% 110%,#9138cf,transparent 65%),linear-gradient(115deg,#39135c,#15082c);
  border-color:#ffcf42;color:#fff1a0;text-shadow:0 0 9px #ffae37
 }
 .voidKing canvas{filter:drop-shadow(0 0 5px #ffbe49)}
-.grid.characters :is(.guardian,.voidKing).selected{border-color:#67ffde}
+.grid.characters :is(.guardian,.voidKing,.god).selected{border-color:#67ffde}
 .item.voidTrail:not(.selected){background:radial-gradient(ellipse at 50% 26%,#582285,#1c103e 75%);border-color:#b476ff}
 .voidTrail:disabled{cursor:default;opacity:1;filter:none;translate:none}
 .voidTrail:disabled span{color:#e2bcff}
-.characters .item:not(.guardian,.voidKing){padding:.55vh 0;gap:.32vh}
-.characters .item:not(.guardian,.voidKing) canvas{width:min(7.7vh,14vw)}
+.characters .item:not(.guardian,.voidKing,.god){padding:.32vh 0;gap:.28vh}
+.characters .item:not(.guardian,.voidKing,.god) canvas{width:min(7.2vh,14vw)}
 @media(max-width:699px){
- .characters .item:not(.guardian,.voidKing) canvas{width:min(6vh,14vw)}
- .grid.characters{grid-template-columns:repeat(6,minmax(0,1fr))}
- .characters .item{grid-column:span 2}
- .grid.characters :is(.guardian,.voidKing){
-  grid-column:span 3;display:grid;grid-template-columns:auto auto;gap:2px;
-  font-size:min(3.25vw,16px);padding:4px 0
+ .characters .item:not(.guardian,.voidKing,.god) canvas{width:min(5.45vh,14vw)}
+ .characters .item{grid-column:span 4}
+ .characters .item span{padding:.2em .5em;min-height:1.75em}
+ .grid.characters{gap:min(1.65vw,1vh)}
+ .grid.characters :is(.guardian,.voidKing,.god){
+  display:flex;flex-direction:column;justify-content:center;gap:3px;
+  font-size:min(3.14vw,1.9vh);padding:4px 0
  }
- .grid.characters :is(.guardian,.voidKing) canvas{grid-row:span 2;width:min(13vw,7vh)}
+ .grid.characters :is(.guardian,.voidKing,.god) canvas{width:min(13vw,6.5vh)}
  .guardian strong{text-align:center}
- .grid.characters :is(.guardian,.voidKing) span{justify-self:center;padding:.25em .5em}
+ .grid.characters :is(.guardian,.god) small{font-size:.78em}
+ .grid.characters .voidKing strong{margin-bottom:1em}
 }
 @media(max-height:520px){
- .characters .item:not(.guardian,.voidKing) canvas{width:min(7vh,5vw)}
- .grid.characters :is(.guardian,.voidKing){min-height:34px;font-size:12px}
+ .characters .item:not(.guardian,.voidKing,.god) canvas{width:min(7vh,5vw)}
+ .grid.characters :is(.guardian,.voidKing,.god){min-height:34px;font-size:12px}
 }
 
 /* Keep the flight meter clear of the underground route on wide screens. */

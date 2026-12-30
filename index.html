@@ -242,42 +242,56 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 #storeNote:empty{display:none}
 .guardianPrize{color:#91fff8;font-size:19px;text-shadow:0 0 12px #bd58ff}
 .doubleCoins{background:#641bad;color:#fff;border:1px solid #ca90ff;border-radius:.45em;font-size:.73em;padding:.15em .3em;line-height:1;text-shadow:0 1px #260740}
-.grid.characters :is(.guardian,.voidKing){
- grid-column:span 2;flex-direction:row;gap:.65em;font-size:min(1.95vh,1.9vw,17px);justify-content:center;
+.grid.characters{grid-template-columns:repeat(12,minmax(0,1fr))}
+.characters .item{grid-column:span 3}
+.grid.characters :is(.guardian,.voidKing,.god){
+ grid-column:span 4;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px;align-items:center;
+ font-size:min(1.95vh,1.8vw,17px);
  background:radial-gradient(ellipse at 30% 120%,#7036ba,transparent 61%),linear-gradient(115deg,#141137,#32105d,#151038);
- border-color:#bb80ff;color:white;padding:0 3%;min-height:44px
+ border-color:#bb80ff;color:white;padding:4px 3%;min-height:44px
 }
-.guardian strong{text-align:left;letter-spacing:.035em;text-shadow:0 0 9px #ab62ff}
-.guardian small{display:block;color:#dbcbff;font-size:.75em;margin-top:.15em;letter-spacing:0}
+.grid.characters :is(.guardian,.voidKing,.god) canvas{grid-row:span 2;width:min(9vh,7vw)}
+.grid.characters :is(.guardian,.voidKing,.god) span{justify-self:center;padding:.25em .5em}
+.grid.characters .god{
+ background:radial-gradient(ellipse at 22% 60%,#90582e,transparent 62%),linear-gradient(115deg,#332044,#171439);
+ border-color:#ffe584;color:#fff9df
+}
+.godPrize,.god strong{color:#fff6c8;text-shadow:0 0 10px #ffac27}
+.grid.characters .god small,.god:disabled span{color:#ffe68e}
+.god canvas{filter:drop-shadow(0 0 5px #ffce44)}
+.guardian strong{text-align:center;letter-spacing:.035em;text-shadow:0 0 9px #ab62ff}
+:is(.guardian,.god) small{display:block;color:#dbcbff;font-size:.75em;margin-top:.15em;letter-spacing:0}
 .guardian canvas{filter:drop-shadow(0 0 6px #ae46ff);width:min(8vh,14vw)}
-.guardian:disabled{cursor:default;translate:none;filter:none;opacity:1}
+:is(.guardian,.god):disabled{cursor:default;translate:none;filter:none;opacity:1}
 .guardian:disabled span{color:#dbbdff}
 .grid.characters .voidKing{
  background:radial-gradient(ellipse at 25% 110%,#9138cf,transparent 65%),linear-gradient(115deg,#39135c,#15082c);
  border-color:#ffcf42;color:#fff1a0;text-shadow:0 0 9px #ffae37
 }
 .voidKing canvas{filter:drop-shadow(0 0 5px #ffbe49)}
-.grid.characters :is(.guardian,.voidKing).selected{border-color:#67ffde}
+.grid.characters :is(.guardian,.voidKing,.god).selected{border-color:#67ffde}
 .item.voidTrail:not(.selected){background:radial-gradient(ellipse at 50% 26%,#582285,#1c103e 75%);border-color:#b476ff}
 .voidTrail:disabled{cursor:default;opacity:1;filter:none;translate:none}
 .voidTrail:disabled span{color:#e2bcff}
-.characters .item:not(.guardian,.voidKing){padding:.55vh 0;gap:.32vh}
-.characters .item:not(.guardian,.voidKing) canvas{width:min(7.7vh,14vw)}
+.characters .item:not(.guardian,.voidKing,.god){padding:.32vh 0;gap:.28vh}
+.characters .item:not(.guardian,.voidKing,.god) canvas{width:min(7.2vh,14vw)}
 @media(max-width:699px){
- .characters .item:not(.guardian,.voidKing) canvas{width:min(6vh,14vw)}
- .grid.characters{grid-template-columns:repeat(6,minmax(0,1fr))}
- .characters .item{grid-column:span 2}
- .grid.characters :is(.guardian,.voidKing){
-  grid-column:span 3;display:grid;grid-template-columns:auto auto;gap:2px;
-  font-size:min(3.25vw,16px);padding:4px 0
+ .characters .item:not(.guardian,.voidKing,.god) canvas{width:min(5.45vh,14vw)}
+ .characters .item{grid-column:span 4}
+ .characters .item span{padding:.2em .5em;min-height:1.75em}
+ .grid.characters{gap:min(1.65vw,1vh)}
+ .grid.characters :is(.guardian,.voidKing,.god){
+  display:flex;flex-direction:column;justify-content:center;gap:3px;
+  font-size:min(3.14vw,1.9vh);padding:4px 0
  }
- .grid.characters :is(.guardian,.voidKing) canvas{grid-row:span 2;width:min(13vw,7vh)}
+ .grid.characters :is(.guardian,.voidKing,.god) canvas{width:min(13vw,6.5vh)}
  .guardian strong{text-align:center}
- .grid.characters :is(.guardian,.voidKing) span{justify-self:center;padding:.25em .5em}
+ .grid.characters :is(.guardian,.god) small{font-size:.78em}
+ .grid.characters .voidKing strong{margin-bottom:1em}
 }
 @media(max-height:520px){
- .characters .item:not(.guardian,.voidKing) canvas{width:min(7vh,5vw)}
- .grid.characters :is(.guardian,.voidKing){min-height:34px;font-size:12px}
+ .characters .item:not(.guardian,.voidKing,.god) canvas{width:min(7vh,5vw)}
+ .grid.characters :is(.guardian,.voidKing,.god){min-height:34px;font-size:12px}
 }
 
 /* Keep the flight meter clear of the underground route on wide screens. */
@@ -1522,10 +1536,38 @@ const cast=[
  ['MONSTER',1000,'#ff4565','#a81b59','#ff9888'],
  ['KNIGHT',10000,'#a9c7ef','#455e9a','#f4fcff'],
  ['Void Guardian',null,'#b672ff','#5526dc','#70fff9'],
- ['VOID KING',50000,'#bc74ff','#6020bd','#ffcf38']
+ ['VOID KING',50000,'#bc74ff','#6020bd','#ffcf38'],
+ ['GOD',null,'#fffbed','#ffb62b','#87faff']
 ];
 // Character IDs are stored in player saves.
-const guardianId=12,voidKingId=13;
+const guardianId=12,voidKingId=13,godId=14;
+function godSprite(c,r,white,gold,ice){
+  const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
+  const ink='#24133b',bronze='#b85a14',shade='#a8c6ed';
+  glow(c,10,7,21+pulse*3,'#ffdc6fef');
+  glow(c,10,-4,11,'#fffca9eb');
+  // Floating halo, swept wings and a faceted sun mask.
+  r(4,-6,12,1,gold);r(3,-5,14,1,white);r(4,-4,12,1,gold);
+  r(1,0,18,20,ink);r(0,2,20,16,ink);
+  for(let side=0;side<2;side++){
+    c.save();
+    if(side){c.translate(20,0);c.scale(-1,1)}
+    for(let i=0;i<3;i++){
+      const x=-6+i,y=2+4*i;
+      r(x,y,2-x,3,bronze);r(x,y,2,2,white);
+      r(x+1,y+1,1-x,2,white);r(x+2,y+3,-x,1,gold);
+    }
+    r(1,2,9,15,gold);r(2,1,8,17,white);r(3,17,7,2,gold);
+    r(2,5,8,10,ink);r(2,4,4,2,gold);r(4,5,4,2,white);
+    r(2,12,2,4,shade);r(3,14,4,3,white);r(6,15,4,2,shade);
+    r(4,8,3,3,ice);r(6,9,3,3,ice);r(5,9,2,1,white);
+    glow(c,6,10,5,'#60edff99');
+    star(c,-3,15+2*pulse,1,white);
+    c.restore();
+  }
+  r(8,1,4,5,bronze);r(7,2,6,3,gold);r(9,-1,2,9,gold);
+  r(9,2,2,2,white);r(9,14,2,4,gold);r(9,15,2,2,white);
+}
 function voidKingSprite(c,r,main,low,gold){
   const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
   const ink='#100523',amber='#c46913',shine='#fff5a2';
@@ -1584,6 +1626,7 @@ function sprite(c,id,x,y,size,angle=0){
   const [,,main,low,hi]=cast[id],dark='#090b27',white='#fff';
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size/20,size/20);c.translate(-10,-10);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w+.018,h+.018)};
+  if(id===godId){godSprite(c,r,main,low,hi);c.restore();return}
   if(id===voidKingId){voidKingSprite(c,r,main,low,hi);c.restore();return}
   if(id===guardianId){guardianSprite(c,r,main,low,hi);c.restore();return}
   r(1,0,18,20,dark);r(0,1,20,18,dark);r(1.3,1.3,17.4,17.4,low);r(1.3,1.3,16,15.4,main);
@@ -3323,7 +3366,13 @@ function syncGuardian(){
   }
   return complete&&!owned;
 }
+function unlockGod(){
+  if(save.owned.includes(godId)||completedWorlds()!==worlds.length)return false;
+  save.owned.push(godId);
+  return true;
+}
 syncGuardian();
+unlockGod();
 function levelReward(course){
   return course.reward*(save.owned.includes(guardianId)?2:1);
 }
@@ -3599,7 +3648,8 @@ function result(){
   const advance=won&&run.course.flight;
   const target=!won||run.course.finale?level:advance?(index+1)*worldSize:level+1;
   const action=!won?(checkpoint?'Retry checkpoint':'Retry'):advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
-  const message=run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
+  const message=run.godEarned?'<div class="godPrize">GOD unlocked! Equip in the shop.</div>':
+    run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
     run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
   const report=run.inTwin&&!won?'<p>Twin · Watch both rails and jump together.</p>':run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
   show('result',title(won?(run.course.finale?'Victory':'Complete'):'Crashed')+
@@ -3678,16 +3728,17 @@ function populate(){
     b.className='item'+(owned?' owned':'')+(active?' selected':'');
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
-    if(!trailShop&&i===guardianId){
+    if(!trailShop&&(i===guardianId||i===godId)){
+      const god=i===godId,required=god?worlds.length:guardianWorlds;
       const cleared=completedWorlds();
-      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+guardianWorlds;
-      b.classList.add('guardian');
+      const status=owned?(active?'Equipped':'Equip'):cleared+' / '+required;
+      const detail=god?(owned?'All worlds cleared':'Clear all 4 worlds'):(owned?'2× coins active':'Clear 3 worlds for 2× coins');
+      b.classList.add(god?'god':'guardian');
       b.disabled=!owned;
-      b.innerHTML='<canvas width="180" height="180"></canvas><strong>Void Guardian<small>'+
-        (owned?'2× coins active':'Clear 3 worlds for 2× coins')+'</small></strong><span>'+
+      b.innerHTML='<canvas width="180" height="180"></canvas><strong>'+name+'<small>'+detail+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
-      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+guardianWorlds+' worlds cleared'));
-      sprite(b.firstChild.getContext('2d'),i,90,100,112);
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+required+' worlds cleared'));
+      sprite(b.firstChild.getContext('2d'),i,90,100,god?104:112);
     }else if(!trailShop&&i===voidKingId){
       b.classList.add('voidKing');
       b.firstChild.width=b.firstChild.height=180;
@@ -3816,6 +3867,7 @@ function update(){
         // Stack the pickup with an already-owned Guardian before checking unlocks.
         run.payout=levelReward(run.course)*(run.double?2:1);
         run.guardianEarned=firstClear&&syncGuardian();
+        run.godEarned=firstClear&&unlockGod();
         run.unlockedNext=firstClear&&run.course.slot+1<worldCount(run.course.world);
         recordEvent('earn_virtual_currency',{virtual_currency_name:'coin',value:run.payout,level_name:run.course.name});
         save.coins+=run.payout;wallet();burst(run.x,run.y+50,80,['#ffdf47','#4ffff1','#ff5eb0','white'],1.7);

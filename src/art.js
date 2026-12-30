@@ -57,10 +57,38 @@ const cast=[
  ['MONSTER',1000,'#ff4565','#a81b59','#ff9888'],
  ['KNIGHT',10000,'#a9c7ef','#455e9a','#f4fcff'],
  ['Void Guardian',null,'#b672ff','#5526dc','#70fff9'],
- ['VOID KING',50000,'#bc74ff','#6020bd','#ffcf38']
+ ['VOID KING',50000,'#bc74ff','#6020bd','#ffcf38'],
+ ['GOD',null,'#fffbed','#ffb62b','#87faff']
 ];
 // Character IDs are stored in player saves.
-const guardianId=12,voidKingId=13;
+const guardianId=12,voidKingId=13,godId=14;
+function godSprite(c,r,white,gold,ice){
+  const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
+  const ink='#24133b',bronze='#b85a14',shade='#a8c6ed';
+  glow(c,10,7,21+pulse*3,'#ffdc6fef');
+  glow(c,10,-4,11,'#fffca9eb');
+  // Floating halo, swept wings and a faceted sun mask.
+  r(4,-6,12,1,gold);r(3,-5,14,1,white);r(4,-4,12,1,gold);
+  r(1,0,18,20,ink);r(0,2,20,16,ink);
+  for(let side=0;side<2;side++){
+    c.save();
+    if(side){c.translate(20,0);c.scale(-1,1)}
+    for(let i=0;i<3;i++){
+      const x=-6+i,y=2+4*i;
+      r(x,y,2-x,3,bronze);r(x,y,2,2,white);
+      r(x+1,y+1,1-x,2,white);r(x+2,y+3,-x,1,gold);
+    }
+    r(1,2,9,15,gold);r(2,1,8,17,white);r(3,17,7,2,gold);
+    r(2,5,8,10,ink);r(2,4,4,2,gold);r(4,5,4,2,white);
+    r(2,12,2,4,shade);r(3,14,4,3,white);r(6,15,4,2,shade);
+    r(4,8,3,3,ice);r(6,9,3,3,ice);r(5,9,2,1,white);
+    glow(c,6,10,5,'#60edff99');
+    star(c,-3,15+2*pulse,1,white);
+    c.restore();
+  }
+  r(8,1,4,5,bronze);r(7,2,6,3,gold);r(9,-1,2,9,gold);
+  r(9,2,2,2,white);r(9,14,2,4,gold);r(9,15,2,2,white);
+}
 function voidKingSprite(c,r,main,low,gold){
   const pulse=save.reduced?.5:.5+.5*Math.sin(t*3);
   const ink='#100523',amber='#c46913',shine='#fff5a2';
@@ -119,6 +147,7 @@ function sprite(c,id,x,y,size,angle=0){
   const [,,main,low,hi]=cast[id],dark='#090b27',white='#fff';
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size/20,size/20);c.translate(-10,-10);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w+.018,h+.018)};
+  if(id===godId){godSprite(c,r,main,low,hi);c.restore();return}
   if(id===voidKingId){voidKingSprite(c,r,main,low,hi);c.restore();return}
   if(id===guardianId){guardianSprite(c,r,main,low,hi);c.restore();return}
   r(1,0,18,20,dark);r(0,1,20,18,dark);r(1.3,1.3,17.4,17.4,low);r(1.3,1.3,16,15.4,main);
