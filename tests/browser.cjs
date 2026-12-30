@@ -335,8 +335,9 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    },balance);
    await p.reload();await click('#shop');await click('#trails');
    await checkStore();await snap('trailsMobile');
-   assert.equal(await p.locator('.item').count(),12);
+   assert.equal(await p.locator('.item').count(),13);
    assert.ok(await p.locator('.voidTrail').isDisabled());
+   assert.ok(await p.locator('.divineTrail').isDisabled());
    for(let i=1;i<=10;i++){
      await click('.item:nth-child('+(i+1)+')');
      balance-=prices[i-1];
@@ -370,7 +371,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        if(w===2&&i===11){
          await click('#openStore');
          assert.ok(await p.locator('.guardian').isDisabled());
-         assert.equal(await p.textContent('.guardian span'),'2 / 3');
+         assert.equal(await p.textContent('.guardian span'),'35 / 36');
          await click('#trails');
          assert.ok(await p.locator('.voidTrail').isDisabled());
          assert.ok(!(await getSave()).ownedTrails.includes(11));
@@ -402,7 +403,10 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        await click('#openStore');await click('.god');
        assert.equal((await getSave()).selected,14);
        assert.equal((await getSave()).coins,coins);
-       await snap('godshop');await click('.guardian');
+       await snap('godshop');await click('#trails');await click('.divineTrail');
+       assert.equal((await getSave()).trailId,12);
+       assert.equal((await getSave()).coins,coins);
+       await click('#characters');await click('.guardian');
        await click('#trails');await click('.voidTrail');
        assert.equal((await getSave()).trailId,11);
        assert.equal((await getSave()).coins,coins);
@@ -428,11 +432,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    // Existing Guardian owners receive the trail without changing their loadout.
    await p.evaluate(()=>{
      const s=window.gameTest.save;
-     s.trailId=1;s.ownedTrails=s.ownedTrails.filter(id=>id!==11);
+     s.trailId=1;s.ownedTrails=s.ownedTrails.filter(id=>id<11);
      localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
    });
    await p.reload();
    assert.ok((await getSave()).ownedTrails.includes(11));
+   assert.ok((await getSave()).ownedTrails.includes(12));
    assert.equal((await getSave()).trailId,1);
    await p.evaluate(()=>{
      const s=window.gameTest.save;
@@ -458,6 +463,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    // A gap only limits its own world. Preserve later scores and purchases.
    await p.evaluate(()=>{
      const s=window.gameTest.save;
+     s.best.fill(0,38);s.owned=s.owned.filter(id=>id!==14);
      s.level=11;s.best[2]=99;s.best[11]=0;s.best[16]=0;s.worldSlots[1]=11;
      localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
    });
@@ -467,6 +473,8 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    assert.equal((await getSave()).trailId,1);
    assert.equal(await p.locator('#dots button:enabled').count(),3);
    await click('#play');await finish(2);
+   assert.ok((await getSave()).owned.includes(12));
+   assert.ok(!(await getSave()).ownedTrails.includes(12));
    await click('#levels');await click('#dots button:last-child');await click('#play');await finish(11);
    assert.equal(await p.textContent('#retry'),'Next world');
    await click('#retry');await finish(12);
@@ -567,7 +575,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    assert.deepEqual(flightBonus,['won',12,24]);
    assert.equal((await getSave()).coins,30+24+1000+12);
-   // Any three complete worlds qualify on load. A missing finale leaves only two.
+   // Mixed clears count toward Guardian, but Divine Flame always requires GOD.
    for(const omitted of [0,1,2,3]){
      await p.evaluate(omitted=>{
        const s=window.gameTest.save;
@@ -583,11 +591,12 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
      if(omitted===0){
        await p.evaluate(()=>{
          const s=window.gameTest.save;
-         s.best[48]=99;
+         s.best=s.best.map((_,i)=>i%12<9&&i<48?100:0);
          localStorage.setItem('pixel-rush-save-1',JSON.stringify(s));
        });
        await p.reload();
-       assert.ok(!(await getSave()).owned.includes(12));
+       assert.ok((await getSave()).owned.includes(12));
+       assert.ok(!(await getSave()).ownedTrails.includes(12));
      }
    }
    // Existing Guardian owners keep the reward on a 36-level save upgrade.
@@ -611,7 +620,7 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
    });
    await p.reload();
    const beforeReset=await getSave();
-   assert.ok(beforeReset.owned.includes(14));
+   assert.ok(beforeReset.owned.includes(14)&&beforeReset.ownedTrails.includes(12));
    await p.setViewportSize({width:390,height:844});
    await click('#settings');await snap('reset-settings');await click('#resetProgress');
    await snap('reset-confirm');await click('#cancelReset');

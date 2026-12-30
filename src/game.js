@@ -24,7 +24,8 @@ save.worldSlots=worlds.map((_,i)=>{
   const slot=save.worldSlots?.[i];
   return Number.isInteger(slot)&&slot>=0?Math.min(slot,openCount(i)-1):0;
 });
-const guardianWorlds=3;
+const guardianLevels=3*worldSize;
+function totalClears(){return save.best.filter(p=>p===100).length}
 function clearedLevels(index){
   const first=index*worldSize;
   return save.best.slice(first,first+worldCount(index)).filter(p=>p===100).length;
@@ -33,25 +34,29 @@ function completedWorlds(){
   return worlds.filter((_,i)=>clearedLevels(i)===worldCount(i)).length;
 }
 function syncGuardian(){
-  const complete=save.keptGuardian||completedWorlds()>=guardianWorlds;
+  const complete=save.keptGuardian||totalClears()>=guardianLevels;
   const owned=save.owned.includes(guardianId);
   if(complete&&!owned)save.owned.push(guardianId);
   if(!complete&&owned){
     save.owned=save.owned.filter(id=>id!==guardianId);
     if(save.selected===guardianId)save.selected=0;
   }
-  if(save.owned.includes(guardianId)){
-    if(!save.ownedTrails.includes(voidTrailId))save.ownedTrails.push(voidTrailId);
-  }else{
-    save.ownedTrails=save.ownedTrails.filter(id=>id!==voidTrailId);
-    if(save.trailId===voidTrailId)save.trailId=0;
-  }
+  syncRewardTrail(guardianId,voidTrailId);
   return complete&&!owned;
 }
+function syncRewardTrail(character,id){
+  if(save.owned.includes(character)){
+    if(!save.ownedTrails.includes(id))save.ownedTrails.push(id);
+  }else{
+    save.ownedTrails=save.ownedTrails.filter(t=>t!==id);
+    if(save.trailId===id)save.trailId=0;
+  }
+}
 function unlockGod(){
-  if(save.owned.includes(godId)||completedWorlds()!==worlds.length)return false;
-  save.owned.push(godId);
-  return true;
+  const earned=!save.owned.includes(godId)&&completedWorlds()===worlds.length;
+  if(earned)save.owned.push(godId);
+  syncRewardTrail(godId,divineTrailId);
+  return earned;
 }
 syncGuardian();
 unlockGod();
@@ -334,7 +339,7 @@ function result(){
   const advance=won&&run.course.flight;
   const target=!won||run.course.finale?level:advance?(index+1)*worldSize:level+1;
   const action=!won?(checkpoint?'Retry checkpoint':'Retry'):advance?'Next world':run.course.finale?'Play again':courses[target].finale?'Play finale':'Next level';
-  const message=run.godEarned?'<div class="godPrize">GOD unlocked!<br>+1 life with any character from your next run.</div>':
+  const message=run.godEarned?'<div class="godPrize">GOD unlocked! Divine Flame earned.<br>+1 life with any character from your next run.</div>':
     run.guardianEarned?'<div class="guardianPrize">Void Guardian &amp; Void Flame unlocked!<br>2× coins from your next run</div>':
     run.unlockedNext?'<p>'+(courses[target].finale?'Finale':'Level '+(courses[target].slot+1))+' unlocked!</p>':'';
   const report=run.inTwin&&!won?'<p>Twin · Watch both rails and jump together.</p>':run.course.flight?'<p>'+run.taps+' taps · '+(won?'Flight cleared!':run.missedGate?'Missed the opening! Tap to rise or release to drop.':run.hitHazard?'Hit a '+run.hitHazard+'! Adjust your taps.':run.hitRail?'Hit the passage wall! Match the tap rate.':run.hitRoof?'Hit the ceiling! Tap a little slower.':'Tap faster to clear saws and spikes.')+'</p>':'';
@@ -406,7 +411,7 @@ function populate(){
   const slot=trailShop?'trailId':'selected';
   $('#characters').setAttribute('aria-pressed',!trailShop);
   $('#trails').setAttribute('aria-pressed',trailShop);
-  $('#storeNote').textContent=trailShop?(save.owned.includes(guardianId)?'Void Flame unlocked! Equip it with any character.':'Clear any 3 worlds to unlock Void Guardian and Void Flame.'):'';
+  $('#storeNote').textContent=trailShop?(save.owned.includes(godId)?'Equip either flame with any character.':save.owned.includes(guardianId)?'Clear all 4 worlds for GOD and Divine Flame.':'Clear 36 levels for Void Flame. Unlock GOD for Divine Flame.'):'';
   $('.grid').classList.toggle('characters',!trailShop);
   catalog.forEach(([name,price],i)=>{
     const owned=inventory.includes(i),active=i===save[slot];
@@ -415,15 +420,15 @@ function populate(){
     b.innerHTML='<canvas width="144" height="144"></canvas>'+name+'<span>'+(active?icon('check')+'Equipped':owned?'Equip':icon('coin')+price)+'</span>';
     b.setAttribute('aria-label',name+' '+(active?'equipped':owned?'equip':'buy for '+price+' coins'));
     if(!trailShop&&(i===guardianId||i===godId)){
-      const god=i===godId,required=god?worlds.length:guardianWorlds;
-      const cleared=completedWorlds();
+      const god=i===godId,required=god?worlds.length:guardianLevels;
+      const cleared=god?completedWorlds():totalClears();
       const status=owned?(active?'Equipped':'Equip'):cleared+' / '+required;
-      const detail=god?(owned?'+1 life active':'Clear all 4 worlds'):(owned?'2× coins active':'Clear 3 worlds for 2× coins');
+      const detail=god?(owned?'+1 life active':'Clear all 4 worlds'):(owned?'2× coins active':'Clear 36 levels for 2× coins');
       b.classList.add(god?'god':'guardian');
       b.disabled=!owned;
       b.innerHTML='<canvas width="180" height="180"></canvas><strong>'+name+'<small>'+detail+'</small></strong><span>'+
         (owned?(active?icon('check'):''):icon('lock'))+status+'</span>';
-      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+required+' worlds cleared'));
+      b.setAttribute('aria-label',name+' '+(owned?status:'locked, '+cleared+' of '+required+(god?' worlds cleared':' levels cleared')));
       sprite(b.firstChild.getContext('2d'),i,90,100,god?104:112);
     }else if(!trailShop&&i===voidKingId){
       b.classList.add('voidKing');
@@ -431,12 +436,13 @@ function populate(){
       b.childNodes[1].replaceWith(Object.assign(document.createElement('strong'),{textContent:name}));
       sprite(b.firstChild.getContext('2d'),i,90,100,112);
     }else if(trailShop){
-      if(i===voidTrailId){
-        b.classList.add('voidTrail');
+      if(i===voidTrailId||i===divineTrailId){
+        const divine=i===divineTrailId;
+        b.classList.add(divine?'divineTrail':'voidTrail');
         b.disabled=!owned;
         if(!owned){
           b.querySelector('span').innerHTML=icon('lock')+'Locked';
-          b.setAttribute('aria-label','Void Flame locked. Unlock Void Guardian to earn it.');
+          b.setAttribute('aria-label',name+' locked. Unlock '+(divine?'GOD':'Void Guardian')+' to earn it.');
         }
       }
       b.firstChild.width=280;b.firstChild.className='swatch';

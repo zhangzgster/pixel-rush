@@ -220,15 +220,18 @@ const trails=[
  ['Orbit',450,['#ff6fa4','#62efff']],
  ['Galaxy',650,['#6041fc','#ad79ff','#ff83e6','#ffffff']],
  ['Rainbow',1000,['#ff4869','#ff9b32','#ffef4e','#57ff91','#4edaff','#bc88ff']],
- ['Void Flame',null,['#6400ff','#a62aff','#e395ff','#fff2ff']]
+ ['Void Flame',null,['#6400ff','#a62aff','#e395ff','#fff2ff']],
+ ['Divine Flame',null,['#ee800b','#ffc321','#fff492','#ffffff']]
 ];
-const voidTrailId=trails.length-1;
+// Trail IDs persist in existing saves.
+const voidTrailId=11,divineTrailId=12;
 // Sample the actual jump path in play and a short arc in the shop and lobby.
 function paintTrail(c,id,time,x,y,size,path){
   const colors=trails[id][2],n=path?path.length:23;
   if(!n)return;
   c.save();c.translate(x,y);c.scale(size/40,size/40);
-  if(id===voidTrailId){
+  if(id===voidTrailId||id===divineTrailId){
+    const divine=id===divineTrailId;
     // Follow the recorded jump arc. Flame tongues taper and drift up as they cool.
     const points=[];
     for(let i=0;i<n;i++){
@@ -237,7 +240,7 @@ function paintTrail(c,id,time,x,y,size,path){
       const b=(p?(run.y-p.y)*40/SIZE:0)-12*d*d+Math.sin(d*9-time*6)*6*d;
       points.push([a,b]);
       c.globalAlpha=.78*(1-d);
-      glow(c,a,b,28-9*d,'#9700ffbd');
+      glow(c,a,b,(divine?35:28)-9*d,divine?'#ffcf38d9':'#9700ffbd');
     }
     c.globalAlpha=1;
     function flame(offset,width,length,phase,color){
@@ -265,16 +268,22 @@ function paintTrail(c,id,time,x,y,size,path){
     flame(0,17,.94,0,colors[1]);
     flame(0,13,.84,0,colors[2]);
     flame(0,10,.75,0,colors[3]);
-    flame(0,8,.68,0,'#270054');
-    flame(0,5,.56,0,'#0a0225');
+    if(divine){
+      for(const side of [-1,1])flame(side*8,4,.87,side*2,'#fffefa');
+      flame(0,8,.86,0,'#ffffff');
+    }else{
+      flame(0,8,.68,0,'#270054');
+      flame(0,5,.56,0,'#0a0225');
+    }
     for(let j=0;j<9;j++){
       const age=(time*1.3+j*.618)%1;
       const [a,b]=points[Math.floor((.3+.7*age)*(n-1))];
       const y=b+(j%3?-1:1)*(12+age*16+5*Math.sin(j*9+time*5));
       c.globalAlpha=1-age;
       const s=4-age*3;
-      glow(c,a,y,s*2.8,'#d863ff');
-      rect(c,a,y,s,s,colors[3]);rect(c,a+s,y+1,s,.5*s,colors[1]);
+      glow(c,a,y,s*2.8,divine?'#ffd338':'#d863ff');
+      if(divine)star(c,a,y,s*1.4,j%2?'#fff':'#ffdf54');
+      else{rect(c,a,y,s,s,colors[3]);rect(c,a+s,y+1,s,.5*s,colors[1])}
     }
     c.restore();return;
   }

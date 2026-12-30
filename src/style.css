@@ -264,7 +264,8 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 .voidKing canvas{filter:drop-shadow(0 0 5px #ffbe49)}
 .grid.characters :is(.guardian,.voidKing,.god).selected{border-color:#67ffde}
 .item.voidTrail:not(.selected){background:radial-gradient(ellipse at 50% 26%,#582285,#1c103e 75%);border-color:#b476ff}
-.voidTrail:disabled{cursor:default;opacity:1;filter:none;translate:none}
+.item.divineTrail:not(.selected){background:radial-gradient(ellipse at 50% 20%,#89531a,#241332 76%);border-color:#ffe585;color:#fff3bf}
+:is(.voidTrail,.divineTrail):disabled{cursor:default;opacity:1;filter:none;translate:none}
 .voidTrail:disabled span{color:#e2bcff}
 .characters .item:not(.guardian,.voidKing,.god){padding:.32vh 0;gap:.28vh}
 .characters .item:not(.guardian,.voidKing,.god) canvas{width:min(7.2vh,14vw)}
@@ -326,4 +327,17 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
   dialog.worldPicker:not([open]){display:none}
   .worldPicker .storeHead{grid-column:1/-1}
   .worldPicker .worldCard{height:30vh;margin:0}
+}
+
+/* Keep the two reward trails together alongside the original shop inventory. */
+@media(min-width:700px){
+ .grid:not(.characters){grid-template-columns:repeat(20,minmax(0,1fr))}
+ .grid:not(.characters) .item{grid-column:span 5}
+ .grid:not(.characters) .item:nth-child(n+9){grid-column:span 4;font-size:min(1.72vw,2vh,16px)}
+}
+@media(max-width:699px){
+ .grid:not(.characters){grid-template-columns:repeat(6,minmax(0,1fr));gap:min(1.6vw,1vh)}
+ .grid:not(.characters) .item{grid-column:span 2;gap:.3vh;padding:.35vh 0}
+ .grid:not(.characters) .item:nth-child(n+10){grid-column:span 3}
+ .grid:not(.characters) .swatch{width:min(10.5vh,92%)}
 }
