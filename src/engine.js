@@ -703,10 +703,11 @@ function fly(p){
 }
 
 const DT=1/120, SIZE=44;
+const protectionTicks=Math.round(2/DT);
 function freshRun(course,random=Math.random,godLife=false,divineFlame=false){
   const buffChance=divineFlame?.30:.10;
   const spawnDouble=random()<buffChance,spawnShield=random()<buffChance;
-  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,godLife,double:false,shield:false,shieldSpent:false,shieldTicks:0,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
+  return {course,section:0,sectionTick:0,spawnDouble,spawnShield,godLife,double:false,shield:false,shieldSpent:false,invincibleTicks:0,readyTicks:0,checkpoints:[],levelPickups:new Set(),levelBonus:0,room:null,visited:false,collected:new Set(),bonus:0,x:0,y:course.flight?207:0,vy:0,grounded:!course.flight,grace:0,buffer:0,angle:0,spinning:false,
           flightTicks:0,fork:0,lane:0,routes:[],lift:0,charge:100,taps:0,boost:0,status:'running',jumped:false,landed:false,head:0,spikeHead:0,dropHead:0};
 }
 // Save only movement state. A second life must not reset collected loot or vault visits.
@@ -722,15 +723,17 @@ function rememberPosition(p){
 }
 // Absorb contact in place. Keep steering and horizontal motion live throughout.
 function absorbHit(p){
-  if(p.shieldTicks)return true;
+  if(p.invincibleTicks)return true;
   if(!p.shield)return false;
   p.shield=false;p.shieldSpent=true;
-  p.shieldTicks=Math.round(2/DT);
+  p.invincibleTicks=protectionTicks;
   p.popTicks=Math.round(.25/DT);
   return true;
 }
 function revive(p){
   p.godLife=false;
+  // The ready pause freezes the timer until movement resumes.
+  p.invincibleTicks=protectionTicks;
   p.status='running';p.readyTicks=Math.round(1/DT);
   if(p.course.sections||p.inTwin)return enterSection(p,p.section);
   const checkpoint=p.checkpoints[0];
@@ -744,7 +747,7 @@ function revive(p){
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
-  if(p.shieldTicks)p.shieldTicks--;
+  if(p.invincibleTicks)p.invincibleTicks--;
   if(p.popTicks)p.popTicks--;
   if(p.course.sections||p.inTwin)stepEmber(p,held);
   else if(p.course.flight){rememberPosition(p);fly(p)}
@@ -808,7 +811,7 @@ function runGround(p,held){
   if(p.course.orbs?.some(o=>Math.abs(p.x-o.wall)<o.wallWidth/2+13&&p.y<152))p.status='dead';
   const floor=checkGround(p,prev);
   if(p.status==='dead'&&absorbHit(p))p.status='running';
-  if((p.y< -110 || (prev< -2 && floor===0))&&!p.shieldTicks)p.status='dead';
+  if((p.y< -110 || (prev< -2 && floor===0))&&!p.invincibleTicks)p.status='dead';
   if(p.y<=floor && p.vy<=0 && p.status==='running'){
     p.y=floor;p.vy=0;p.landed=!p.grounded;p.grounded=true;
     p.angle=0;p.spinning=false;

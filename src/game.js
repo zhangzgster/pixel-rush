@@ -199,7 +199,7 @@ function restoreCheckpoint(){
   const {levelPickups,levelBonus,visited,collected,bonus,godLife,shieldSpent}=run;
   return {...checkpoint,routes:checkpoint.routes.slice(),checkpoints:checkpoint.checkpoints.slice(),
     levelPickups,levelBonus,visited,collected,bonus,godLife,shieldSpent,shield:checkpoint.shield&&!shieldSpent,
-    jumped:false,landed:false,shieldTicks:0,popTicks:0,readyTicks:120};
+    jumped:false,landed:false,invincibleTicks:0,popTicks:0,readyTicks:120};
 }
 function showLives(){
   const lives=1+Number(run.godLife);
@@ -644,9 +644,10 @@ function drawRunner(c){
   }
   if(run.course.flight&&!run.inTwin)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
   // Both twins pulse on the same gameplay clock. Reduced effects keeps a steady glow.
-  if(run.shieldTicks){
+  const protectedNow=run.invincibleTicks>0&&!run.readyTicks;
+  if(protectedNow){
     c.save();
-    const pulse=save.reduced?1:.5+.5*Math.cos(run.shieldTicks*DT*4*Math.PI);
+    const pulse=save.reduced?1:.5+.5*Math.cos(run.invincibleTicks*DT*4*Math.PI);
     c.globalAlpha=.35+.65*pulse;
     glow(c,0,-run.y-SIZE/2,54+14*pulse,'#8cffffef');
     c.shadowColor='#baffff';
@@ -657,7 +658,7 @@ function drawRunner(c){
     if(run.orbFlash)glow(c,0,-run.y-SIZE/2,70,'#ff56eeaa');
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
   }
-  if(run.shieldTicks)c.restore();
+  if(protectedNow)c.restore();
   if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   else if(run.popTicks&&!save.reduced){
     const fade=run.popTicks*DT/.25;

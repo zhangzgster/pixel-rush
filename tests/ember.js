@@ -103,7 +103,7 @@ function check(){
       step(retry,action==='hold');
     }
     assert.ok(retry.shieldSpent&&!retry.shield&&retry.status==='running',c.name+' shield');
-    assert.ok(retry.x>emberSection(retry).start&&!retry.readyTicks&&retry.shieldTicks>0);
+    assert.ok(retry.x>emberSection(retry).start&&!retry.readyTicks&&retry.invincibleTicks>0);
 
     console.log(c.name,Math.round(c.sections.reduce((sum,s)=>sum+s.duration,0))+'s',c.sections.length,'sections');
   }

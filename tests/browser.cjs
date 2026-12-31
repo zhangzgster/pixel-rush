@@ -670,11 +670,18 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
          const uninterrupted=r.x>x&&r.readyTicks===0&&r.godLife&&r.popTicks>0;
          const after=label.textContent;
          for(let n=0;n<1500&&!r.readyTicks&&g.mode==='play';n++)g.update();
-         return [active,uninterrupted,after,r.readyTicks,r.godLife];
+         const pause=r.readyTicks;
+         for(let n=0;n<120;n++)g.update();
+         const start=r.invincibleTicks;
+         for(let n=0;n<239;n++){
+           g.update();
+           if(n%30===0)g.render();
+         }
+         return [active,uninterrupted,after,pause,r.godLife,start,r.invincibleTicks,r.status];
        }
      }
    });
-   assert.deepEqual(bubble,['2 lives · Shield',true,'2 lives',120,false]);
+   assert.deepEqual(bubble,['2 lives · Shield',true,'2 lives',120,false,240,1,'running']);
    // Save twice, crash after a coin, then cross it again on both retry paths.
    const checkpoints=await p.evaluate(()=>{
      const g=window.gameTest;

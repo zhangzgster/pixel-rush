@@ -636,11 +636,24 @@ for(const course of courses){
   for(let i=0;i<240;i++){
     step(p,false);
     assert.equal(p.status,'running');
-    assert.equal(p.shieldTicks,240-i);
+    assert.equal(p.invincibleTicks,240-i);
   }
   step(p,false);
-  assert.equal(p.shieldTicks,0);
+  assert.equal(p.invincibleTicks,0);
   assert.equal(p.status,'dead');
+  const god=newRun(track,()=>1,true);
+  step(god,false);
+  assert.equal(god.readyTicks,120);
+  for(let i=0;i<120;i++)step(god,false);
+  assert.equal(god.invincibleTicks,240);
+  for(let i=1;i<240;i++){
+    step(god,false);
+    assert.equal(god.status,'running');
+    assert.equal(god.invincibleTicks,240-i);
+  }
+  step(god,false);
+  assert.equal(god.invincibleTicks,0);
+  assert.equal(god.status,'dead');
 }
 // A bubble lets the player pass the first obstacle, leaving GOD's revive intact.
 for(const c of allCourses){
@@ -652,10 +665,10 @@ for(const c of allCourses){
         const x=p.x,shield=p.shield;
         step(p,false);
         if(shield&&!p.shield){
-          assert.ok(p.x>x&&p.shieldTicks===240,c.name);
+          assert.ok(p.x>x&&p.invincibleTicks===240,c.name);
           for(let i=1;i<240;i++){
             step(p,false);
-            assert.equal(p.shieldTicks,240-i,c.name);
+            assert.equal(p.invincibleTicks,240-i,c.name);
             assert.ok(p.status==='running'&&p.godLife&&!p.readyTicks,c.name);
           }
           break;
@@ -669,6 +682,12 @@ for(const c of allCourses){
       if(remaining===1){
         assert.equal(p.readyTicks,120,c.name);
         for(let t=0;t<120;t++)step(p,false);
+        assert.equal(p.invincibleTicks,240,c.name);
+        for(let i=1;i<240;i++){
+          step(p,false);
+          assert.equal(p.invincibleTicks,240-i,c.name);
+          assert.equal(p.status,'running',c.name);
+        }
       }
     }
   }
