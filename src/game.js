@@ -643,11 +643,21 @@ function drawRunner(c){
     c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
   }
   if(run.course.flight&&!run.inTwin)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
+  // Both twins pulse on the same gameplay clock. Reduced effects keeps a steady glow.
+  if(run.shieldTicks){
+    c.save();
+    const pulse=save.reduced?1:.5+.5*Math.cos(run.shieldTicks*DT*4*Math.PI);
+    c.globalAlpha=.35+.65*pulse;
+    glow(c,0,-run.y-SIZE/2,54+14*pulse,'#8cffffef');
+    c.shadowColor='#baffff';
+    c.shadowBlur=6+8*pulse;
+  }
   if(run.course.sections||run.inTwin)emberSprite(c,run);
   else{
     if(run.orbFlash)glow(c,0,-run.y-SIZE/2,70,'#ff56eeaa');
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
   }
+  if(run.shieldTicks)c.restore();
   if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   else if(run.popTicks&&!save.reduced){
     const fade=run.popTicks*DT/.25;

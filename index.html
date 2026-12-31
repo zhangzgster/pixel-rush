@@ -1126,7 +1126,7 @@ function absorbHit(p){
   if(p.shieldTicks)return true;
   if(!p.shield)return false;
   p.shield=false;p.shieldSpent=true;
-  p.shieldTicks=Math.ceil(.45/DT);
+  p.shieldTicks=Math.round(2/DT);
   p.popTicks=Math.round(.25/DT);
   return true;
 }
@@ -1235,11 +1235,7 @@ function checkGround(p,prev){
     }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
-      if(left>=o.x&&right<=o.x+o.w){
-        if(p.y<=0&&absorbHit(p)){
-          p.shieldTicks=Math.max(p.shieldTicks,Math.ceil((o.x+o.w-left)/p.course.speed/DT));
-        }else floor=-Infinity;
-      }
+      if(left>=o.x&&right<=o.x+o.w&&!(p.y<=0&&absorbHit(p)))floor=-Infinity;
     }else if(o.type==='block'){
       if(prev<o.h-.01&&!absorbHit(p)) p.status='dead';
       else floor=o.h;
@@ -1249,8 +1245,6 @@ function checkGround(p,prev){
         const d=Math.max(0,Math.abs(p.x-tip)-13);
         if(p.y+5<35-d*2.16){
           if(!absorbHit(p))p.status='dead';
-          // A wide row counts as one obstacle even if it outlasts the pop effect.
-          else p.shieldTicks=Math.max(p.shieldTicks,Math.ceil((o.x+o.w+16-p.x)/p.course.speed/DT));
           break;
         }
       }
@@ -4027,11 +4021,21 @@ function drawRunner(c){
     c.translate(r.x-run.x,-r.y-SIZE/2);c.rotate(r.a);rect(c,-20,-20,40,40,cast[save.selected][2]);c.restore();
   }
   if(run.course.flight&&!run.inTwin)thruster(c,0,-run.y-SIZE/2,SIZE,run.boost/.13);
+  // Both twins pulse on the same gameplay clock. Reduced effects keeps a steady glow.
+  if(run.shieldTicks){
+    c.save();
+    const pulse=save.reduced?1:.5+.5*Math.cos(run.shieldTicks*DT*4*Math.PI);
+    c.globalAlpha=.35+.65*pulse;
+    glow(c,0,-run.y-SIZE/2,54+14*pulse,'#8cffffef');
+    c.shadowColor='#baffff';
+    c.shadowBlur=6+8*pulse;
+  }
   if(run.course.sections||run.inTwin)emberSprite(c,run);
   else{
     if(run.orbFlash)glow(c,0,-run.y-SIZE/2,70,'#ff56eeaa');
     sprite(c,save.selected,0,-run.y-SIZE/2,SIZE,run.angle);
   }
+  if(run.shieldTicks)c.restore();
   if(run.shield)shieldBubble(c,0,-run.y-SIZE/2,36);
   else if(run.popTicks&&!save.reduced){
     const fade=run.popTicks*DT/.25;

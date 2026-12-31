@@ -628,6 +628,20 @@ for(const course of courses){
   assert.ok(p.levelPickups.size>=2,course.name);
 }
 
+// Continuous contact cannot extend the two seconds or kill the player early.
+{
+  const track={...courses[0],obstacles:[{type:'spikes',x:0,n:40,w:1520,h:40}]};
+  const p=freshRun(track);
+  p.shield=true;
+  for(let i=0;i<240;i++){
+    step(p,false);
+    assert.equal(p.status,'running');
+    assert.equal(p.shieldTicks,240-i);
+  }
+  step(p,false);
+  assert.equal(p.shieldTicks,0);
+  assert.equal(p.status,'dead');
+}
 // A bubble lets the player pass the first obstacle, leaving GOD's revive intact.
 for(const c of allCourses){
   for(const bubble of [false,true]){
@@ -638,7 +652,12 @@ for(const c of allCourses){
         const x=p.x,shield=p.shield;
         step(p,false);
         if(shield&&!p.shield){
-          assert.ok(p.x>x&&p.shieldTicks>0,c.name);
+          assert.ok(p.x>x&&p.shieldTicks===240,c.name);
+          for(let i=1;i<240;i++){
+            step(p,false);
+            assert.equal(p.shieldTicks,240-i,c.name);
+            assert.ok(p.status==='running'&&p.godLife&&!p.readyTicks,c.name);
+          }
           break;
         }
       }

@@ -725,7 +725,7 @@ function absorbHit(p){
   if(p.shieldTicks)return true;
   if(!p.shield)return false;
   p.shield=false;p.shieldSpent=true;
-  p.shieldTicks=Math.ceil(.45/DT);
+  p.shieldTicks=Math.round(2/DT);
   p.popTicks=Math.round(.25/DT);
   return true;
 }
@@ -834,11 +834,7 @@ function checkGround(p,prev){
     }else if(o.type==='ceiling'){
       if(p.y+SIZE>o.h)p.status='dead';
     }else if(o.type==='gap'){
-      if(left>=o.x&&right<=o.x+o.w){
-        if(p.y<=0&&absorbHit(p)){
-          p.shieldTicks=Math.max(p.shieldTicks,Math.ceil((o.x+o.w-left)/p.course.speed/DT));
-        }else floor=-Infinity;
-      }
+      if(left>=o.x&&right<=o.x+o.w&&!(p.y<=0&&absorbHit(p)))floor=-Infinity;
     }else if(o.type==='block'){
       if(prev<o.h-.01&&!absorbHit(p)) p.status='dead';
       else floor=o.h;
@@ -848,8 +844,6 @@ function checkGround(p,prev){
         const d=Math.max(0,Math.abs(p.x-tip)-13);
         if(p.y+5<35-d*2.16){
           if(!absorbHit(p))p.status='dead';
-          // A wide row counts as one obstacle even if it outlasts the pop effect.
-          else p.shieldTicks=Math.max(p.shieldTicks,Math.ceil((o.x+o.w+16-p.x)/p.course.speed/DT));
           break;
         }
       }
