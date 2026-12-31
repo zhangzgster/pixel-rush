@@ -72,6 +72,7 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 | Fly in level 12 of Worlds 1–3 | Tap, click, or press Space repeatedly. Holding gives just one boost. |
 | Pause or resume | P, Escape, or the on-screen controls |
 | Set or replace a checkpoint | 1 or Numpad 1 during play, outside vaults |
+| Delete the current checkpoint and keep playing | 2 or Numpad 2 |
 | Restart from the beginning and clear the checkpoint | R |
 | Mute or unmute | M or the sound controls in Settings and Pause |
 
@@ -87,7 +88,7 @@ Each level has three gold coins along the route. Jump or fly through them to ban
 
 Each power-up has an independent 10% chance to appear on a fresh attempt. Equipping **Divine Flame** raises each chance to 30% with any character. Retrying from a checkpoint preserves the original rolls. You may see either one, both or neither. Jump or fly through the gold **2×** token to double the remaining level coins and the finish reward for this attempt. With Void Guardian, both pay 4× their base value. The pickup leaves vault rewards unchanged.
 
-Unlocking **GOD** gives you one automatic extra life on every fresh attempt in all 49 levels, even with another character equipped. The cyan **shield bubble** pops on impact and lets you keep moving through the obstacle. You keep control and flash for two seconds of invincibility. Further hits cannot extend the timer. Reduced effects shows a steady glow instead. GOD’s revive also gives you two seconds of flashing invincibility, starting when the one-second ready pause ends. Retrying from a checkpoint does not restore a spent shield or life. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
+Unlocking **GOD** gives you one automatic extra life on every fresh attempt in all 49 levels, even with another character equipped. The cyan **shield bubble** pops on impact and lets you keep moving through the obstacle. You keep control and flash cyan for two seconds of invincibility. Further hits cannot extend the timer. Reduced effects shows a steady glow instead. GOD’s revive gives you two seconds of invincibility with a white-and-gold flash, starting when the one-second ready pause ends. Retrying from a checkpoint does not restore a spent shield or life. Coins you already picked up stay collected. Both powers pause inside vaults, resume on return and reset on retry.
 
 ## Secret vaults
 

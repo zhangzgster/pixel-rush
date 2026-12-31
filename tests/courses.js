@@ -637,6 +637,7 @@ for(const course of courses){
     step(p,false);
     assert.equal(p.status,'running');
     assert.equal(p.invincibleTicks,240-i);
+    assert.equal(p.protectionSource,'bubble');
   }
   step(p,false);
   assert.equal(p.invincibleTicks,0);
@@ -650,6 +651,7 @@ for(const course of courses){
     step(god,false);
     assert.equal(god.status,'running');
     assert.equal(god.invincibleTicks,240-i);
+    assert.equal(god.protectionSource,'god');
   }
   step(god,false);
   assert.equal(god.invincibleTicks,0);

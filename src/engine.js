@@ -726,12 +726,14 @@ function absorbHit(p){
   if(p.invincibleTicks)return true;
   if(!p.shield)return false;
   p.shield=false;p.shieldSpent=true;
+  p.protectionSource='bubble';
   p.invincibleTicks=protectionTicks;
   p.popTicks=Math.round(.25/DT);
   return true;
 }
 function revive(p){
   p.godLife=false;
+  p.protectionSource='god';
   // The ready pause freezes the timer until movement resumes.
   p.invincibleTicks=protectionTicks;
   p.status='running';p.readyTicks=Math.round(1/DT);
@@ -747,7 +749,7 @@ function revive(p){
 function step(p,held){
   if(p.room)return moveInVault(p);
   if(p.readyTicks){p.readyTicks--;return}
-  if(p.invincibleTicks)p.invincibleTicks--;
+  if(p.invincibleTicks&&!--p.invincibleTicks)p.protectionSource=null;
   if(p.popTicks)p.popTicks--;
   if(p.course.sections||p.inTwin)stepEmber(p,held);
   else if(p.course.flight){rememberPosition(p);fly(p)}

@@ -199,7 +199,7 @@ function restoreCheckpoint(){
   const {levelPickups,levelBonus,visited,collected,bonus,godLife,shieldSpent}=run;
   return {...checkpoint,routes:checkpoint.routes.slice(),checkpoints:checkpoint.checkpoints.slice(),
     levelPickups,levelBonus,visited,collected,bonus,godLife,shieldSpent,shield:checkpoint.shield&&!shieldSpent,
-    jumped:false,landed:false,invincibleTicks:0,popTicks:0,readyTicks:120};
+    jumped:false,landed:false,protectionSource:null,invincibleTicks:0,popTicks:0,readyTicks:120};
 }
 function showLives(){
   const lives=1+Number(run.godLife);
@@ -649,8 +649,14 @@ function drawRunner(c){
     c.save();
     const pulse=save.reduced?1:.5+.5*Math.cos(run.invincibleTicks*DT*4*Math.PI);
     c.globalAlpha=.35+.65*pulse;
-    glow(c,0,-run.y-SIZE/2,54+14*pulse,'#8cffffef');
-    c.shadowColor='#baffff';
+    const gold=run.protectionSource==='god';
+    const y=-run.y-SIZE/2;
+    glow(c,0,y,54+14*pulse,gold?'#ffbf14ff':'#8cffffef');
+    if(gold){
+      glow(c,0,y,34+10*pulse,'#ffffffee');
+      for(const side of [-1,1])star(c,side*29,y-side*14,3+2*pulse,'#fff');
+    }
+    c.shadowColor=gold?'#ffdf65':'#baffff';
     c.shadowBlur=6+8*pulse;
   }
   if(run.course.sections||run.inTwin)emberSprite(c,run);
@@ -858,8 +864,14 @@ window.addEventListener('keydown',e=>{
     else if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();pause()}
     else if((e.code==='Digit1'||e.code==='Numpad1'||e.key==='1')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       e.preventDefault();markCheckpoint();
-    }
-    else if(e.code==='KeyR')start();
+    }else if((e.code==='Digit2'||e.code==='Numpad2'||e.key==='2')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      e.preventDefault();
+      if(checkpoint){
+        clearCheckpoint();
+        checkpointMessage('Checkpoint deleted');
+        effect('tap');
+      }
+    }else if(e.code==='KeyR')start();
   }
 });
 window.addEventListener('keyup',e=>{if(moving.delete(e.code))steerRoom();if(jumpKeys.includes(e.code))held=false});

@@ -713,10 +713,18 @@ const url=require('node:url').pathToFileURL(require('path').resolve('index.html'
        resumed.push([pos()===saved,g.run.readyTicks,g.save.coins-coins,g.run.levelPickups.size,lives()]);
        tick(120);
      }
-     key('KeyR');
-     return [replaced,resumed,marker.hidden,g.run.x,startingLives,lives()];
+     const beforeDelete=pos();
+     key('Digit2');
+     const deleted=marker.hidden&&pos()===beforeDelete&&document.querySelector('#vaultResult').textContent==='Checkpoint deleted';
+     for(let n=0;n<1500&&g.mode==='play';n++)g.update();
+     for(let n=0;n<60&&g.mode==='dead';n++)g.update();
+     const fresh=g.run.x===0&&!g.run.readyTicks;
+     key('Digit1');key('Numpad2');
+     const padDeleted=marker.hidden;
+     key('Digit1');key('KeyR');
+     return [replaced,resumed,marker.hidden,g.run.x,startingLives,lives(),deleted,fresh,padDeleted];
    });
-   assert.deepEqual(checkpoints,[true,[[true,120,2,1,'1 life left'],[true,120,2,1,'1 life left']],true,0,'2 lives','2 lives']);
+   assert.deepEqual(checkpoints,[true,[[true,120,2,1,'1 life left'],[true,120,2,1,'1 life left']],true,0,'2 lives','2 lives',true,true,true]);
    assert.deepEqual(errors,[]);console.log('All browser checks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
