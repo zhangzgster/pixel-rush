@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {popHeight,sawX,emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
+const {emberSpikeHeight,popHeight,sawX,emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
 function control(p,lead=0){
   const s=emberSection(p),x=p.x,center=t=>emberBand(s,x+t*s.speed).center;
   if(s.mode==='W')return center(.05)>p.y+22?'hold':'release';
@@ -21,6 +21,23 @@ function check(){
     for(const [i,s] of c.sections.entries()){
       if(i)assert.ok(s.speed>c.sections[i-1].speed,c.name);
       assert.equal(s.tempo,s.speed/c.speed);
+    }
+    const rows=c.sections.flatMap(s=>s.mode==='R'?s.hazards.filter(o=>o.type==='spikes').map(o=>({s,o})):[]);
+    assert.ok(rows.some(({o})=>o.spring)&&rows.some(({o})=>!o.spring));
+    for(const {s,o} of rows){
+      if(!o.spring)continue;
+      assert.equal(o.hidden,true);
+      const edge=o.x-o.width/2;
+      const start=edge-(.72-.23*o.x/c.end)*s.speed;
+      assert.equal(emberSpikeHeight(s,o,start-1),0);
+      assert.ok(Math.abs(emberSpikeHeight(s,o,start+o.riseTime*s.speed/2)-42)<1e-8);
+      assert.equal(emberSpikeHeight(s,o,edge),56);
+      const miss=freshRun(c,()=>1);
+      miss.section=s.index;
+      miss.sectionTick=Math.floor((edge-s.start)*120/s.speed);
+      miss.x=s.start+miss.sectionTick*s.speed/120;
+      step(miss,false);
+      assert.equal(miss.status,'dead');
     }
     assert.ok(c.drops.length>0);
     for(const [i,o] of c.drops.entries()){

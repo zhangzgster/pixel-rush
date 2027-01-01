@@ -419,8 +419,16 @@ for(const course of courses){
 // Each successive blade waits longer to spring and travels faster.
 function popHeight(p,o){
   const seconds=(o.x+o.w/2-p.x)/(o.sectionSpeed||p.course.speed);
+  return o.h*trapExtension(o,seconds);
+}
+function trapExtension(o,seconds){
   const rise=Math.max(0,Math.min(1,(o.trigger-seconds)/o.riseTime));
-  return o.h*rise*(2-rise);
+  return rise*(2-rise);
+}
+function emberSpikeHeight(s,o,x){
+  if(!o.spring)return 56;
+  // Measure from the leading tooth so wide rows give the same reaction time.
+  return 56*trapExtension(o,(o.x-o.width/2-x)/s.speed);
 }
 
 // Keep the path under overhead saws clear. Low saws and their flanking
@@ -963,10 +971,15 @@ function buildTwin(section,slot,world){
 }
 // Place drops over landings between jumps, never inside an orb chain.
 function emberDrops(course){
+  let row=course.slot;
   for(const s of course.sections){
     if(s.mode!=='R')continue;
     const gaps=[];
     for(const [i,o] of s.hazards.entries()){
+      if(o.type==='spikes'&&row++%2===0){
+        const progress=o.x/course.end;
+        Object.assign(o,{spring:true,...trapTiming(course,progress),riseTime:.17-.11*progress});
+      }
       const prev=s.hazards[i-1];
       if(o.type==='low'){
         gaps.push(o.x-.14*s.speed);
@@ -1119,7 +1132,7 @@ function stepEmber(p,held){
         if(Math.abs(p.x-o.wall)<o.wallWidth/2+13&&altitude<152)p.status='dead';
       }else if(o.type==='saw'){
         if(Math.hypot(Math.max(0,dx-16),Math.max(0,Math.abs(altitude+22-emberSawHeight(s,o,p.x))-17))<28)p.status='dead';
-      }else if(dx<o.width/2+6&&altitude<49)p.status='dead';
+      }else if(dx<o.width/2+6&&altitude<emberSpikeHeight(s,o,p.x)-7)p.status='dead';
     }
   }else{
     if(mode==='W')p.vy=(held?1:-1)*Math.min(510,s.speed*.68);
@@ -1186,4 +1199,4 @@ for(const course of courses){
   }
 }
 
-if(typeof module!=='undefined')module.exports={hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};
+if(typeof module!=='undefined')module.exports={emberSpikeHeight,hitsCeilingSaw,ceilingSawY,ceilingDepth,hitsCeilingSpike,sawX,emberSawHeight,emberBand,emberSection,emberHeight,enterVault,vaultPoint,leaveVault,courses,worlds,worldSize,DT,step,freshRun,press,tapRate,flightCeiling,sawHeight,popHeight,forks,passageLength,flightSeconds,forkAhead,openingAt,passageCenter,routeCenter,passageHalf,hitsPassageObstacle,routeSpikeHeight,routeSawX,routeSawY};

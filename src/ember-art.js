@@ -108,8 +108,13 @@ function emberObstacle(c,s,o,x){
       if(high)for(let y=s.mode==='D'?-s.height/2:-emberHeight;y<-height-28;y+=17)rect(c,-4,y,8,11,'#df467e');
       hoverSaw(c,-31,{w:62,passUnder:high},height);
     }else{
-      const n=o.n;
-      for(let i=0;i<n;i++)spike(c,-o.width/2+i*o.width/n,0,o.width/n,56);
+      const n=o.n,height=emberSpikeHeight(s,o,x);
+      if(height>0){
+        if(height<56){
+          c.beginPath();c.rect(-o.width/2-2,-60,o.width+4,60);c.clip();
+        }
+        for(let i=0;i<n;i++)spike(c,-o.width/2+i*o.width/n,56-height,o.width/n,56);
+      }
     }
   }
   c.restore();

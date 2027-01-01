@@ -20,7 +20,7 @@ Open **Worlds** next to Shop to start any of the four worlds. Each starts with l
 
 The multipliers compare corresponding courses with the original world. New courses also scroll faster. Run onto white launch pads to clear extra-wide spike rows. Void Core pads launch about 32% higher than Prism Drift pads. Stay low beneath hanging spikes.
 
-In Worlds 2–4, most descending spikes appear separately from saws. Some still drop beside a saw, so watch the ceiling even when the path ahead looks clear. In every World 4 Run section, ceiling spikes stay hidden until they drop and trigger 0.1 seconds earlier.
+In Worlds 2–4, most descending spikes appear separately from saws. Some still drop beside a saw, so watch the ceiling even when the path ahead looks clear. In World 4 Run sections, ceiling spikes and alternating ground spike rows spring out without warning. Both trigger 0.1 seconds earlier, with ground traps timed from the first spike in the row.
 
 In the regular running sections of Worlds 2 and 3, jump at the pink arrows and tap again at the orb to clear the tall spikes. World 2 has 2–4 of these jumps per course and World 3 has 4–7. In World 3, one to three of these jumps use two orbs. Jump once, then tap at each orb to clear both walls without landing.
 

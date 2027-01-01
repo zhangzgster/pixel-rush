@@ -43,7 +43,7 @@ const vistas=[
 function brushes(c){
   function poly(fill,...xy){
     c.fillStyle=fill;c.beginPath();
-    for(let i=0;i<xy.length;i+=2)c.lineTo(Math.round(xy[i]),Math.round(xy[i+1]));
+    for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1]);
     c.closePath();c.fill();
   }
   function line(color,width,...xy){
@@ -271,12 +271,14 @@ function landscape(w,h,id){
     }
   });
   // Distant terrain and horizontally broken reflections.
-  for(let i=0;i<w;i++){
+  c.beginPath();
+  for(let i=0;i<=w;i++){
     const edge=Math.abs(i/w-.5);
-    const d=Math.floor((.02+edge**2*.53)*h*(.6+.24*Math.sin(i*.11)+.16*Math.cos(i*.043)+.1*rng()));
-    rect(c,i,base-d,1,d+1,far);
-    if(!sea)rect(c,i,base-d,1,1,rim);
+    const d=(.02+edge**2*.53)*h*(.65+.24*Math.sin(i*.065)+.16*Math.cos(i*.031)+.05*Math.sin(i*.19));
+    c.lineTo(i,base-d);
   }
+  if(!sea){c.strokeStyle=rim;c.lineWidth=1.5;c.stroke()}
+  c.lineTo(w,base+1);c.lineTo(0,base+1);c.fillStyle=far;c.fill();
   rect(c,0,base,w,h-base,gradient(c,base,h*.15,[sea?mid:rim,dark]));
   if(sea){
     for(let i=0;i<260;i++){
@@ -317,11 +319,16 @@ function landscape(w,h,id){
         facet(ink,a,bottom,a+2,y+12,a+m,y-5,a+spacing,y+11,a+spacing,bottom);
         facet(rim+'77',a+2,y+12,a+m,y-5,a+m-2,y+16);
       }else{
-        for(let k=0;k<spacing;k++){
-          const top=y+Math.round(6*Math.sin(k/spacing*Math.PI+.9)+rng()*2);
-          rect(b,a+k,top,1,bottom-top,ink);
-          if(layer===0)rect(b,a+k,top,1,1,rim);
+        // Whole wavelengths keep the rolling ridges continuous across tiles.
+        b.beginPath();
+        for(let i=0;i<=w;i++){
+          const t=2*Math.PI*i/w,phase=id+layer*2;
+          const wave=.017*Math.sin(3*t+phase)+.011*Math.cos(5*t-phase)+.005*Math.sin(11*t+phase);
+          b.lineTo(i,h*(.52+layer*.054+wave));
         }
+        if(layer===0){b.strokeStyle=rim;b.stroke()}
+        b.lineTo(w,bottom);b.lineTo(0,bottom);b.fillStyle=ink;b.fill();
+        break;
       }
     }
     scenes.push(b.canvas);

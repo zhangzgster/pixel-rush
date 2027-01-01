@@ -105,24 +105,20 @@ function sky(w,h,level){
   for(const [a,b,s] of [[.155,.307,2],[.823,.21,3],[.32,.134,2],[.59,.443,2],[.936,.345,2],[.067,.194,1]]){
     star(c,Math.floor(w*a),Math.floor(h*b),s,'#ffe1fa');
   }
-  // Long pixel meteors.
+  // Soft meteor tails and curved, rim-lit clouds.
   for(const [a,b,l] of [[.21,.25,23],[.803,.313,16],[.104,.398,9],[.653,.143,12]]){
-    let x=Math.floor(w*a),y=Math.floor(h*b);
-    for(let i=0;i<l;i++){
-      c.globalAlpha=(1-i/l)*.94;rect(c,x+i,y-Math.floor(i*.45),2,1,'#ffaeff');
-    }
-    c.globalAlpha=1;rect(c,x,y,2,1,'white');
+    const x=w*a,y=h*b,tail=c.createLinearGradient(x,y,x+l,y-l*.45);
+    tail.addColorStop(0,'#fff5ff');tail.addColorStop(1,'#ffaeff00');
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+l,y-l*.45);c.strokeStyle=tail;c.stroke();
+    glow(c,x,y,4,'#ffbaffaa');
   }
-  // Stepped cloud ridges catching the sunset.
   function cloud(cx,y,width,height,shade,edge){
-    for(let i=-width;i<width;i++){
-      const d=i/width;
-      const k=(.74+.153*Math.sin(i*.21)+.094*Math.sin(i*.47)+.04*Math.cos(i*1.2));
-      const a=Math.floor(Math.max(0,1-d*d)*height*k);
-      rect(c,cx+i,y-a,1,a,shade);
-      if(a>0)rect(c,cx+i,y-a,1,1,edge);
-    }
-    for(let i=0;i<8;i++)rect(c,Math.floor(cx-width+rng()*width*1.65),y+Math.floor(rng()*5),Math.floor(rng()*width*.53),1,shade);
+    c.beginPath();c.moveTo(cx-width,y);
+    c.bezierCurveTo(cx-width*.75,y-height*.8,cx-width*.52,y-height*.24,cx-width*.3,y-height*.67);
+    c.bezierCurveTo(cx,y-height*1.34,cx+width*.23,y-height*.85,cx+width*.36,y-height*.42);
+    c.quadraticCurveTo(cx+width*.74,y-height*.55,cx+width,y);
+    c.strokeStyle=edge;c.lineWidth=.85;c.stroke();
+    c.fillStyle=gradient(c,y-height,height,[shade,shade.slice(0,7)+'00']);c.fill();
   }
   for(let i=0;i<22;i++){
     const x=Math.floor(w*rng()), y=Math.floor(h*(rng()*.18+.398));
@@ -130,20 +126,19 @@ function sky(w,h,level){
     cloud(x,y,Math.floor(8+rng()*29),Math.floor(2+rng()*7),'#ff83c652','#ffa2dd88');
   }
   const sun=gradient(c,sy-rad,2*rad,cold?['#fdffff','#a5ffff','#93c8ff','#7597f4']:['#fff9b6','#ffca73','#ff718c','#ff459a']);
-  for(let j=-rad;j<=rad;j++){
-    const t=j/rad;
-    if(!cold&&level!==10&&t>-.18 && (j+rad)%Math.ceil(rad*.157)<Math.ceil((t+.185)*rad*.10))continue;
-    const span=Math.round(Math.sqrt(rad*rad-j*j));
-    rect(c,sx-span,sy+j,span*2,1,sun);
-  }
-  if(level===7||level===10){
-    // Offset shadow for the crescent, centered shadow for the eclipse.
-    const shift=level===7?-rad*.38:0;
-    const radius=Math.floor(rad*(level===7?.89:.92));
-    for(let j=-radius;j<=radius;j++){
-      const span=Math.round(Math.sqrt(radius*radius-j*j));
-      rect(c,Math.round(sx+shift)-span,sy+j,span*2,1,level===7?'#4853ac':'#170e2b');
+  c.save();c.beginPath();c.arc(sx,sy,rad,0,2*Math.PI);c.clip();
+  if(cold||level===10)rect(c,sx-rad,sy-rad,2*rad,2*rad,sun);
+  else{
+    const stripe=rad*.157;
+    for(let j=-rad;j<rad;j+=stripe){
+      const gap=Math.max(0,(j/rad+.185)*rad*.1);
+      rect(c,sx-rad,sy+j+gap,2*rad,stripe-gap+(gap?0:1),sun);
     }
+  }
+  c.restore();
+  if(level===7||level===10){
+    c.beginPath();c.arc(sx+(level===7?-rad*.38:0),sy,rad*(level===7?.89:.92),0,2*Math.PI);
+    c.fillStyle=level===7?'#4853ac':'#170e2b';c.fill();
   }
   if(level===5||level===11){
     c.beginPath();c.ellipse(sx,sy,rad*1.72,rad*.24,-.38,0,Math.PI);c.lineWidth=3;c.strokeStyle='#67ffe5';c.stroke();
@@ -238,11 +233,11 @@ function backgroundLayers(w,h,id){
   })];
 }
 function prepareSky(W,H,id){
-  const unit=Math.max(1,Math.min(H/288,W/202));
+  const unit=Math.max(1,Math.min(H/504,W/354));
   skyline=backgroundLayers(Math.ceil(W/unit),Math.ceil(H/unit),id);
 }
 function drawSky(c,W,H,travel){
-  c.imageSmoothingEnabled=false;
+  c.imageSmoothingEnabled=true;
   for(let i=0;i<skyline.length;i++){
     const offset=Math.floor(travel*[0,.025,.055,.11,.18,.26][i])%W;
     c.drawImage(skyline[i],-offset,0,W,H);
