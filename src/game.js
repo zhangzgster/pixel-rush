@@ -695,6 +695,7 @@ function track(c){
   const left=-px/zoom-2,right=(W-px)/zoom+2,depth=(H-ground)/zoom+1;
   if(run.course.sections||run.inTwin)drawEmber(c,run,left,right,depth,zoom);
   else drawCourse(c,left,right,depth);
+  if(!run.inTwin)drawDrops(c,left,right);
   for(const coin of run.course.levelCoins){
     const x=coin.x-run.x;
     if(x>left-34&&x<right+34&&!run.levelPickups.has(coin))drawCoin(c,x,-coin.y);
@@ -768,6 +769,8 @@ function drawCourse(c,left,right,depth){
   }
   if(run.course.flight)drawPassages(c,run,left,right);
   if(run.course.flight)drawFlightCeiling(c,run,left,right);
+}
+function drawDrops(c,left,right){
   for(const o of run.course.drops){
     const x=o.x-run.x;
     if(x>right)break;

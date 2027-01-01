@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {sawX,emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
+const {popHeight,sawX,emberSawHeight,courses,step,freshRun,press,emberBand,emberSection,vaultPoint,leaveVault}=require('../src/engine');
 function control(p,lead=0){
   const s=emberSection(p),x=p.x,center=t=>emberBand(s,x+t*s.speed).center;
   if(s.mode==='W')return center(.05)>p.y+22?'hold':'release';
@@ -21,6 +21,26 @@ function check(){
     for(const [i,s] of c.sections.entries()){
       if(i)assert.ok(s.speed>c.sections[i-1].speed,c.name);
       assert.equal(s.tempo,s.speed/c.speed);
+    }
+    assert.ok(c.drops.length>0);
+    for(const [i,o] of c.drops.entries()){
+      const center=o.x+o.w/2;
+      const s=c.sections.find(s=>s.start<=center&&center<s.end);
+      assert.equal(s.mode,'R');
+      assert.equal(o.sectionSpeed,s.speed);
+      if(i)assert.ok(o.riseTime<c.drops[i-1].riseTime);
+      const probe=freshRun(c,()=>1);
+      probe.x=center-(o.trigger+.01)*s.speed;
+      assert.equal(popHeight(probe,o),0);
+      probe.x=center-(o.trigger-o.riseTime/2)*s.speed;
+      assert.ok(Math.abs(popHeight(probe,o)-o.h*.75)<.001);
+      probe.section=s.index;
+      probe.sectionTick=Math.floor((center-s.start)*120/s.speed);
+      probe.x=s.start+probe.sectionTick*s.speed/120;
+      probe.y=90;
+      probe.grounded=false;
+      step(probe,false);
+      assert.equal(probe.status,'dead');
     }
     // A short early or late press must work through full inverted and triple chains.
     for(const lead of [.15,-.11]){

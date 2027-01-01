@@ -418,7 +418,7 @@ for(const course of courses){
 
 // Each successive blade waits longer to spring and travels faster.
 function popHeight(p,o){
-  const seconds=(o.x+o.w/2-p.x)/p.course.speed;
+  const seconds=(o.x+o.w/2-p.x)/(o.sectionSpeed||p.course.speed);
   const rise=Math.max(0,Math.min(1,(o.trigger-seconds)/o.riseTime));
   return o.h*rise*(2-rise);
 }
@@ -961,6 +961,27 @@ function buildTwin(section,slot,world){
   }
   return time;
 }
+// Place drops over landings between jumps, never inside an orb chain.
+function emberDrops(course){
+  for(const s of course.sections){
+    if(s.mode!=='R')continue;
+    const gaps=[];
+    for(const [i,o] of s.hazards.entries()){
+      const prev=s.hazards[i-1];
+      if(o.type==='low'){
+        gaps.push(o.x-.14*s.speed);
+      }else if(prev&&prev.type!=='low'&&!o.chained){
+        const center=o.x-(prev.type==='orb'?.49:.39)*s.speed;
+        if(!gaps.length||center-gaps.at(-1)>1.1*s.speed)gaps.push(center);
+      }
+    }
+    for(const center of gaps){
+      const progress=center/course.end;
+      course.drops.push({x:center-32,w:64,h:emberHeight-98,roof:emberHeight,
+        sectionSpeed:s.speed,...trapTiming(course,progress),riseTime:.17-.11*progress});
+    }
+  }
+}
 function buildEmber([name,order,reward],slot){
   const id=courses.length,finale=slot===12;
   const course={id,world:3,slot,name,reward,finale,difficulty:finale?'Finale':slot<4?'Inferno':slot<9?'Ruthless':'Cataclysm',
@@ -1030,6 +1051,7 @@ function buildEmber([name,order,reward],slot){
     start=section.end;
   }
   course.end=start;
+  emberDrops(course);
   // Reserve distinct normal jumps for the vault, powers and three coins.
   const take=fraction=>{
     const best=targets.reduce((a,b)=>Math.abs(a.x-start*fraction)<Math.abs(b.x-start*fraction)?a:b);
@@ -1088,6 +1110,7 @@ function stepEmber(p,held){
       p.landed=!p.grounded;p.grounded=true;p.vy=p.angle=0;
       p.y=sign===1?0:emberHeight-SIZE;altitude=0;
     }else p.angle+=sign*DT*8.65;
+    if(mode==='R'&&hitsDrop(p))p.status='dead';
     for(const o of s.hazards){
       const dx=Math.abs(p.x-sawX(s,o,p.x));
       if(o.type==='low'){
