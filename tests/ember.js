@@ -28,6 +28,8 @@ function check(){
       const s=c.sections.find(s=>s.start<=center&&center<s.end);
       assert.equal(s.mode,'R');
       assert.equal(o.sectionSpeed,s.speed);
+      assert.equal(o.hidden,true);
+      assert.ok(Math.abs(o.trigger-(.72-.23*center/c.end))<1e-9);
       if(i)assert.ok(o.riseTime<c.drops[i-1].riseTime);
       const probe=freshRun(c,()=>1);
       probe.x=center-(o.trigger+.01)*s.speed;

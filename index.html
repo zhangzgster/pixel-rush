@@ -747,7 +747,7 @@ function obstacleTime(fraction){
   return time;
 }
 function trapTiming(course,progress){
-  const hidden=course.world===2&&course.slot>=7;
+  const hidden=course.world===3||(course.world===2&&course.slot>=7);
   return {hidden,trigger:.62-.23*progress+(hidden?.1:0)};
 }
 for(const course of courses){
