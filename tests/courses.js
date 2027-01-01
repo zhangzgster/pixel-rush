@@ -125,7 +125,21 @@ for(const course of courses){
   const saws=course.obstacles.filter(o=>o.type==='saw');
   assert.ok(saws.length>=2,course.name);
   if(!course.world)assert.equal(course.drops.length,0);
-  else assert.ok(course.drops.length>=2,course.name);
+  else{
+    const paired=course.drops.filter(drop=>saws.some(s=>
+      Math.abs(drop.x+drop.w/2-s.x-s.w/2)<90));
+    assert.ok(paired.length>0&&paired.length*2<course.drops.length,course.name);
+    for(const drop of course.drops){
+      const x=drop.x+drop.w/2;
+      if(course.flight){
+        assert.ok(forks.every(f=>x/course.speed<f-1.28||x/course.speed>f+passageLength+.58));
+        assert.ok(course.ceilingSaws.every(s=>Math.abs(s.x-x)>=76));
+      }else if(!paired.includes(drop)){
+        assert.ok(Math.abs(x-course.ringX)>=course.speed);
+        assert.ok(saws.every(s=>Math.abs(x-s.x-s.w/2)-(s.travel||0)>=course.speed*.48));
+      }
+    }
+  }
   for(const [index,o] of course.drops.entries()){
     if(index){
       const prev=course.drops[index-1];

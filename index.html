@@ -866,15 +866,48 @@ for(const course of courses){
   }
 }
 
-// Put drops just beyond high saws where running is safe. In flight,
-// stagger them between the saws and the next tall floor spike.
+// Lay out most ceiling traps independently, reserving occasional saw combinations.
+function dropPositions(course){
+  const {obstacles,flight,speed,world,slot}=course;
+  const saws=obstacles.filter(o=>o.type==='saw'&&(flight||o.passUnder));
+  const count=flight?7*worlds[world].factor:Math.round(obstacles.length/6);
+  const combos=Math.max(1,Math.round(count/4));
+  const centers=[];
+  for(let i=0;i<combos;i++){
+    const saw=saws[Math.floor((i+.35+.1*(slot%4))*saws.length/combos)];
+    centers.push(saw.x+saw.w/2+(flight?60:86));
+  }
+  // Measure clear space in travel time, accounting for moving blades, launch
+  // pads, elevated landings, and the full flight arc of each pink orb.
+  function clear(x){
+    if(flight){
+      if([x-90,x,x+90].some(pos=>passageOpen(course,pos)))return false;
+      if(course.sawSpikes.some(o=>Math.abs(o.x-x)<52))return false;
+      return saws.every(o=>Math.abs(x-o.x-o.w/2)>=(world===2?90:170));
+    }
+    if(Math.abs(x-course.ringX)<speed)return false;
+    if(course.orbs.some(o=>x>o.x-speed*.5&&x<o.x+speed*.91))return false;
+    return obstacles.every(o=>{
+      const margin=o.type==='pad'?.70:o.type==='block'?.61:o.type==='ceiling'?.34:.49;
+      return Math.abs(x-o.x-o.w/2)>=speed*margin+(o.travel||0);
+    });
+  }
+  const spacing=speed*(flight?(world===2?.32:.6):.75);
+  const slots=[];
+  for(let x=speed;x<course.end-speed*.8;x+=speed*.02){
+    if(x-(slots.at(-1)||0)<spacing||centers.some(other=>Math.abs(x-other)<spacing))continue;
+    if(clear(x))slots.push(x);
+  }
+  const solo=Math.min(slots.length,count-combos);
+  for(let i=0;i<solo;i++)centers.push(slots[Math.floor((i+.5)*slots.length/solo)]);
+  return centers.sort((a,b)=>a-b);
+}
 for(const course of courses){
   course.drops=[];
   if(!course.world)continue;
-  const anchors=course.obstacles.filter(o=>o.type==='saw'&&(course.flight||o.passUnder));
-  anchors.forEach((o,i)=>{
-    const progress=i/Math.max(1,anchors.length-1);
-    const center=o.x+o.w/2+(course.flight?course.speed*.18:86);
+  const positions=dropPositions(course);
+  positions.forEach((center,i)=>{
+    const progress=i/Math.max(1,positions.length-1);
     const roof=course.flight?flightCeiling(course,center):204;
     const h=course.flight?(course.world===1?24:18):136;
     course.drops.push({x:center-32,w:64,h,roof,...trapTiming(course,progress),
