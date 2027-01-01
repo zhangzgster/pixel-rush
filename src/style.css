@@ -341,3 +341,18 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
  .grid:not(.characters) .item:nth-child(n+10){grid-column:span 3}
  .grid:not(.characters) .swatch{width:min(10.5vh,92%)}
 }
+
+#checkpointControls{display:none}
+@media(any-pointer:coarse){
+ #checkpointControls{display:flex;gap:8px;pointer-events:auto}
+ #checkpointControls button{--h:clamp(44px,6vh,52px)}
+ #checkpointControls svg{width:55%;height:55%;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+ #saveCheckpoint{color:#ffdf55;border-color:#ffc84d}
+ #deleteCheckpoint{color:#ff99ad;border-color:#ed7298}
+ #checkpointControls button:disabled{color:#aaa4c9;border-color:#68628d;background:#241e49;cursor:default;translate:none}
+ #hud{padding-right:max(var(--side),env(safe-area-inset-right));padding-left:max(var(--side),env(safe-area-inset-left))}
+}
+@media(any-pointer:coarse) and (max-width:560px){
+ #checkpointControls{position:fixed;right:max(var(--side),env(safe-area-inset-right));top:calc(max(3.7vh,env(safe-area-inset-top)) + var(--h) + 9px)}
+ #powers{flex-direction:column;align-items:flex-start}
+}

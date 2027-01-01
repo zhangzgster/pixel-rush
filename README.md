@@ -71,8 +71,8 @@ Open **Shop → Trails** to preview trails with your current character. The 10 p
 | Repeat jumps in levels 1–11 | Hold the jump control |
 | Fly in level 12 of Worlds 1–3 | Tap, click, or press Space repeatedly. Holding gives just one boost. |
 | Pause or resume | P, Escape, or the on-screen controls |
-| Set or replace a checkpoint | 1 or Numpad 1 during play, outside vaults |
-| Delete the current checkpoint and keep playing | 2 or Numpad 2 |
+| Set or replace a checkpoint | Tap the gold flag or press 1 during play, outside vaults |
+| Delete the current checkpoint and keep playing | Tap the trash can or press 2 |
 | Restart from the beginning and clear the checkpoint | R |
 | Mute or unmute | M or the sound controls in Settings and Pause |
 

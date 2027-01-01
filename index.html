@@ -348,6 +348,21 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
  .grid:not(.characters) .item:nth-child(n+10){grid-column:span 3}
  .grid:not(.characters) .swatch{width:min(10.5vh,92%)}
 }
+
+#checkpointControls{display:none}
+@media(any-pointer:coarse){
+ #checkpointControls{display:flex;gap:8px;pointer-events:auto}
+ #checkpointControls button{--h:clamp(44px,6vh,52px)}
+ #checkpointControls svg{width:55%;height:55%;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+ #saveCheckpoint{color:#ffdf55;border-color:#ffc84d}
+ #deleteCheckpoint{color:#ff99ad;border-color:#ed7298}
+ #checkpointControls button:disabled{color:#aaa4c9;border-color:#68628d;background:#241e49;cursor:default;translate:none}
+ #hud{padding-right:max(var(--side),env(safe-area-inset-right));padding-left:max(var(--side),env(safe-area-inset-left))}
+}
+@media(any-pointer:coarse) and (max-width:560px){
+ #checkpointControls{position:fixed;right:max(var(--side),env(safe-area-inset-right));top:calc(max(3.7vh,env(safe-area-inset-top)) + var(--h) + 9px)}
+ #powers{flex-direction:column;align-items:flex-start}
+}
 </style>
 </head>
 <body>
@@ -384,6 +399,14 @@ dialog.worldPicker{width:min(94vw,510px);padding:clamp(14px,3vh,24px)}
 <section id="hud" hidden>
   <div id="runInfo"></div>
   <div class="progress"><div id="fill"></div><span id="checkpoint" hidden></span></div><span id="pct"></span>
+  <div id="checkpointControls" role="group" aria-label="Checkpoints">
+    <button class="navBtn square" id="saveCheckpoint" aria-label="Save checkpoint" title="Save checkpoint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 22V3m0 1h14l-3 4 3 4H4" fill="currentColor"/><path d="M17 14v8m-4-4h8"/></svg>
+    </button>
+    <button class="navBtn square" id="deleteCheckpoint" aria-label="Delete checkpoint" title="Delete checkpoint" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></svg>
+    </button>
+  </div>
   <button class="navBtn square" id="pause" aria-label="Pause"></button>
   <div id="powers" role="status"><span id="doubleCoins" hidden></span><span id="shieldState" hidden></span></div>
   <div id="flight" hidden>
@@ -3561,19 +3584,27 @@ let checkpoint=null;
 function clearCheckpoint(){
   checkpoint=null;
   $('#checkpoint').hidden=true;
+  $('#deleteCheckpoint').disabled=true;
 }
 function checkpointMessage(text){
   $('#vaultResult').textContent=text;
   $('#vaultResult').hidden=false;
   run.feedbackTicks=121;
 }
+function deleteCheckpoint(){
+  if(mode!=='play'||!checkpoint)return;
+  clearCheckpoint();
+  checkpointMessage('Checkpoint deleted');
+  effect('tap');
+}
 function markCheckpoint(){
-  if(run.room||run.readyTicks)return;
+  if(mode!=='play'||run.room||run.readyTicks)return;
   // Keep course object identities for orbs and coins, but isolate mutable motion history.
   checkpoint={...run,routes:run.routes.slice(),checkpoints:run.checkpoints.slice()};
   const percent=100*run.x/(run.course.twin?.end??run.course.end);
   $('#checkpoint').style.left=percent+'%';
   $('#checkpoint').hidden=false;
+  $('#deleteCheckpoint').disabled=false;
   checkpointMessage('Checkpoint saved · '+Math.floor(percent)+'%');
   effect('tap');
 }
@@ -3639,6 +3670,9 @@ function start(id=level,retry=false){
   if(change)resize();else render();
 }
 function progress(){
+  const saveButton=$('#saveCheckpoint');
+  const unavailable=mode!=='play'||!!run.readyTicks;
+  if(saveButton.disabled!==unavailable)saveButton.disabled=unavailable;
   const pct=Math.min(100,Math.floor(run.x/(run.course.twin?.end??run.course.end)*100));
   if(run.room){
     if($('#vault').hidden){
@@ -4248,12 +4282,7 @@ window.addEventListener('keydown',e=>{
     else if((e.code==='Digit1'||e.code==='Numpad1'||e.key==='1')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       e.preventDefault();markCheckpoint();
     }else if((e.code==='Digit2'||e.code==='Numpad2'||e.key==='2')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-      e.preventDefault();
-      if(checkpoint){
-        clearCheckpoint();
-        checkpointMessage('Checkpoint deleted');
-        effect('tap');
-      }
+      e.preventDefault();deleteCheckpoint();
     }else if(e.code==='KeyR')start();
   }
 });
@@ -4262,6 +4291,8 @@ window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);
 $('#play').onclick=()=>start();$('#prev').onclick=()=>browse(-1);$('#next').onclick=()=>browse(1);
+$('#saveCheckpoint').onclick=markCheckpoint;
+$('#deleteCheckpoint').onclick=deleteCheckpoint;
 $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=settings;
 // Queue the saved level's loop on entry. The input listeners resume blocked audio.
 if(musicLevel())enableAudio();

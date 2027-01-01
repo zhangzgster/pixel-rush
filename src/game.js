@@ -178,19 +178,27 @@ let checkpoint=null;
 function clearCheckpoint(){
   checkpoint=null;
   $('#checkpoint').hidden=true;
+  $('#deleteCheckpoint').disabled=true;
 }
 function checkpointMessage(text){
   $('#vaultResult').textContent=text;
   $('#vaultResult').hidden=false;
   run.feedbackTicks=121;
 }
+function deleteCheckpoint(){
+  if(mode!=='play'||!checkpoint)return;
+  clearCheckpoint();
+  checkpointMessage('Checkpoint deleted');
+  effect('tap');
+}
 function markCheckpoint(){
-  if(run.room||run.readyTicks)return;
+  if(mode!=='play'||run.room||run.readyTicks)return;
   // Keep course object identities for orbs and coins, but isolate mutable motion history.
   checkpoint={...run,routes:run.routes.slice(),checkpoints:run.checkpoints.slice()};
   const percent=100*run.x/(run.course.twin?.end??run.course.end);
   $('#checkpoint').style.left=percent+'%';
   $('#checkpoint').hidden=false;
+  $('#deleteCheckpoint').disabled=false;
   checkpointMessage('Checkpoint saved · '+Math.floor(percent)+'%');
   effect('tap');
 }
@@ -256,6 +264,9 @@ function start(id=level,retry=false){
   if(change)resize();else render();
 }
 function progress(){
+  const saveButton=$('#saveCheckpoint');
+  const unavailable=mode!=='play'||!!run.readyTicks;
+  if(saveButton.disabled!==unavailable)saveButton.disabled=unavailable;
   const pct=Math.min(100,Math.floor(run.x/(run.course.twin?.end??run.course.end)*100));
   if(run.room){
     if($('#vault').hidden){
@@ -865,12 +876,7 @@ window.addEventListener('keydown',e=>{
     else if((e.code==='Digit1'||e.code==='Numpad1'||e.key==='1')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
       e.preventDefault();markCheckpoint();
     }else if((e.code==='Digit2'||e.code==='Numpad2'||e.key==='2')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-      e.preventDefault();
-      if(checkpoint){
-        clearCheckpoint();
-        checkpointMessage('Checkpoint deleted');
-        effect('tap');
-      }
+      e.preventDefault();deleteCheckpoint();
     }else if(e.code==='KeyR')start();
   }
 });
@@ -879,6 +885,8 @@ window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('resize',resize);
 $('#play').onclick=()=>start();$('#prev').onclick=()=>browse(-1);$('#next').onclick=()=>browse(1);
+$('#saveCheckpoint').onclick=markCheckpoint;
+$('#deleteCheckpoint').onclick=deleteCheckpoint;
 $('#pause').onclick=pause;$('#shop').onclick=openShop;$('#settings').onclick=settings;
 // Queue the saved level's loop on entry. The input listeners resume blocked audio.
 if(musicLevel())enableAudio();
